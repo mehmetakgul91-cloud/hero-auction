@@ -1,5 +1,5 @@
 import {getCommanderAbilityCost} from './commander-ability-rules.js';
-import {createMagicCastControls} from './commander-magic-cast-controls.js?v=instant-commander-targets-20261110';
+import {createMagicCastControls} from './commander-magic-cast-controls.js?v=ultimate-target-window-20261211';
 import {commanderTargetMode,requiredMagicTargets} from './commander-magic-target-picker.js';
 import {commanderUltimateName,commanderUltimateDescription} from './commander-ultimate-presentation.js';
 
@@ -13,44 +13,89 @@ function initializeCommanderControls(){
  const $=s=>panel.querySelector(s),normal=$('[data-command="normal"]'),ultimate=$('[data-command="ultimate"]'),pass=$('[data-command="pass"]');
  const energy=$('[data-energy]'),meter=$('[data-energy-meter]'),fill=$('[data-energy-fill]'),ultimateEnergy=$('[data-ultimate-energy]'),ultimateMeter=$('[data-ultimate-energy-meter]'),ultimateFill=$('[data-ultimate-energy-fill]'),status=$('[data-status]');
  let state=null,busy=false,refreshing=false,stopped=false,lastVersion=0,effectLockUntil=0,interval=null,magicControls=null;
+ let requestSequence=0,appliedSequence=0,targetEndsAt=0,targetDeadline=null,targetTicker=null;
+ let countdown=null,clockPaused=false;
+ const hasTargetWindows=()=>!!state&&Object.hasOwn(state,'ultimateTargeting');
+ const myTargetWindow=()=>state?.ultimateTargeting?.side===state?.side&&state?.ultimateTargeting?.id?state.ultimateTargeting:null;
+ const remaining=()=>Math.max(0,targetEndsAt-Date.now());
+ function updateTargetingClock(){
+  const target=state?.ultimateTargeting;
+  const paused=!!target&&remaining()>0;
+  const text=paused?(target.side===state.side?'Ulti hedefi: ':'Rakip ulti hedefi seçiyor: ')+Math.ceil(remaining()/1000)+' sn':'';
+  if(paused&&!countdown){countdown=document.createElement('span');countdown.className='commander-target-countdown';status.after(countdown);}
+  if(countdown){if(countdown.textContent!==text)countdown.textContent=text;countdown.hidden=!paused;}
+  if(target&&!paused){
+   if(magicControls?.selectedAbility()==='ultimate')magicControls.cancel();
+   void refresh();
+  }
+  if(targetTicker!==null&&(!target||!paused)){clearInterval(targetTicker);targetTicker=null;}
+  if(paused!==clockPaused){clockPaused=paused;window.dispatchEvent(new CustomEvent('heroarena:ultimate-target-pause',{detail:{paused}}));}
+ }
  panel.hidden=false;if(pass)pass.hidden=true;
  function ultimateUsed(){return !!state?.ultimateUsed?.[state.side]||(state?.commanderId==='support'&&!!state?.revivalUsed?.[state.side]);}
  function canCast(ability){
   const own=state?.abilities?.[state.side]||{};
   if(!state)return false;
-  if(ability==='ultimate'&&ultimateUsed())return false;
+  if(state.ultimateTargeting)return ability==='ultimate'&&!!myTargetWindow()&&remaining()>0&&!busy&&!stopped&&!state.finished;
+  if(ability==='ultimate'&&(ultimateUsed()||own.ultimateTargetLocked))return false;
   const mode=commanderTargetMode(state.commanderId,ability);
   if(mode&&!requiredMagicTargets(ability,targetHeroes(ability),targetContext(ability)))return false;
   return !stopped&&!busy&&!!state&&!state.finished&&Date.now()>=Math.max(effectLockUntil,window.heroCommanderEffectUntil||0)&&(ability==='ultimate'||Number(own.normalCooldownMs??own.cooldownMs??0)<=0)&&(ability==='ultimate'?own.canUseUltimate!==false:own.canUseNormal!==false)&&Number(ability==='ultimate'?own.ultimateEnergy:own.energy)>=getCommanderAbilityCost(state.commanderId,ability);
  }
  function targetHeroes(ability){return state?.teams?.[commanderTargetMode(state.commanderId,ability)==='enemy-alive'?1-state.side:state.side]||[];}
  function targetContext(ability){return {commanderId:state?.commanderId,excludedTargetIds:state?.commanderId==='magic'&&ability==='ultimate'?targetHeroes(ability).filter(hero=>Number.isInteger(hero.arcaneSurgeUntilRound)&&hero.arcaneSurgeUntilRound>=state.round).map(hero=>hero.id):[]};}
- function refreshSelection(){if(ultimateUsed()&&magicControls?.selectedAbility()==='ultimate'){magicControls.cancel();return;}const selected=magicControls?.selectedAbility();if(selected)magicControls.refresh(targetHeroes(selected),targetContext(selected));}
+ function ensureTargetControls(){
+  return magicControls??=createMagicCastControls({
+   enemyRoot:document.getElementById(state.side===0?'team-b':'team-a'),allyRoot:document.getElementById(state.side===0?'team-a':'team-b'),commanderId:state.commanderId,
+   cancelButton:$('[data-magic-cancel]'),status,canCast,onCast:sendCast,onSelectionChange:()=>renderControls()
+  });
+ }
+ function refreshSelection(){
+  const active=myTargetWindow();
+  const selected=magicControls?.selectedAbility();
+  if(active&&remaining()>0&&selected!=='ultimate'){
+   if(selected)magicControls.cancel();
+   ensureTargetControls().begin('ultimate',targetHeroes('ultimate'),{...targetContext('ultimate'),serverTimed:true});
+  }else if(selected==='ultimate'&&(ultimateUsed()||hasTargetWindows()&&(!active||remaining()<=0))){
+   magicControls.cancel();
+  }else if(selected){
+   magicControls.refresh(targetHeroes(selected),targetContext(selected));
+  }
+ }
  function renderControls(){
   const selecting=!!magicControls?.isSelecting();
   normal.hidden=ultimate.hidden=selecting;
-  normal.disabled=!canCast('normal');ultimate.disabled=!canCast('ultimate');
+  normal.disabled=!canCast('normal');ultimate.disabled=!!state?.ultimateTargeting||!canCast('ultimate');
   const ready=!selecting&&!ultimate.disabled;ultimate.classList?.toggle('commander-ultimate-ready',ready);
-  if(state){normal.textContent='Normal · '+getCommanderAbilityCost(state.commanderId,'normal');ultimate.textContent=commanderUltimateName(state.commanderId)+' · '+(ultimateUsed()?'Kullanıldı':getCommanderAbilityCost(state.commanderId,'ultimate')+(ready?' · Hazır':''));ultimate.title=commanderUltimateDescription(state.commanderId);}
+  if(state){normal.textContent='Normal · '+getCommanderAbilityCost(state.commanderId,'normal');ultimate.textContent=commanderUltimateName(state.commanderId)+' · '+(state.abilities?.[state.side]?.ultimateTargetLocked?'Bu maçta kilitli':ultimateUsed()?'Kullanıldı':getCommanderAbilityCost(state.commanderId,'ultimate')+(ready?' · Hazır':''));ultimate.title=commanderUltimateDescription(state.commanderId);}
   if(!selecting&&state){
    const own=state.abilities?.[state.side]||{},noTarget=commanderTargetMode(state.commanderId,'ultimate')&&!requiredMagicTargets('ultimate',targetHeroes('ultimate'),targetContext('ultimate'));
-   status.textContent=state.finished?'Savaş tamamlandı':!ultimateUsed()&&Number(own.ultimateEnergy)>=getCommanderAbilityCost(state.commanderId,'ultimate')&&noTarget?'Ulti dolu · uygun hedef yok':`Tur ${state.round} · Sv. ${state.abilityStats?.level||0} · Beceri +%${state.abilityStats?.bonusPercent||0} · +${state.abilityStats?.energyPerRound||12} / tur (${ultimateUsed()?'normal':'normal + ulti'})`;
+   status.textContent=state.finished?'Savaş tamamlandı':own.ultimateTargetLocked?'Üç hedef seçimi doldu · Ulti kapalı':own.ultimateTargetRetryMs>0?'Ultiyi tekrar açmak için '+Math.ceil(own.ultimateTargetRetryMs/1000)+' sn':!ultimateUsed()&&Number(own.ultimateEnergy)>=getCommanderAbilityCost(state.commanderId,'ultimate')&&noTarget?'Ulti dolu · uygun hedef yok':`Tur ${state.round} · Sv. ${state.abilityStats?.level||0} · Beceri +%${state.abilityStats?.bonusPercent||0} · +${state.abilityStats?.energyPerRound||12} / tur (${ultimateUsed()?'normal':'normal + ulti'})`;
   }
  }
  function finish(){
   stopped=true;panel.hidden=true;magicControls?.destroy();magicControls=null;normal.disabled=ultimate.disabled=true;ultimate.classList?.toggle('commander-ultimate-ready',false);
   if(interval!==null){clearInterval(interval);interval=null;}
+  if(targetTicker!==null){clearInterval(targetTicker);targetTicker=null;}
+  if(countdown)countdown.hidden=true;
  }
  window.addEventListener('heroarena:battle-finished',finish);
  async function request(method='GET',payload){
+  const sequence=++requestSequence;
   const url='/api/experimental/commander-live'+(method==='GET'?'?code='+encodeURIComponent(code)+'&token='+encodeURIComponent(token)+'&sinceVersion='+lastVersion:'');
   const response=await fetch(url,{method,headers:method==='POST'?{'Content-Type':'application/json'}:{},body:payload?JSON.stringify({...payload,code,token,sinceVersion:lastVersion}):undefined,cache:'no-store',signal:AbortSignal.timeout(8000)});
-  const data=await response.json();if(!response.ok){const error=Error(data.error||'Canlı savaş bağlantısı kurulamadı');error.status=response.status;throw error;}return data;
+  const data=await response.json();if(!response.ok){const error=Error(data.error||'Canlı savaş bağlantısı kurulamadı');error.status=response.status;throw error;}return {...data,clientSequence:sequence};
  }
  function applySnapshot(data){
-  if(stopped||Number(data.version)<lastVersion||state?.finished&&!data.finished)return;
+  if(stopped||Number(data.version)<lastVersion||state?.finished&&!data.finished||data.clientSequence<appliedSequence)return;
+  appliedSequence=data.clientSequence;
   const battleChanged=!state||!Number.isSafeInteger(data.version)||data.version!==state.version||data.finished!==state.finished;
   state=data;const own=data.abilities?.[data.side]||{};
+  const deadline=data.ultimateTargeting?.deadline??null;
+  const newTargetEnd=deadline===null?0:Date.now()+Math.max(0,deadline-(data.serverTime??Date.now()));
+  targetEndsAt=deadline!==null&&deadline===targetDeadline?Math.min(newTargetEnd,targetEndsAt):newTargetEnd;
+  targetDeadline=deadline;
+  if(deadline!==null&&targetTicker===null)targetTicker=setInterval(updateTargetingClock,100);
   effectLockUntil=Date.now()+Math.max(0,Number(own.effectLockMs)||0);
   const value=Math.max(0,Math.min(100,Number(own.energy)||0));
   energy.textContent=value+' / 100';meter.setAttribute('aria-valuenow',String(value));fill.style.width=value+'%';
@@ -62,7 +107,7 @@ function initializeCommanderControls(){
    window.dispatchEvent(new CustomEvent('heroarena:commander-round',{detail:{round:data.round,events:data.events||[],teams:data.teams,finished:data.finished,presentation}}));
    // Preserve target selection while applying changed health snapshots.
   }
-  refreshSelection();
+  refreshSelection();updateTargetingClock();
   lastVersion=Math.max(lastVersion,Number(data.version)||0);
   window.dispatchEvent(new CustomEvent('heroarena:commander-state',{detail:data}));
   if(data.finished)finish();
@@ -82,18 +127,21 @@ function initializeCommanderControls(){
  async function sendCast({ability,targetIds}){
   if(!canCast(ability))throw Error('Yetenek henüz hazır değil.');
   busy=true;renderControls();status.textContent='Yetenek sunucuya gönderiliyor…';
-  try{applySnapshot(await request('POST',{ability,requestId:crypto.randomUUID().replaceAll('-','_'),targetIds}))}
+  const targetWindowId=ability==='ultimate'?myTargetWindow()?.id:undefined;
+  try{applySnapshot(await request('POST',{ability,requestId:crypto.randomUUID().replaceAll('-','_'),targetIds,targetWindowId}))}
   finally{busy=false;renderControls();void refresh()}
  }
+ async function openUltimate(){
+  busy=true;renderControls();
+  try{applySnapshot(await request('POST',{action:'open-ultimate',requestId:crypto.randomUUID().replaceAll('-','_')}));}
+  catch(e){if(!stopped)status.textContent='⚠ '+e.message;}
+  finally{busy=false;renderControls();refreshSelection();void refresh();}
+ }
  function cast(ability){
-  if(!canCast(ability))return;
+  if(!canCast(ability)||state.ultimateTargeting)return;
+  if(ability==='ultimate'&&hasTargetWindows()){void openUltimate();return;}
   if(commanderTargetMode(state.commanderId,ability)){
-   if(!magicControls)magicControls=createMagicCastControls({
-    enemyRoot:document.getElementById(state.side===0?'team-b':'team-a'),allyRoot:document.getElementById(state.side===0?'team-a':'team-b'),commanderId:state.commanderId,
-    cancelButton:$('[data-magic-cancel]'),status,canCast,onCast:sendCast,
-    onSelectionChange:()=>renderControls()
-   });
-   magicControls.begin(ability,targetHeroes(ability),targetContext(ability));
+   ensureTargetControls().begin(ability,targetHeroes(ability),targetContext(ability));
   }else void sendCast({ability}).catch(e=>{if(!stopped)status.textContent='⚠ '+e.message});
  }
  window.addEventListener('heroarena:commander-effect-lock',()=>{

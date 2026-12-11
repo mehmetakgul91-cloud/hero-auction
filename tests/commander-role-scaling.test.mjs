@@ -24,7 +24,8 @@ for(const kind of ['defense','support','magic'])test(kind+' normal preserves its
    assert.deepEqual(summary.impacts.filter(i=>i.kind==='stun'),[{target,kind:'stun',value:1,nextAction:true,stunVersion:2,blockedRound:1,passiveSilence:true,heroActionClockVersion:1}]);assert.deepEqual(result.events.filter(e=>e.action==='commander-hit').map(e=>e.rawDamage),survivors>1?[main,area]:[main]);
   }else{
    assert.deepEqual(c.teams[1-side],before[1-side]);const expected=Math.round(level+(kind==='defense'?100*.2:100*.52*.05));
-   assert.equal(summary.value,expected);assert.equal(summary.impacts.reduce((sum,u)=>sum+u.value,0),expected);for(const u of c.teams[side])assert.ok(u.hp<=u.maxHp);
+   const distributed=kind==='support'?expected+(survivors-1)*Math.floor(expected/2):expected;
+   assert.equal(summary.value,distributed);assert.equal(summary.impacts.reduce((sum,u)=>sum+u.value,0),distributed);for(const u of c.teams[side])assert.ok(u.hp<=u.maxHp);
   }
  }
 });

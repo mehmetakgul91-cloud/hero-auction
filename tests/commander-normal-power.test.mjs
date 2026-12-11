@@ -97,6 +97,28 @@ test('healing prioritizes lowest HP fraction and caps total healing at remaining
  for(const unit of c.teams[0])assert.equal(unit.hp,unit.maxHp);
 });
 
+test('support normal gives full healing to the lowest HP ratio and half to every other living ally',()=>{
+ const c=create('support');
+ c.teams[0].forEach((unit,index)=>{unit.hp=500-index*50;});
+ const result=summary(cast(c));
+ assert.equal(result.value,60);
+ assert.deepEqual(result.impacts,[{target:'aenergy',kind:'heal',value:20},{target:'asupport',kind:'heal',value:10},{target:'atank',kind:'heal',value:10},{target:'aassassin',kind:'heal',value:10},{target:'afighter',kind:'heal',value:10}]);
+ assert.equal(c.abilities.energy[0],60);
+ assert.equal(c.abilities.ultimateEnergy[0],100);
+});
+
+test('odd secondary healing rounds down and capped doses never redistribute to living allies',()=>{
+ const c=create('support',16);
+ Object.assign(c.teams[0][0],{maxHp:10,hp:1});
+ Object.assign(c.teams[0][1],{maxHp:200,hp:100});
+ c.teams[0][2].hp=0;
+ c.teams[0][3].hp=998;
+ const result=summary(cast(c));
+ assert.equal(result.value,21);
+ assert.deepEqual(result.impacts,[{target:'afighter',kind:'heal',value:9},{target:'aassassin',kind:'heal',value:10},{target:'asupport',kind:'heal',value:2}]);
+ assert.deepEqual(c.teams[0].map(unit=>unit.hp),[10,110,0,1000,1000]);
+});
+
 test('fully healthy and fallen-only wounds reject atomically without recording a request',()=>{
  const c=create('support');c.teams[0][3].hp=0;const before=structuredClone(c);
  assert.throws(()=>cast(c),/yaralı kahraman yok/);assert.deepEqual(c,before);
@@ -116,8 +138,13 @@ test('legacy and live budget capture agree after formation, credits, commander a
   assert.deepEqual(c.commanderNormalPower[0],expectedBasis);
   if(kind==='support')for(const unit of c.teams[0])unit.hp=1;
   const live=cast(c),legacy=simulateBattle(cards.map(battleCard),cards.map(battleCard),{...opts,seed:'normal-preparation',maxRounds:2,commanderActions:[{side:0,ability:'normal',round:2}]});
-  assert.equal(kind==='attack'?totalDamage(live):summary(live).value,expected);
+  assert.equal(kind==='attack'?totalDamage(live):summary(live).value,kind==='support'?expected+4*Math.floor(expected/2):expected);
   const legacyValue=kind==='attack'?legacy.log.filter(event=>event.action==='commander-hit').reduce((sum,event)=>sum+event.rawDamage,0):legacy.log.find(event=>event.action==='commander-'+kind+'-normal').value;
-  assert.equal(legacyValue,expected,kind+' level '+level);
+  if(kind==='support'){
+   const effect=legacy.log.find(event=>event.action==='commander-support-normal');
+   assert.equal(legacyValue,effect.impacts.reduce((sum,impact)=>sum+impact.value,0));
+   assert.ok(effect.impacts[0].value<=expected);
+   assert.ok(effect.impacts.slice(1).every(impact=>impact.value<=Math.floor(expected/2)));
+  }else assert.equal(legacyValue,expected,kind+' level '+level);
  }
 });

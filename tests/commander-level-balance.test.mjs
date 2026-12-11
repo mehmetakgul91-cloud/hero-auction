@@ -11,7 +11,7 @@ for(const kind of ['attack','defense','magic','support'])test(kind+' normal foll
  const cast=level=>applyLiveCommanderEffect(teams(),{side:0,ability:'normal',commanderId:kind,commanderProfile:profile(kind,level),targetIds:['1-0']});
  const base=cast(0),upgraded=cast(40);
  if(kind==='magic'){assert.equal(upgraded.teams[1][0].commanderStunNextAction,true);assert.equal(upgraded.teams[1][0].commanderWeaken,undefined);assert.deepEqual(upgraded.log.at(-1).impacts.filter(i=>i.kind==='stun'),base.log.at(-1).impacts.filter(i=>i.kind==='stun'),'one skipped action at every level');assert.equal(upgraded.log[0].rawDamage,40);assert.equal(base.log[0].rawDamage,0);}
- else assert.equal(upgraded.log.at(-1).value,base.log.at(-1).value+40);
+ else assert.equal(upgraded.log.at(-1).value,base.log.at(-1).value+(kind==='support'?40+4*20:40));
  assert.equal(upgraded.log.at(-1).commanderLevel,40);
  assert.equal(upgraded.log.at(-1).abilityBonusPercent,40);
 });

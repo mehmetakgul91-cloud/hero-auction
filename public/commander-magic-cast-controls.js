@@ -29,7 +29,8 @@ export function createMagicCastControls({enemyRoot,allyRoot=enemyRoot,commanderI
   catch(error){if(current!==generation)return;pending=false;sync();status.textContent='⚠ '+(error?.message||'Yetenek komutu reddedildi');}
  }
  const cancel=()=>{if(pending)return;reset();status.textContent='Hedef seçimi iptal edildi; enerji harcanmadı'};
- cancelButton.addEventListener('click',cancel);reset();
+ const cancelFromButton=()=>{if(!context.serverTimed)cancel();};
+ cancelButton.addEventListener('click',cancelFromButton);reset();
  return {
   isSelecting:()=>ability!==null,selectedAbility:()=>ability,
   begin(nextAbility,nextHeroes,options={}){
@@ -38,12 +39,12 @@ export function createMagicCastControls({enemyRoot,allyRoot=enemyRoot,commanderI
    generation++;for(const p of pickers.values())p.cancel();ability=nextAbility;heroes=nextHeroes.map(h=>({...h}));context={commanderId,...options};
    if(requiredMagicTargets(ability,heroes,context)===0){reset();status.textContent='Uygun hedef yok; enerji harcanmadı';return false}
    picker=pickers.get(commanderTargetMode(context.commanderId,ability)==='enemy-alive'?enemyRoot:allyRoot);
-   picker.begin(ability,heroes,context);cancelButton.hidden=false;onSelectionChange(true);sync();return true;
+   picker.begin(ability,heroes,context);cancelButton.hidden=!!context.serverTimed;onSelectionChange(true);sync();return true;
   },
   refresh(nextHeroes,options={}){
    if(!ability)return;heroes=nextHeroes.map(h=>({...h}));context={...context,...options};picker.refresh(heroes,context);
    if(!pending&&!requiredMagicTargets(ability,heroes,context)){reset();status.textContent='Uygun hedef yok; enerji harcanmadı';return}sync();
   },cancel,
-  destroy(){reset();cancelButton.removeEventListener('click',cancel);for(const p of pickers.values())p.destroy()}
+  destroy(){reset();cancelButton.removeEventListener('click',cancelFromButton);for(const p of pickers.values())p.destroy()}
  };
 }

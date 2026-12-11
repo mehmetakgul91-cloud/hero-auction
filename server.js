@@ -115,7 +115,7 @@ function updateAuctionCommandersForAccount(accountId,profile){
 const commanderTurnSessions=new Map();
 const liveCommanderAbilitySessions=new Map();
 const commanderTurnApiEnabled=process.env.EXPERIMENTAL_COMMANDER_TURNS==='1';
-const liveArenaLifecycle=createLiveArenaLifecycle({readablePacing:true,intervalMs:900,onError:(e,key)=>{console.error('Live arena stopped:',key,e.message);const room=rooms.get(key.split(':')[0]);if(room?.botEntry&&victoryMatchId(room)===key)queueBotSettlement(room,null,'server_failure');},onFinish:(snapshot,key)=>{
+const liveArenaLifecycle=createLiveArenaLifecycle({ultimateTargetWindows:true,readablePacing:true,intervalMs:900,onError:(e,key)=>{console.error('Live arena stopped:',key,e.message);const room=rooms.get(key.split(':')[0]);if(room?.botEntry&&victoryMatchId(room)===key)queueBotSettlement(room,null,'server_failure');},onFinish:(snapshot,key)=>{
  const room=rooms.get(key.split(':')[0]);
  if(settleLiveBattle(room,key,snapshot,settleFinishedMatch))publish(room);
 }});
@@ -158,7 +158,7 @@ function tickBotBattle(room){
   const combatNow=Number.isFinite(snapshot.combatTime)?snapshot.combatTime:now;
   const action=chooseBotCast(snapshot,room.botCommander.commanderId,room.difficulty||'medium',{now:combatNow,lastCastAt:state.lastCastAt,startedAt:state.startedAt,side:1});
   if(!action)return;
-  liveArenaLifecycle.cast({matchKey:key,token,...action,requestId:'bot-cast-'+(++state.sequence),now});
+  liveArenaLifecycle.cast({matchKey:key,token,...action,requestId:'bot-cast-'+(++state.sequence),trustedAutoTarget:true,now});
   state.lastCastAt=combatNow;
  }catch(e){console.error('Bot commander action:',key,e.message)}
 }
@@ -1498,13 +1498,17 @@ if(url.pathname==='/api/experimental/commander-live'&&(req.method==='GET'||req.m
  const liveKey=activeLiveKey||matchKey;
  const sinceVersion=Number(req.method==='GET'?url.searchParams.get('sinceVersion')||0:body.sinceVersion||0);
  if(!Number.isSafeInteger(sinceVersion)||sinceVersion<0)return send(400,{error:'Geçersiz savaş sürümü'});
- const snapshot=()=>{const current=liveArenaLifecycle.snapshot({matchKey:liveKey,token:body.token,sinceVersion});return side===0?current:{...current,side:0,ultimateUsed:current.ultimateUsed?.slice().reverse(),revivalUsed:current.revivalUsed?.slice().reverse(),summary:orientBattleSummary(current.summary,side),winner:current.winner===null?null:1-current.winner,teams:[...current.teams].reverse(),abilities:[...current.abilities].reverse(),events:current.events.map(e=>({...e,side:typeof e.side==='number'?1-e.side:e.side,energy:Array.isArray(e.energy)?e.energy.slice().reverse():e.energy,ultimateEnergy:Array.isArray(e.ultimateEnergy)?e.ultimateEnergy.slice().reverse():e.ultimateEnergy,shieldSnapshot:e.shieldSnapshot?.slice().reverse()}))};};
+ const snapshot=()=>{const current=liveArenaLifecycle.snapshot({matchKey:liveKey,token:body.token,sinceVersion});return side===0?current:{...current,side:0,ultimateTargeting:current.ultimateTargeting?{...current.ultimateTargeting,side:1-current.ultimateTargeting.side}:null,ultimateUsed:current.ultimateUsed?.slice().reverse(),revivalUsed:current.revivalUsed?.slice().reverse(),summary:orientBattleSummary(current.summary,side),winner:current.winner===null?null:1-current.winner,teams:[...current.teams].reverse(),abilities:[...current.abilities].reverse(),events:current.events.map(e=>({...e,side:typeof e.side==='number'?1-e.side:e.side,energy:Array.isArray(e.energy)?e.energy.slice().reverse():e.energy,ultimateEnergy:Array.isArray(e.ultimateEnergy)?e.ultimateEnergy.slice().reverse():e.ultimateEnergy,shieldSnapshot:e.shieldSnapshot?.slice().reverse()}))};};
  try{
   if(req.method==='POST'){
+   if(body?.action==='open-ultimate'){
+    liveArenaLifecycle.openUltimate({matchKey:liveKey,token:body.token,requestId:body.requestId,now:Date.now()});
+    return send(200,{...snapshot(),serverTime:Date.now(),arenaEmotes:arenaEmotes.snapshot(arenaEmoteContext(room,body.token,req))});
+   }
    if(!['normal','ultimate'].includes(body?.ability))return send(422,{error:'Geçersiz komutan yeteneği'});
    if(typeof body?.requestId!=='string'||!/^[-a-zA-Z0-9_]{8,80}$/.test(body.requestId))return send(422,{error:'Geçersiz yetenek istek kimliği'});
    if(body?.targetIds!==undefined&&(!Array.isArray(body.targetIds)||body.targetIds.length>2||body.targetIds.some(id=>typeof id!=='string'||id.length>120)||new Set(body.targetIds).size!==body.targetIds.length))return send(422,{error:'Geçersiz büyü hedefleri'});
-   const cast=liveArenaLifecycle.cast({matchKey:liveKey,token:body.token,ability:body.ability,requestId:body.requestId,targetIds:body.targetIds,now:Date.now()});
+   const cast=liveArenaLifecycle.cast({matchKey:liveKey,token:body.token,ability:body.ability,requestId:body.requestId,targetIds:body.targetIds,targetWindowId:body.targetWindowId,now:Date.now()});
    const current=snapshot();
    return send(200,{...current,cast,serverTime:Date.now(),arenaEmotes:arenaEmotes.snapshot(arenaEmoteContext(room,body.token,req))});
   }
