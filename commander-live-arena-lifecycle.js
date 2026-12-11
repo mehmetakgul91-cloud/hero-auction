@@ -3,7 +3,7 @@ import {createReadableBattleClock} from './readable-battle-clock.js';
 // Owns the registry and one server-side runner per match, with explicit cleanup.
 import {createLiveArenaRegistry} from './commander-live-arena-registry.js';
 import {createLiveArenaRunner} from './commander-live-arena-runner.js';
-export function createLiveArenaLifecycle({registry=createLiveArenaRegistry(),intervalMs=900,readablePacing=false,clock=()=>Date.now(),scheduler=setInterval,canceller=clearInterval,onError=()=>{},onFinish=()=>{}}={}){
+export function createLiveArenaLifecycle({ultimateTargetWindows=false,registry=createLiveArenaRegistry({ultimateTargetWindows}),intervalMs=900,readablePacing=false,clock=()=>Date.now(),scheduler=setInterval,canceller=clearInterval,onError=()=>{},onFinish=()=>{}}={}){
  const active=new Map();
  function complete(matchKey,state){
   const current=active.get(matchKey);
@@ -30,6 +30,10 @@ export function createLiveArenaLifecycle({registry=createLiveArenaRegistry(),int
     runner.start();
     return {matchKey,running:true};
    }catch(error){active.delete(matchKey);registry.remove(matchKey);throw error}
+  },
+  openUltimate(args){
+   if(!active.has(args?.matchKey))throw Error('Unknown active live arena');
+   return registry.openUltimate(args);
   },
   cast(args){
    if(!active.has(args?.matchKey))throw Error('Unknown active live arena');

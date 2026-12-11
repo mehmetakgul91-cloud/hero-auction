@@ -593,3 +593,5 @@ body:not(.arena-room) .formation{margin-top:6px;padding:10px}
 .arena-room.arena-fit .arena-side .arena-hero{height:calc(100% - 12px);max-height:82px;align-self:center}
 .arena-room.arena-fit .arena-portrait{width:min(62px,100cqw,calc(100cqh - 26px));height:min(52px,100cqw,calc(100cqh - 26px));aspect-ratio:auto}
 @media(max-height:600px){.arena-room.arena-fit .arena-side .arena-hero{height:calc(100% - 8px)}}
+
+.commander-target-countdown:not([hidden]){display:inline-block;padding:.45rem .7rem;border:1px solid #d8ac59;border-radius:.55rem;background:#2d2441;color:#ffe19b;font-weight:800;font-variant-numeric:tabular-nums}

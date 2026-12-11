@@ -49,6 +49,19 @@ export const battlePhrases = {
  'Rakip seç':'Select an enemy',
  'Yaşayan rakip yok':'No living enemy',
  'Ulti dolu · uygun hedef yok':'Ultimate charged · no eligible target',
+ 'Ulti hedefi:':'Select an ultimate target:',
+ 'Rakip ulti hedefi seçiyor:':'Opponent is choosing an ultimate target:',
+ 'Üç hedef seçimi doldu · Ulti kapalı':'Three selection timeouts · Ultimate locked',
+ 'Bu maçta kilitli':'Locked for this match',
+ 'Ultiyi tekrar açmak için':'Retry ultimate in',
+ 'Bir ulti hedefi zaten seçiliyor.':'An ultimate target is already being selected.',
+ 'Bu hedef seçimi sona erdi.':'This targeting attempt has ended.',
+ 'Bu maçta ulti deneme hakkın bitti.':'No ultimate attempts remain in this match.',
+ 'Ultiyi yeniden açmak için bekle.':'Wait before opening your ultimate again.',
+ 'Ulti hedef seçimi açık değil veya süresi doldu.':'Ultimate targeting has not opened or has expired.',
+ 'Ulti hedefi seçilirken savaş duraklatıldı.':'Battle paused for ultimate targeting.',
+ 'Ulti henüz hazır değil.':'Ultimate is not ready.',
+ 'Ulti için uygun hedef yok.':'There is no eligible ultimate target.',
  'Hazır':'Ready',
  'Büyü hedefleri':'Spell targets',
  'Hedefleri onayla (önizleme)':'Confirm targets (preview)',
@@ -223,6 +236,7 @@ export function translateCommanderDescription(text) {
   .replace(/Normal: (\d+) \+ \(%([\d,]+) × savaş başındaki savaşçı ve suikastçıların toplam saldırısı\) kadar toplam hasar yaşayan düşmanlara bölünür\./g,(_,base,n)=>`Normal: ${base} + (${percent(n)}% × total fighter and assassin attack at battle start) damage is split among living enemies.`)
   .replace(/Normal: (\d+) \+ \(%([\d,]+) × savaş başındaki tankların toplam savunması\) kadar toplam kalkan yaşayan müttefiklere paylaştırılır\./g,(_,base,n)=>`Normal: ${base} + (${percent(n)}% × total tank defense at battle start) shield is shared among living allies.`)
   .replace(/Normal: (\d+) \+ \(%([\d,]+) × savaş başındaki desteklerin toplam ham şifa gücü\) kadar toplam şifa verir\. Ham şifa gücü = saldırı × temel şifa oranı; komutan şifa bonusu dahil değildir\. Can oranı en düşük kahraman önceliklidir\./g,(_,base,n)=>`Normal: provides ${base} + (${percent(n)}% × total raw support healing power at battle start) healing. Raw healing power = attack × base healing rate, excluding the commander healing bonus. Prioritizes the hero with the lowest health ratio.`)
+  .replace(/Normal: (\d+) \+ \(%([\d,]+) × savaş başındaki desteklerin toplam ham şifa gücü\) kadar şifayı can oranı en düşük yaşayan müttefike, yarısını diğer yaşayan müttefiklerin her birine verir\. Ham şifa gücü = saldırı × temel şifa oranı; komutan şifa bonusu dahil değildir\./g,(_,base,n)=>`Normal: heals the living ally with the lowest health ratio for ${base} + (${percent(n)}% × total raw support healing power at battle start), and each other living ally for half. Raw healing power = attack × base healing rate, excluding the commander healing bonus.`)
   .replace(/Savaş başındaki değerler sabitlenir; sonraki ölümler, güçlendirmeler ve zayıflatmalar bu hesabı değiştirmez\./g,'Battle-start values are fixed; later deaths, buffs and debuffs do not change this basis.')
   .replace(/Normal: savaş başındaki takım saldırısının %([\d,]+)'i kadar toplam hasar düşmanlara bölünür\./g,(_,n)=>`Normal: deals ${percent(n)}% of starting team attack, split between enemies.`)
   .replace(/Normal: yaşayan takımın azami canının %([\d,]+)'i kadar toplam kalkan paylaşılır\./g,(_,n)=>`Normal: shares a total shield equal to ${percent(n)}% of living allies' maximum health.`)

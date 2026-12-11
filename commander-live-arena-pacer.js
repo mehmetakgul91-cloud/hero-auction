@@ -17,18 +17,20 @@ export function createLiveArenaPacer({registry,matchKey,intervalMs=900,clock=()=
    if(!running||finished||now<nextAt)return {advanced:false,running,finished,nextAt};
    // Read-only server snapshot determines boundaries; never infer them from arbitrary errors.
    const state=registry.snapshot({matchKey,token,now});
+   const activeWall=state.activeWallTime??now;
+   if(state.ultimateTargeting||activeWall<nextAt)return {advanced:false,running,finished,nextAt};
    if(state.finished||state.round>=15&&!state.nextHero){
     running=false;finished=true;nextAt=null;
     return {advanced:false,running,finished,nextAt};
    }
    const kind=state.nextHero?'hero':'round';
-   const action=kind==='hero'?registry.stepServerHero(matchKey):registry.advanceServerRound(matchKey);
+   const action=kind==='hero'?registry.stepServerHero(matchKey,now):registry.advanceServerRound(matchKey,now);
    steps++;
    const result=action?.result??action;
    const events=result?.events??(result?.event?[result.event]:[]);
    const wait=readablePacing?(kind==='hero'?heroActionDuration(events):HERO_NORMAL_MS):intervalMs;
-   timeline?.begin(now,wait);
-   nextAt=now+wait;
+   timeline?.begin(activeWall,wait);
+   nextAt=activeWall+wait;
    return {advanced:true,kind,action,running,finished,nextAt,steps};
   },
   status(){return {running,finished,nextAt,steps}}

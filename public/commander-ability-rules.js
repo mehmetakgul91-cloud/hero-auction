@@ -36,7 +36,7 @@ export function commanderAbilityDescription(profile){
  const text={
   attack:`Normal: ${stats.normalBase} + (%${normal} × savaş başındaki savaşçı ve suikastçıların toplam saldırısı) kadar toplam hasar yaşayan düşmanlara bölünür. ${fixed}`,
   defense:`Normal: ${stats.normalBase} + (%${normal} × savaş başındaki tankların toplam savunması) kadar toplam kalkan yaşayan müttefiklere paylaştırılır. ${fixed}`,
-  support:`Normal: ${stats.normalBase} + (%${normal} × savaş başındaki desteklerin toplam ham şifa gücü) kadar toplam şifa verir. Ham şifa gücü = saldırı × temel şifa oranı; komutan şifa bonusu dahil değildir. Can oranı en düşük kahraman önceliklidir. ${fixed}`,
+  support:`Normal: ${stats.normalBase} + (%${normal} × savaş başındaki desteklerin toplam ham şifa gücü) kadar şifayı can oranı en düşük yaşayan müttefike, yarısını diğer yaşayan müttefiklerin her birine verir. Ham şifa gücü = saldırı × temel şifa oranı; komutan şifa bonusu dahil değildir. ${fixed}`,
   magic:'Normal: '+commanderMagicNormalDescription()+' '+fixed
  };
  return text[profile.commanderId]+' Normal beceri '+getCommanderAbilityCost(profile.commanderId,'normal')+' normal enerji harcar; ulti dolumu azalmaz. Nihai ('+getUltimateEnergyCost(profile.commanderId)+' ulti dolumu): '+commanderUltimateName(profile.commanderId)+'. '+commanderUltimateDescription(profile.commanderId);

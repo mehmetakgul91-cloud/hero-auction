@@ -53,8 +53,14 @@ export function applyLiveCommanderEffect(teams,{side,ability,commanderId,command
  }else if(commanderId==='support'){
   const missing=allies.reduce((sum,u)=>sum+Math.max(0,u.maxHp-u.hp),0);
   if(missing<=0)throw Error('İyileştirilebilecek yaralı kahraman yok.');
-  let budget=Math.min(missing,commanderNormalBudget(normalBasis??commanderNormalPower(next[side]),commanderProfile));
-  for(const u of [...allies].sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp||(b.maxHp-b.hp)-(a.maxHp-a.hp))){const healed=Math.max(0,Math.min(budget,u.maxHp-u.hp));u.hp+=healed;budget-=healed;value+=healed;if(healed>0)impacts.push({target:u.id,kind:'heal',value:healed});}
+  const dose=commanderNormalBudget(normalBasis??commanderNormalPower(next[side]),commanderProfile);
+  const recipients=[...allies].sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp||(b.maxHp-b.hp)-(a.maxHp-a.hp));
+  for(const [index,u] of recipients.entries()){
+   const healed=Math.max(0,Math.min(index===0?dose:Math.floor(dose/2),u.maxHp-u.hp));
+   if(!healed)continue;
+   u.hp+=healed;value+=healed;
+   impacts.push({target:u.id,kind:'heal',value:healed});
+  }
  }else if(strong){
   const target=selectedFriendly(next[side],targetIds);
   if(!grantArcaneSurge(target,round))throw Error('Hero already has active arcane surge');

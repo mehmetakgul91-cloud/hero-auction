@@ -176,6 +176,10 @@ function updateArenaClock(){const elapsed=arenaElapsedMs+(arenaClockStartedAt?Da
 function startArenaClock(){if(arenaClockStartedAt)return;arenaClockStartedAt=Date.now();arenaClockTicker=setInterval(updateArenaClock,250);updateArenaClock()}
 function pauseArenaClock(){if(arenaClockStartedAt){arenaElapsedMs+=Date.now()-arenaClockStartedAt;arenaClockStartedAt=0}if(arenaClockTicker!==null){clearInterval(arenaClockTicker);arenaClockTicker=null}updateArenaClock()}
 function resetArenaClock(){pauseArenaClock();arenaElapsedMs=0;updateArenaClock()}
+window.addEventListener('heroarena:ultimate-target-pause',({detail})=>{
+ if(!liveArenaMode||battlePresentationFinished)return;
+ if(detail.paused)pauseArenaClock();else if(!arenaClockStartedAt)startArenaClock();
+});
 let auctionLaneModifiers=[];
 let arenaCommanderProfile=null;
 function commanderBonusForRole(role){
@@ -524,7 +528,7 @@ function enterArenaWithoutReload(url){
      await build(data.result);
      if(data.result?.live&&data.result.finished!==true){
       $('play').textContent='⚡ CANLI SAVAŞ SÜRÜYOR';
-      await import('/commander-experimental.js?live='+encodeURIComponent(auctionCode));
+      await import('/commander-experimental.js?v=ultimate-target-window-20261211&live='+encodeURIComponent(auctionCode));
      }else if(events.length)startReplay();
     }else $('message').textContent='Rakibin dizilişi bekleniyor… '+data.ready.filter(Boolean).length+'/2 hazır';
    }catch(e){$('message').textContent='⚠ '+e.message}

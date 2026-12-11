@@ -29,6 +29,8 @@ function harness(side=0,commanderId='magic'){
  for(const selector of ['normal','ultimate','pass'].map(x=>`[data-command="${x}"]`).concat(['[data-magic-confirm]','[data-magic-cancel]','[data-energy]','[data-energy-meter]','[data-energy-fill]','[data-ultimate-energy]','[data-ultimate-energy-meter]','[data-ultimate-energy-fill]','[data-status]']))nodes.set(selector,new Node());
  nodes.get('[data-magic-confirm]').hidden=nodes.get('[data-magic-cancel]').hidden=true;
  panel.querySelector=selector=>nodes.get(selector);
+ document.createElement=()=>new Node();
+ nodes.get('[data-status]').after=()=>{};
  document.getElementById=id=>id==='experimental-commander-controls'?panel:id===(side===0?'team-b':'team-a')?enemyRoot:id===(side===0?'team-a':'team-b')?allyRoot:null;
  const requests=[],intervals=new Map(),visuals=[];let intervalId=0,uuid=0;
  const c=createLiveCommanderCombat({teams:[0,1].map(s=>['a','b','c'].map(id=>({id:s+id,hp:100,maxHp:100,attack:50}))),commanders:[{commanderId},{commanderId}],abilities:createLiveCommanderAbilities({matchKey:'ui',energy:[100,100],ultimateEnergy:[100,100],now:0})});
@@ -166,4 +168,26 @@ for(const side of [0,1])test(`mage seat ${side}: live normal shows 60, rejects 5
  assert.equal(h.normal.disabled,false);h.click(h.normal);h.target(0);assert.equal(h.requests.length,3);
  await h.accept(2);assert.equal(h.c.abilities.energy[side],0);assert.equal(h.c.abilities.ultimateEnergy[side],100);
  assert.equal(h.normal.disabled,true);assert.equal(h.normal.textContent,'Normal · 60');
+});
+
+
+test('timed server snapshots hold client target submission until opening succeeds',async()=>{
+ const h=harness(0,'defense');
+ const paused=[];
+ h.window.addEventListener('heroarena:ultimate-target-pause',event=>paused.push(event.detail.paused));
+ await h.respond(0,h.snapshot({ultimateTargeting:null,serverTime:Date.now()}));
+ h.click(h.ultimate);h.allyTarget(0);
+ assert.equal(h.requests.length,2);
+ const open=JSON.parse(h.requests[1].options.body);
+ assert.equal(open.action,'open-ultimate');
+ const now=Date.now();
+ await h.respond(1,h.snapshot({ultimateTargeting:{side:0,id:open.requestId,deadline:now+3000},serverTime:now}));
+ assert.equal(h.normal.hidden,true);assert.equal(h.cancel.hidden,true);assert(paused.includes(true));
+ h.allyTarget(0);h.allyTarget(0);
+ const casts=h.requests.map((r,i)=>[r.options.body&&JSON.parse(r.options.body),i]).filter(([body])=>body?.ability==='ultimate');
+ assert.equal(casts.length,1);
+ assert.equal(casts[0][0].targetWindowId,open.requestId);
+ assert.equal(casts[0][0].targetIds[0],'0a');
+ await h.accept(casts[0][1]);
+ assert.equal(paused.at(-1),false);
 });
