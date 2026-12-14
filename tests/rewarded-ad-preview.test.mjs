@@ -31,23 +31,28 @@ test('daily-limit simulation disables the action after five successful views',()
  assert.equal(t.api.request(),false);assert.equal(t.api.snapshot().remaining,0);assert.equal(t.api.snapshot().gold,500);
 });
 
-test('match reward preview keeps 120 by default and adds exactly 120 once',()=>{
+test('base gold, dust and diamonds are each doubled once; decline and early closure keep them',()=>{
  let ad;
- const m=createMatchDoublePreview({baseGold:120,adBreak(c){ad=c;c.beforeReward(c.beforeAd)}});
- assert.equal(m.snapshot().gold,120);
- m.request();m.decline();assert.equal(m.snapshot().gold,120);
- m.request();m.accept();ad.adDismissed();ad.adViewed();ad.afterAd();assert.equal(m.snapshot().gold,120);
+ const base={gold:120,dust:4,diamonds:1};
+ const m=createMatchDoublePreview({rewards:base,adBreak(c){ad=c;c.beforeReward(c.beforeAd)}});
+ assert.deepEqual(m.snapshot().total,base);
+ m.request();m.decline();assert.deepEqual(m.snapshot().total,base);
+ m.request();m.accept();ad.adDismissed();ad.adViewed();ad.afterAd();assert.deepEqual(m.snapshot().total,base);
  m.request();m.accept();ad.adViewed();ad.adViewed();ad.afterAd();ad.adBreakDone();
- assert.deepEqual(m.snapshot(),{state:'earned',gold:240,claimed:1,remaining:0,reward:120});
- assert.equal(m.request(),false);
+ assert.deepEqual(m.snapshot().total,{gold:240,dust:8,diamonds:2});assert.equal(m.request(),false);
 });
-test('matches without a positive valid base reward never request an ad',()=>{
- for(const baseGold of [0,-1,NaN,'120',Number.MAX_SAFE_INTEGER]){
-  const m=createMatchDoublePreview({baseGold,adBreak(){assert.fail('No eligible reward')}});
-  assert.equal(m.request(),false);assert.equal(m.snapshot().gold,0);
+test('only original currencies are doubled; no invented reward or unsafe amounts',()=>{
+ for(const bad of [0,-1,NaN,'120',Number.MAX_SAFE_INTEGER]){
+  const m=createMatchDoublePreview({rewards:{gold:bad,dust:bad,diamonds:bad},adBreak(){assert.fail('No eligible reward')}});
+  assert.equal(m.request(),false);assert.deepEqual(m.snapshot().total,{gold:0,dust:0,diamonds:0});
  }
+ let ad;
+ const m=createMatchDoublePreview({rewards:{dust:5},adBreak(c){ad=c;c.beforeReward(c.beforeAd)}});
+ m.request();m.accept();ad.adViewed();ad.afterAd();
+ assert.deepEqual(m.snapshot().total,{gold:0,dust:10,diamonds:0});
 });
-test('no filled ad leaves the match reward intact and retryable',()=>{
- const m=createMatchDoublePreview({baseGold:120,adBreak(c){c.adBreakDone()}});
- m.request();assert.equal(m.snapshot().gold,120);assert.equal(m.snapshot().remaining,1);
+test('missing ad keeps each currency intact and retryable',()=>{
+ const base={gold:120,dust:0,diamonds:2};
+ const m=createMatchDoublePreview({rewards:base,adBreak(c){c.adBreakDone()}});
+ m.request();assert.deepEqual(m.snapshot().total,base);assert.equal(m.snapshot().remaining,1);
 });

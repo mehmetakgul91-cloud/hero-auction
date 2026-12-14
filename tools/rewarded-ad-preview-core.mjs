@@ -36,9 +36,15 @@ export function createRewardedPreview({adBreak,onChange=()=>{},gold=0,limit=5,re
  return {request,accept,decline,dispose,snapshot};
 }
 
-// One instance represents one settled match in the stand-alone preview.
-// The original reward is already earned; completion adds only the same amount.
-export function createMatchDoublePreview({baseGold, ...options}) {
- const amount=Number.isSafeInteger(baseGold)&&baseGold>0&&baseGold<=Number.MAX_SAFE_INTEGER/2?baseGold:0;
- return createRewardedPreview({...options,gold:amount,reward:amount,limit:amount?1:0});
+// One instance represents one settled match; one completed view doubles
+// exactly the amounts on that result, not the wallet or a separate shop bonus.
+export function createMatchDoublePreview({rewards={},onChange=()=>{},...options}) {
+ const keys=['gold','dust','diamonds'];
+ const base=Object.fromEntries(keys.map(k=>[k,Number.isSafeInteger(rewards[k])&&rewards[k]>0&&rewards[k]<=Number.MAX_SAFE_INTEGER/2?rewards[k]:0]));
+ const project=s=>{
+  const {gold:unused,reward:internal,...out}=s;
+  return {...out,base:{...base},total:Object.fromEntries(keys.map(k=>[k,base[k]*(s.claimed?2:1)]))};
+ };
+ const ad=createRewardedPreview({...options,gold:0,reward:1,limit:keys.some(k=>base[k]>0)?1:0,onChange:s=>onChange(project(s))});
+ return {...ad,snapshot:()=>project(ad.snapshot())};
 }

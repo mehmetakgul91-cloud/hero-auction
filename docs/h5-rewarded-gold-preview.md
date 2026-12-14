@@ -46,17 +46,17 @@ https://support.google.com/adsense/answer/9121589,
 https://developers.google.com/admob/android/ssv,
 https://support.applixir.com/applixir-integration/integration-for-html5-sites-apps/step-4-setting-up-local-callback-360053188774.
 
-## Match result: double the already earned reward
+## Match result: double all earned reward currencies
 
-The same preview now tests the match result separately: a normal 120-gold
-victory (current server default) stays credited, and one qualifying watched ad
-adds 120, for 240 total. No ad is offered on a zero-reward match. Decline,
-early closure, missing ads and duplicate completion do not remove the base
-reward or award extra gold.
+Reward types are gold, magic dust and diamonds. In the example the base
+120 gold / 4 dust / 1 diamond becomes 240 / 8 / 2. Only 120 is the current
+standard victory gold; dust and diamond quantities in the demo are illustrative,
+not changes to live drops. Zero stays zero and a match without earned rewards
+does not offer an ad. Skips, no-fill and decline preserve the original award.
 
-For production, only use the authenticated authoritative settled match award.
-An immutable account + match award key must prevent a second multiplier
-alongside the separate provider event uniqueness check. Account switching,
-rematch and replay must not bind a completed impression to the wrong match.
-The preview uses in-memory demo state; real duplicate protection remains a
-server-side prerequisite. No ads stack on the same replayed reward.
+Use the authenticated, authoritative settled match award vector, not the wallet,
+for production. Only one multiplier per account and immutable match award.
+Apply the verified provider receipt and all three bonus ledger increments
+atomically with deduplication; no partial or duplicate credits on retries.
+Test account switching, rematch, stale events, inventory eligibility and the
+provider reward policy. Nothing in this preview executes a live mutation.

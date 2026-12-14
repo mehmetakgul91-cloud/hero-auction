@@ -7,7 +7,7 @@ const html=`<!doctype html>
 </style></head><body><main><div class="bar"><span>HERO AUCTION / MAĞAZA</span><span class="pill">TEST SÜRÜMÜ</span></div>
 <section class="card"><span class="eyebrow">İsteğe bağlı ödül</span><h1>Reklam izle, 100 altın kazan</h1><p>Reklamı tamamladığında <strong>100 altın</strong> alırsın. Erken kapatırsan ödül verilmez.</p>
 <p><strong id="balance">0</strong> test altını · <strong id="left">5</strong> izleme hakkı</p><div class="controls"><button id="request">Reklamı kontrol et</button><button id="noFill" class="secondary">Reklam bulunmazsa</button></div><p id="feedback" role="status"></p></section>
-<section class="card"><span class="eyebrow">Maç sonucu • Galibiyet</span><h1>Ödülünü ikiye katla</h1><p>120 altın zaten senin. Reklamı tamamlarsan <strong>+120 altın</strong> daha alırsın.</p><p>Bu maçın ödülü: <strong id="match-gold">120</strong> altın</p><div class="controls"><button id="match-request">Reklam izle · Ödülü 2× yap</button></div><p id="match-feedback" role="status"></p></section><footer>Bu bir önizlemedir. Gerçek reklam göstermez, oyun hesabına veya canlı cüzdana bağlanmaz.</footer></main>
+<section class="card"><span class="eyebrow">Maç sonucu • Örnek galibiyet</span><h1>Ödülünü ikiye katla</h1><p>Bu bir örnek maç. Reklamı tamamlarsan maçta kazanılan üç ödül de ikiye katlanır.</p><p>Bu maçın ödülü: <strong id="match-gold">120</strong> altın · <strong id="match-dust">4</strong> büyü tozu · <strong id="match-diamonds">1</strong> elmas</p><div class="controls"><button id="match-request">Reklam izle · Ödülü 2× yap</button></div><p id="match-feedback" role="status"></p></section><footer>Bu bir önizlemedir. Gerçek reklam göstermez, oyun hesabına veya canlı cüzdana bağlanmaz.</footer></main>
 <dialog id="dialog"><h2 id="heading"></h2><p id="details"></p><div class="controls"><button id="confirm"></button><button id="dismiss" class="secondary"></button></div></dialog>
 <script>
 const createRewardedPreview=${createRewardedPreview.toString()};
@@ -19,20 +19,20 @@ function mockAdBreak(config) {
  config.beforeReward(()=>{finish=()=>{config.adViewed();config.afterAd();config.adBreakDone()};skip=()=>{config.adDismissed();config.afterAd();config.adBreakDone()};config.beforeAd();});
 }
 const shop=createRewardedPreview({adBreak:mockAdBreak,onChange:render});
-const match=createMatchDoublePreview({baseGold:120,adBreak:mockAdBreak,onChange:render});
+const match=createMatchDoublePreview({rewards:{gold:120,dust:4,diamonds:1},adBreak:mockAdBreak,onChange:render});
 function render(){
  const a=shop.snapshot(),b=match.snapshot(),s=active?.snapshot();
- $('balance').textContent=String(a.gold);$('left').textContent=String(a.remaining);$('match-gold').textContent=String(b.gold);
+ $('balance').textContent=String(a.gold);$('left').textContent=String(a.remaining);$('match-gold').textContent=String(b.total.gold);$('match-dust').textContent=String(b.total.dust);$('match-diamonds').textContent=String(b.total.diamonds);
  const busy=Boolean(active&&['checking','offer','starting','playing','watched'].includes(s?.state));
  $('request').disabled=busy||!a.remaining;$('noFill').disabled=$('request').disabled;
  $('match-request').disabled=busy||!b.remaining;
  const msg={unavailable:'Şu anda reklam yok. Ek altın verilmedi.',earned:'Test ödülü eklendi: +100 altın.',skipped:'Reklam erken kapanınca ek ödül verilmez.'};
  $('feedback').textContent=msg[a.state]||'';
- $('match-feedback').textContent=b.state==='earned'?'Ödül ikiye katlandı: 240 altın.':b.state==='skipped'||b.state==='unavailable'?'Normal maç ödülün sende kaldı: 120 altın.':'';
+ $('match-feedback').textContent=b.state==='earned'?'Ödüller ikiye katlandı.':b.state==='skipped'||b.state==='unavailable'?'Normal maç ödüllerin sende kaldı.':'';
  if(s?.state==='offer'||s?.state==='playing'){
   const play=s.state==='playing',isMatch=active===match;
   $('heading').textContent=play?'Reklam oynatılıyor (simülasyon)':isMatch?'Maç ödülünü ikiye katla?':'Ödüllü reklamı aç?';
-  $('details').textContent=play?'İki sonuçtan birini deneyebilirsin.':isMatch?'Tamamını izlersen 120 altın daha alırsın.':'Tamamını izlersen 100 test altını alırsın.';
+  $('details').textContent=play?'İki sonuçtan birini deneyebilirsin.':isMatch?'Altın, büyü tozu ve elmas ödüllerin ikiye katlanır.':'Tamamını izlersen 100 test altını alırsın.';
   $('confirm').textContent=play?'Tamamlandı':'İzle';$('dismiss').textContent=play?'Erken kapat':'Vazgeç';
   $('confirm').onclick=play?finish:active.accept;$('dismiss').onclick=play?skip:active.decline;
   if(!dialog.open)dialog.showModal();
