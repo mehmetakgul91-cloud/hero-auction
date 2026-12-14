@@ -78,6 +78,15 @@ test('privacy aliases stay accessible and indexable with one canonical; homepage
     assert.deepEqual(Buffer.from(await response.arrayBuffer()),await readFile(new URL('../public'+path,import.meta.url)));
    }
   }
+  const guide=await fetch(base+'/oyun-rehberi.html',{redirect:'manual'});
+  assert.equal(guide.status,200);
+  assert.match(guide.headers.get('content-type'),/^text\/html/);
+  assert.doesNotMatch(guide.headers.get('x-robots-tag')||'',/noindex/i);
+  assert.match(await guide.text(),/<h1>Hero Auction strateji rehberi<\/h1>/);
+  const ads=await fetch(base+'/ads.txt',{redirect:'manual'});
+  assert.equal(ads.status,200);
+  assert.match(ads.headers.get('content-type'),/^text\/plain/);
+  assert.match(await ads.text(),/^google\.com, pub-5092110402422852, DIRECT, f08c47fec0942fa0\s*$/);
   const invited=await fetch(base+'/?join=123');
   assert.equal(invited.status,200);
   assert.ok((await invited.text()).includes(`<meta property="og:image" content="${image}">`));
