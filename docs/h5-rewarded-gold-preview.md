@@ -45,3 +45,18 @@ Sources: https://developers.google.com/ad-placement/apis,
 https://support.google.com/adsense/answer/9121589,
 https://developers.google.com/admob/android/ssv,
 https://support.applixir.com/applixir-integration/integration-for-html5-sites-apps/step-4-setting-up-local-callback-360053188774.
+
+## Match result: double the already earned reward
+
+The same preview now tests the match result separately: a normal 120-gold
+victory (current server default) stays credited, and one qualifying watched ad
+adds 120, for 240 total. No ad is offered on a zero-reward match. Decline,
+early closure, missing ads and duplicate completion do not remove the base
+reward or award extra gold.
+
+For production, only use the authenticated authoritative settled match award.
+An immutable account + match award key must prevent a second multiplier
+alongside the separate provider event uniqueness check. Account switching,
+rematch and replay must not bind a completed impression to the wrong match.
+The preview uses in-memory demo state; real duplicate protection remains a
+server-side prerequisite. No ads stack on the same replayed reward.

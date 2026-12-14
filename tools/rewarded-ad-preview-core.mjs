@@ -35,3 +35,10 @@ export function createRewardedPreview({adBreak,onChange=()=>{},gold=0,limit=5,re
  function dispose(){clear();attempt=null;show=null;state='idle'}
  return {request,accept,decline,dispose,snapshot};
 }
+
+// One instance represents one settled match in the stand-alone preview.
+// The original reward is already earned; completion adds only the same amount.
+export function createMatchDoublePreview({baseGold, ...options}) {
+ const amount=Number.isSafeInteger(baseGold)&&baseGold>0&&baseGold<=Number.MAX_SAFE_INTEGER/2?baseGold:0;
+ return createRewardedPreview({...options,gold:amount,reward:amount,limit:amount?1:0});
+}

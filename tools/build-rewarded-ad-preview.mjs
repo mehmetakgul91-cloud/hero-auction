@@ -1,5 +1,5 @@
 import {writeFileSync} from 'node:fs';
-import {createRewardedPreview} from './rewarded-ad-preview-core.mjs';
+import {createRewardedPreview,createMatchDoublePreview} from './rewarded-ad-preview-core.mjs';
 const html=`<!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hero Auction • Altın reklamı önizlemesi</title>
 <style>
@@ -7,32 +7,39 @@ const html=`<!doctype html>
 </style></head><body><main><div class="bar"><span>HERO AUCTION / MAĞAZA</span><span class="pill">TEST SÜRÜMÜ</span></div>
 <section class="card"><span class="eyebrow">İsteğe bağlı ödül</span><h1>Reklam izle, 100 altın kazan</h1><p>Reklamı tamamladığında <strong>100 altın</strong> alırsın. Erken kapatırsan ödül verilmez.</p>
 <p><strong id="balance">0</strong> test altını · <strong id="left">5</strong> izleme hakkı</p><div class="controls"><button id="request">Reklamı kontrol et</button><button id="noFill" class="secondary">Reklam bulunmazsa</button></div><p id="feedback" role="status"></p></section>
-<footer>Bu bir önizlemedir. Gerçek reklam göstermez, oyun hesabına veya canlı cüzdana bağlanmaz.</footer></main>
+<section class="card"><span class="eyebrow">Maç sonucu • Galibiyet</span><h1>Ödülünü ikiye katla</h1><p>120 altın zaten senin. Reklamı tamamlarsan <strong>+120 altın</strong> daha alırsın.</p><p>Bu maçın ödülü: <strong id="match-gold">120</strong> altın</p><div class="controls"><button id="match-request">Reklam izle · Ödülü 2× yap</button></div><p id="match-feedback" role="status"></p></section><footer>Bu bir önizlemedir. Gerçek reklam göstermez, oyun hesabına veya canlı cüzdana bağlanmaz.</footer></main>
 <dialog id="dialog"><h2 id="heading"></h2><p id="details"></p><div class="controls"><button id="confirm"></button><button id="dismiss" class="secondary"></button></div></dialog>
 <script>
 const createRewardedPreview=${createRewardedPreview.toString()};
+const createMatchDoublePreview=${createMatchDoublePreview.toString()};
 const $=id=>document.getElementById(id);
-const dialog=$('dialog');let controls, noFill=false, finish, skip;
-const api=createRewardedPreview({adBreak(config){
+const dialog=$('dialog');let noFill=false, finish, skip, active=null;
+function mockAdBreak(config) {
  if(noFill){noFill=false;config.adBreakDone({breakStatus:'noAdPreloaded'});return;}
  config.beforeReward(()=>{finish=()=>{config.adViewed();config.afterAd();config.adBreakDone()};skip=()=>{config.adDismissed();config.afterAd();config.adBreakDone()};config.beforeAd();});
-},onChange:render});
-function render(s){
- $('balance').textContent=String(s.gold);$('left').textContent=String(s.remaining);
- const busy=['checking','offer','starting','playing','watched'].includes(s.state);
- $('request').disabled=busy||!s.remaining;$('noFill').disabled=$('request').disabled;
- const msg={unavailable:'Şu anda reklam yok. Altın verilmedi.',earned:'Test ödülü eklendi: +100 altın.',skipped:'Reklam erken kapanınca ödül verilmez.'};
- $('feedback').textContent=msg[s.state]||'';
- if(s.state==='offer'||s.state==='playing'){
-  const play=s.state==='playing';
-  $('heading').textContent=play?'Reklam oynatılıyor (simülasyon)':'Ödüllü reklamı aç?';
-  $('details').textContent=play?'İki sonuçtan birini deneyebilirsin.':'Tamamını izlersen 100 test altını alırsın.';
-  $('confirm').textContent=play?'Tamamlandı':'İzle';$('dismiss').textContent=play?'Erken kapat':'Vazgeç';
-  $('confirm').onclick=play?finish:api.accept;$('dismiss').onclick=play?skip:api.decline;
-  if(!dialog.open)dialog.showModal();
- }else if(s.state!=='watched'&&dialog.open)dialog.close();
 }
-dialog.addEventListener('cancel',e=>{e.preventDefault();if(api.snapshot().state==='playing')skip();else api.decline()});
-$('request').onclick=()=>api.request();$('noFill').onclick=()=>{noFill=true;api.request()};render(api.snapshot());
+const shop=createRewardedPreview({adBreak:mockAdBreak,onChange:render});
+const match=createMatchDoublePreview({baseGold:120,adBreak:mockAdBreak,onChange:render});
+function render(){
+ const a=shop.snapshot(),b=match.snapshot(),s=active?.snapshot();
+ $('balance').textContent=String(a.gold);$('left').textContent=String(a.remaining);$('match-gold').textContent=String(b.gold);
+ const busy=Boolean(active&&['checking','offer','starting','playing','watched'].includes(s?.state));
+ $('request').disabled=busy||!a.remaining;$('noFill').disabled=$('request').disabled;
+ $('match-request').disabled=busy||!b.remaining;
+ const msg={unavailable:'Şu anda reklam yok. Ek altın verilmedi.',earned:'Test ödülü eklendi: +100 altın.',skipped:'Reklam erken kapanınca ek ödül verilmez.'};
+ $('feedback').textContent=msg[a.state]||'';
+ $('match-feedback').textContent=b.state==='earned'?'Ödül ikiye katlandı: 240 altın.':b.state==='skipped'||b.state==='unavailable'?'Normal maç ödülün sende kaldı: 120 altın.':'';
+ if(s?.state==='offer'||s?.state==='playing'){
+  const play=s.state==='playing',isMatch=active===match;
+  $('heading').textContent=play?'Reklam oynatılıyor (simülasyon)':isMatch?'Maç ödülünü ikiye katla?':'Ödüllü reklamı aç?';
+  $('details').textContent=play?'İki sonuçtan birini deneyebilirsin.':isMatch?'Tamamını izlersen 120 altın daha alırsın.':'Tamamını izlersen 100 test altını alırsın.';
+  $('confirm').textContent=play?'Tamamlandı':'İzle';$('dismiss').textContent=play?'Erken kapat':'Vazgeç';
+  $('confirm').onclick=play?finish:active.accept;$('dismiss').onclick=play?skip:active.decline;
+  if(!dialog.open)dialog.showModal();
+ }else if(s?.state!=='watched'&&dialog.open)dialog.close();
+}
+dialog.addEventListener('cancel',e=>{e.preventDefault();if(active?.snapshot().state==='playing')skip();else active?.decline()});
+function open(which,fill=true){active=which;noFill=!fill;which.request()}
+$('request').onclick=()=>open(shop);$('noFill').onclick=()=>open(shop,false);$('match-request').onclick=()=>open(match);render();
 </script></body></html>`;
 writeFileSync(process.argv[2]??'Hero-Auction-Odullu-Reklam-Onizleme.html',html);
