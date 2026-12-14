@@ -48,3 +48,22 @@ export function createMatchDoublePreview({rewards={},onChange=()=>{},...options}
  const ad=createRewardedPreview({...options,gold:0,reward:1,limit:keys.some(k=>base[k]>0)?1:0,onChange:s=>onChange(project(s))});
  return {...ad,snapshot:()=>project(ad.snapshot())};
 }
+
+// Demo rolls once per completed shop ad. Never use browser randomness
+// or a browser completion as the source of an actual game reward.
+export function createShopRewardPreview({onChange=()=>{},random=Math.random,...options}) {
+ let seen=0,dust=0,diamonds=0,lastBonus=null;
+ const decorate=s=>({...s,dust,diamonds,lastBonus});
+ const ad=createRewardedPreview({...options,reward:250,limit:5,onChange:s=>{
+  if(s.claimed>seen){
+   const roll=random();
+   lastBonus=Number.isFinite(roll)&&roll>=0&&roll<.02?'diamond':
+    Number.isFinite(roll)&&roll>=.02&&roll<.12?'dust':null;
+   if(lastBonus==='diamond')diamonds++;
+   if(lastBonus==='dust')dust++;
+   seen=s.claimed;
+  }
+  onChange(decorate(s));
+ }});
+ return {...ad,snapshot:()=>decorate(ad.snapshot())};
+}

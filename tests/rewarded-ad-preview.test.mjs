@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRewardedPreview as create,createMatchDoublePreview} from '../tools/rewarded-ad-preview-core.mjs';
+import {createRewardedPreview as create,createMatchDoublePreview,createShopRewardPreview} from '../tools/rewarded-ad-preview-core.mjs';
 function setup(limit=5){
  let callbacks,shows=0,timeout;
  const api=create({limit,schedule(fn){timeout=fn;return 1},cancel(){timeout=null},adBreak(c){callbacks=c}});
@@ -55,4 +55,21 @@ test('missing ad keeps each currency intact and retryable',()=>{
  const base={gold:120,dust:0,diamonds:2};
  const m=createMatchDoublePreview({rewards:base,adBreak(c){c.adBreakDone()}});
  m.request();assert.deepEqual(m.snapshot().total,base);assert.equal(m.snapshot().remaining,1);
+});
+
+test('shop always awards 250 and has one exclusive bonus with disclosed thresholds',()=>{
+ const rolls=[0,.019,.02,.119,.12];
+ let calls=0, ad;
+ const store=createShopRewardPreview({random:()=>rolls[calls++],adBreak(c){ad=c;c.beforeReward(c.beforeAd)}});
+ for (const bonus of ['diamond','diamond','dust','dust',null]) {
+  store.request();store.accept();ad.adViewed();ad.adViewed();ad.afterAd();ad.adBreakDone();
+  assert.equal(store.snapshot().lastBonus,bonus);
+ }
+ assert.equal(calls,5);assert.equal(store.snapshot().gold,1250);assert.equal(store.snapshot().dust,2);assert.equal(store.snapshot().diamonds,2);assert.equal(store.request(),false);
+});
+test('shop no-fill, decline and early closure do not roll for bonuses',()=>{
+ let ad,fill=false;
+ const store=createShopRewardPreview({random(){assert.fail('Must not roll')},adBreak(c){ad=c;if(fill)c.beforeReward(c.beforeAd);else c.adBreakDone()}});
+ store.request();fill=true;store.request();store.decline();store.request();store.accept();ad.adDismissed();ad.adViewed();ad.afterAd();
+ assert.equal(store.snapshot().gold,0);assert.equal(store.snapshot().remaining,5);
 });

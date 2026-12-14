@@ -61,3 +61,15 @@ Apply the verified provider receipt and all three bonus ledger increments
 atomically with deduplication; no partial or duplicate credits on retries.
 Test account switching, rematch, stale events, inventory eligibility and the
 provider reward policy. Nothing in this preview executes a live mutation.
+
+
+## Optional shop bonuses
+
+The approved 250 gold stays guaranteed for each qualified shop ad. Preview
+starting values: +1 dust at 10%, +1 diamond at 2%, or no extra at 88%;
+mutually exclusive. Disclose the chances and all outcomes before consent, as
+required by Google's rewarded-ad policies. The odds and bonus quantities are
+preview defaults, not active live rates. Reserve the random result on the
+server for the verified provider event, commit it with the base gold in one
+wallet transaction, and return that receipt on retries. No rerolls after
+refresh, no rolls for skipped/no-fill ads, no overlap with match award 2×.
