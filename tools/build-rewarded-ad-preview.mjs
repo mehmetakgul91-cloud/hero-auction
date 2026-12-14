@@ -18,7 +18,7 @@ const api=createRewardedPreview({adBreak(config){
  config.beforeReward(()=>{finish=()=>{config.adViewed();config.afterAd();config.adBreakDone()};skip=()=>{config.adDismissed();config.afterAd();config.adBreakDone()};config.beforeAd();});
 },onChange:render});
 function render(s){
- $('balance').textContent=s.gold;$('left').textContent=s.remaining;
+ $('balance').textContent=String(s.gold);$('left').textContent=String(s.remaining);
  const busy=['checking','offer','starting','playing','watched'].includes(s.state);
  $('request').disabled=busy||!s.remaining;$('noFill').disabled=$('request').disabled;
  const msg={unavailable:'Şu anda reklam yok. Altın verilmedi.',earned:'Test ödülü eklendi: +100 altın.',skipped:'Reklam erken kapanınca ödül verilmez.'};
