@@ -60,7 +60,7 @@ export function createShopRewardPreview({onChange=()=>{},random=Math.random,...o
    lastBonus=Number.isFinite(roll)&&roll>=0&&roll<.02?'diamond':
     Number.isFinite(roll)&&roll>=.02&&roll<.12?'dust':null;
    if(lastBonus==='diamond')diamonds++;
-   if(lastBonus==='dust')dust++;
+   if(lastBonus==='dust')dust+=10;
    seen=s.claimed;
   }
   onChange(decorate(s));

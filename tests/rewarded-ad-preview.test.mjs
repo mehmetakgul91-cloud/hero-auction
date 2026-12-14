@@ -65,7 +65,7 @@ test('shop always awards 250 and has one exclusive bonus with disclosed threshol
   store.request();store.accept();ad.adViewed();ad.adViewed();ad.afterAd();ad.adBreakDone();
   assert.equal(store.snapshot().lastBonus,bonus);
  }
- assert.equal(calls,5);assert.equal(store.snapshot().gold,1250);assert.equal(store.snapshot().dust,2);assert.equal(store.snapshot().diamonds,2);assert.equal(store.request(),false);
+ assert.equal(calls,5);assert.equal(store.snapshot().gold,1250);assert.equal(store.snapshot().dust,20);assert.equal(store.snapshot().diamonds,2);assert.equal(store.request(),false);
 });
 test('shop no-fill, decline and early closure do not roll for bonuses',()=>{
  let ad,fill=false;
