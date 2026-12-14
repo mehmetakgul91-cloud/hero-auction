@@ -1,8 +1,9 @@
 # Hero Auction: rewarded gold (preview only)
 
 The Google H5 Ads beta approval for heroauction.com.tr is not a production
-integration. The existing store's reward remains **100 gold**, **5 per UTC
-day**, and the production claim endpoint stays inactive. App-wide live behavior,
+integration. The approved preview amount is **250 gold per completed shop ad**
+with the existing **5 per UTC day** limit (1,250 maximum in that preview).
+The disabled production claim endpoint and old server placeholder are unchanged. App-wide live behavior,
 consent management, Android, the embedded CrazyGames version, production ad
 traffic, and actual wallets are unchanged.
 

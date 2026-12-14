@@ -1,6 +1,6 @@
 // This preview adapter is intentionally not part of the game's public bundle.
 // onChange observes simulation state, never a live reward or account balance.
-export function createRewardedPreview({adBreak,onChange=()=>{},gold=0,limit=5,reward=100,timeout=3500,schedule=setTimeout,cancel=clearTimeout}) {
+export function createRewardedPreview({adBreak,onChange=()=>{},gold=0,limit=5,reward=250,timeout=3500,schedule=setTimeout,cancel=clearTimeout}) {
  let state='idle',attempt=null,serial=0,claimed=0,show=null,timer=null;
  const snapshot=()=>({state,gold,claimed,remaining:limit-claimed,reward});
  const update=(value)=>{state=value;onChange(snapshot())};

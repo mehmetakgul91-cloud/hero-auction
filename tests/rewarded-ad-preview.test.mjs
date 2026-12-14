@@ -13,7 +13,7 @@ test('provider prepares but never plays before explicit consent',()=>{
 });
 test('verified-in-demo view credits only once; a second click is blocked',()=>{
  const t=setup();t.offer();assert.equal(t.api.accept(),true);assert.equal(t.api.accept(),false);t.cb.adViewed();t.cb.adViewed();t.cb.afterAd();t.cb.adBreakDone();
- assert.equal(t.api.snapshot().gold,100);assert.equal(t.api.snapshot().state,'earned');assert.equal(t.shows,1);
+ assert.equal(t.api.snapshot().gold,250);assert.equal(t.api.snapshot().state,'earned');assert.equal(t.shows,1);
 });
 test('premature and skipped callbacks cannot credit',()=>{
  const t=setup();t.offer();t.cb.adViewed();assert.equal(t.api.snapshot().gold,0);t.api.accept();
@@ -28,7 +28,7 @@ test('no-fill, blocked script and broken show function release the state',()=>{
 });
 test('daily-limit simulation disables the action after five successful views',()=>{
  const t=setup();for(let i=0;i<5;i++){t.offer();t.api.accept();t.cb.adViewed();t.cb.afterAd();}
- assert.equal(t.api.request(),false);assert.equal(t.api.snapshot().remaining,0);assert.equal(t.api.snapshot().gold,500);
+ assert.equal(t.api.request(),false);assert.equal(t.api.snapshot().remaining,0);assert.equal(t.api.snapshot().gold,1250);
 });
 
 test('base gold, dust and diamonds are each doubled once; decline and early closure keep them',()=>{
