@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHmac} from 'node:crypto';
+import {CAMPAIGN_STAGES,CAMPAIGN_VERSION} from '../commander-campaign.js';
 import {BOT_ECONOMY} from '../bot-economy.js';
 import {createServer} from 'node:net';
 import {request as httpRequest} from 'node:http';
@@ -20,6 +21,7 @@ try{
  await pool.query('CREATE TABLE hero_auction_wallets(account_id TEXT PRIMARY KEY,gold INTEGER NOT NULL DEFAULT 500 CHECK(gold>=0)); CREATE TABLE hero_auction_magic_dust_wallets(account_id TEXT PRIMARY KEY REFERENCES hero_auction_wallets(account_id),magic_dust INTEGER NOT NULL DEFAULT 0 CHECK(magic_dust>=0)); CREATE TABLE hero_auction_diamond_wallets(account_id TEXT PRIMARY KEY REFERENCES hero_auction_wallets(account_id),diamonds INTEGER NOT NULL DEFAULT 0 CHECK(diamonds>=0)); CREATE TABLE hero_auction_rooms(code VARCHAR(3) PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ DEFAULT NOW());');
  await pool.query(await readFile(new URL('../migrations/009-bot-fixed-economy.sql',import.meta.url),'utf8'));
  await pool.query(await readFile(new URL('../migrations/010-bot-free-entry.sql',import.meta.url),'utf8'));
+ await pool.query(await readFile(new URL('../migrations/013-commander-campaign.sql',import.meta.url),'utf8'));
 }finally{await pool.end()}
 const consent=difficulty=>({difficulty,botTermsVersion:BOT_ECONOMY.version,requestId:randomUUID()});
 
@@ -60,7 +62,7 @@ test('free bot matches run authoritative live combat, accept human casts, settle
   const interval=globalThis.setInterval;
   globalThis.setInterval=(fn,ms,...args)=>interval(fn,ms===500?17:ms,...args);
  `);
- const child=spawn(process.execPath,['--import','./tests/fixtures/fast-live-clock.mjs','--import',botClock,'server.js'],{cwd:new URL('..',import.meta.url),env:{PATH:process.env.PATH,PORT:String(port),DATABASE_URL:APPROVED,AUTH_SIGNING_SECRET:'11'.repeat(32),COMMANDER_TEST_GUEST_MODE:'0',HERO_DIAMONDS_ENABLED:'1',HERO_MAGIC_DUST_ENABLED:'1',HERO_VICTORY_CHESTS_ENABLED:'0'},stdio:['ignore','pipe','pipe']});
+ const child=spawn(process.execPath,['--import','./tests/fixtures/fast-live-clock.mjs','--import',botClock,'server.js'],{cwd:new URL('..',import.meta.url),env:{PATH:process.env.PATH,PORT:String(port),DATABASE_URL:APPROVED,AUTH_SIGNING_SECRET:'11'.repeat(32),COMMANDER_TEST_GUEST_MODE:'0',COMMANDER_CAMPAIGN_ENABLED:'1',HERO_DIAMONDS_ENABLED:'1',HERO_MAGIC_DUST_ENABLED:'1',HERO_VICTORY_CHESTS_ENABLED:'0'},stdio:['ignore','pipe','pipe']});
  let logs='';child.stdout.on('data',b=>logs+=b);child.stderr.on('data',b=>logs+=b);
  async function request(path,body){
   const response=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -72,7 +74,19 @@ test('free bot matches run authoritative live combat, accept human casts, settle
   let ready=false;
   for(let i=0;i<100;i++){if(child.exitCode!==null)throw Error(logs);try{const response=await fetch(base+'/api/info');if(response.ok&&(await response.json()).botEconomy?.available){ready=true;break}}catch{}await delay(40)}
   assert.ok(ready,'server did not start: '+logs);
+  const info=await (await fetch(base+'/api/info')).json();
+  assert.deepEqual(info.commanderCampaign,{available:true,version:CAMPAIGN_VERSION});
+  // Same POST body generated when the actual lobby opens the campaign map.
+  // Sign a synthetic identity solely with this disposable child process's key.
+  const data=Buffer.from(JSON.stringify({sub:'synthetic-campaign-progress',name:'Campaign Fixture',provider:'google',expires:Date.now()+60000})).toString('base64url');
+  const campaignAuth={authToken:data+'.'+createHmac('sha256',Buffer.from('11'.repeat(32),'hex')).update(data).digest('base64url')};
+  const progress=await post('/api/commander-campaign/progress',campaignAuth);
+  assert.deepEqual(progress,{version:CAMPAIGN_VERSION,region:'Demir Krallık',totalStars:0,stages:CAMPAIGN_STAGES.map(stage=>({...stage,stars:0,unlocked:stage.id===1}))});
+  assert.equal((await post('/api/room/current',campaignAuth)).room,null,'map read never creates a match');
+  assert.equal((await request('/api/commander-campaign/progress',{})).status,401);
+  console.log('PASS real HTTP campaign progress: all ten stages, first unlocked, no room created');
   const auth=await post('/api/auth/guest',{name:'Bot Live Test'});
+  assert.equal((await request('/api/commander-campaign/progress',{authToken:auth.authToken})).status,403);
   let player={authToken:auth.authToken};
   await post('/api/commander/select',{...player,commanderId:'defense'});
   const before=await post('/api/wallet',player);
