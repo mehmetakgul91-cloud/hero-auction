@@ -149,16 +149,12 @@ test('cancelled invite restore cannot overwrite a newer explicit game',async()=>
  assert.equal(f.run('room.code'),'789');assert.equal(JSON.parse(f.storage.get('hero-auction-session')).token,'new-seat');
 });
 
-test('optional commander menu opens for a new account, closes without choosing, and uses select only on confirmation',async()=>{
+test('development menu opens for a new account with four zero-level branches and no selection request',async()=>{
  const f=app({storedLogin:true});await flush();f.$('join-invite-cancel').click();await flush();
- assert.equal(f.$('home').hidden,false);assert.equal(f.$('commander-open-profile').hidden,false);
- f.$('commander-open-profile').click();assert.equal(f.$('commander-onboarding').hidden,false);
- f.$('commander-onboarding-close').click();assert.equal(f.$('home').hidden,false);
- assert.equal(f.calls.filter(c=>c.path==='/api/commander/select').length,0);
- f.$('commander-open-profile').click();f.$('commander-onboarding-options').children[0].click();
- await f.$('commander-select-confirm').click();await flush();
- assert.equal(f.calls.filter(c=>c.path==='/api/commander/select').length,1);
+ assert.equal(f.$('home').hidden,false);f.$('commander-open-profile').click();
  assert.equal(f.$('commander-onboarding').hidden,true);assert.equal(f.$('commander-profile').hidden,false);
+ assert.deepEqual(JSON.parse(JSON.stringify(f.run('commanderProfile.levels'))),{attack:0,defense:0,magic:0,support:0});
+ assert.equal(f.calls.filter(c=>['/api/commander/select','/api/commander/change'].includes(c.path)).length,0);
  f.$('commander-profile-close').click();assert.equal(f.$('home').hidden,false);
 });
 
