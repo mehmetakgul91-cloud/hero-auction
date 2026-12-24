@@ -155,3 +155,18 @@ test('campaign bots bid on visible team needs, reserve credits, and react progre
  assert.equal(chooseBotCast(state(),'magic','easy',{now:750,campaignStage:10})?.targetIds?.[0],'enemy-b');
  assert.equal(chooseBotCast(state(),'magic','easy',{now:750}),null);
 });
+
+test('all bot difficulties follow the same per-hero lane bonus as human automatic preparation, with every row split legal',async()=>{
+ const {preferredLane,validateFormation}=await import('../public/preparation-formation.js');
+ const fronts=battleRoster.filter(h=>preferredLane(h)==='front'),backs=battleRoster.filter(h=>preferredLane(h)==='back');
+ for(const level of ['easy','medium','hard'])for(let n=0;n<=5;n++){
+  const cards=[...fronts.slice(0,n),...backs.slice(0,5-n)];
+  const f=chooseBotFormation(cards,level,()=>.1);
+  assert.deepEqual(f.positions,[0,1,2,3,4]);
+  assert.equal(f.lanes.filter(l=>l==='front').length,n);
+  assert.ok(validateFormation(f,cards));
+ }
+ const names=['Kadim Koruyucu','Eloren','Kök Dervişi','Sancak Bekçisi','Morvan'];
+ const heroes=names.map(name=>battleRoster.find(h=>h.name===name));
+ assert.deepEqual(chooseBotFormation(heroes).lanes,['back','back','front','front','back']);
+});
