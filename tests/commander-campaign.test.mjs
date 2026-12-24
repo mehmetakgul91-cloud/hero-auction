@@ -62,3 +62,12 @@ test('next stage follows verified progress, next difficulty, explicit consent an
  pending=true;await assert.rejects(()=>startCampaignNext(args),/kesinleşmedi/);pending=false;
  stale=true;assert.equal(await startCampaignNext(args),null);assert.equal(calls,1);
 });
+
+test('daily repeat bonus is limited to gold and dust, scales per stage, and receipt text distinguishes one-time stars',async()=>{
+ const {campaignDailyReward}=await import('../commander-campaign.js');
+ const sum=CAMPAIGN_STAGES.map(campaignDailyReward).reduce((a,b)=>({gold:a.gold+b.gold,magicDust:a.magicDust+b.magicDust,diamonds:a.diamonds+b.diamonds}),{gold:0,magicDust:0,diamonds:0});
+ assert.deepEqual(sum,{gold:815,magicDust:21,diamonds:0});
+ const receipt={version:CAMPAIGN_VERSION,matchId:'111:1:10',stage:1,stars:3,newStars:[],rewards:{gold:0,magicDust:0,diamonds:0},dailyReward:{rewardDate:'2026-12-25',gold:40,magicDust:1,diamonds:0}};
+ assert.match(campaignResultCopy(receipt,receipt.matchId),/Günlük tekrar ödülü: 40 altın/);
+ assert.doesNotMatch(campaignResultCopy({...receipt,dailyReward:{...receipt.dailyReward,diamonds:1}},receipt.matchId),/Günlük tekrar ödülü/);
+});
