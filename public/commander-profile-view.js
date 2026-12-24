@@ -33,10 +33,11 @@ export function commanderDiamondPolicyCopy(progression,{english=false}={}){
 export function commanderBranchView(profile,id,{gold=0,diamonds=null,magicDust=null,progression=null}={}){
  const branch=COMMANDER_BRANCHES.find(branch=>branch.id===id);
  if(!branch)throw Error('Invalid commander branch');
- const level=profile.levels[id]??0,primary=profile.commanderId===id,cap=primary?40:20;
+ const level=profile.levels[id]??0,cap=40;
  const effectiveLevel=Math.min(level,cap),maxed=level>=cap,nextLevel=maxed?null:level+1;
- const stats=commanderAbilityStats(profile);
- const nextStats=nextLevel===null?stats:commanderAbilityStats({...profile,levels:{...profile.levels,[id]:nextLevel}});
+ const preview={...profile,commanderId:id};
+ const stats=commanderAbilityStats(preview);
+ const nextStats=nextLevel===null?stats:commanderAbilityStats({...preview,levels:{...profile.levels,[id]:nextLevel}});
  const quote=progression?.branches?.[id];
  const quoteMatches=quote?.currentLevel===level&&quote?.nextLevel===nextLevel;
  const premium=progression?.diamondsEnabled===true,dustEnabled=progression?.magicDustEnabled===true;
@@ -54,8 +55,8 @@ export function commanderBranchView(profile,id,{gold=0,diamonds=null,magicDust=n
  // A compressed path, not an invented unlock tree: always retain current and next.
  const points=[0,Math.floor(effectiveLevel/10)*10,effectiveLevel,...(maxed?[]:[nextLevel]),cap];
  const nodes=[...new Set(points)].sort((a,b)=>a-b).map(value=>({level:value,state:value===effectiveLevel?'current':value<effectiveLevel?'earned':value===nextLevel?'next':'future'}));
- return {...branch,level,primary,cap,effectiveLevel,retainedLevel:Math.max(0,level-cap),maxed,nextLevel,cost,
-  diamondCost,requiresDiamonds,magicDustCost,requiresMagicDust,reason,canUpgrade:!maxed&&!reason,progress:100*effectiveLevel/cap,activeLevel:primary?effectiveLevel:0,bonus:primary?effectiveLevel*.5:0,nextBonus:primary?(maxed?effectiveLevel*.5:nextLevel*.5):0,stats,nextStats,nodes};
+ return {...branch,level,cap,effectiveLevel,retainedLevel:0,maxed,nextLevel,cost,
+  diamondCost,requiresDiamonds,magicDustCost,requiresMagicDust,reason,canUpgrade:!maxed&&!reason,progress:100*effectiveLevel/cap,activeLevel:effectiveLevel,bonus:effectiveLevel*.5,nextBonus:maxed?effectiveLevel*.5:nextLevel*.5,stats,nextStats,nodes};
 }
 
 export function renderCommanderSkills(root,profile,{english=false,document=root.ownerDocument}={}){
@@ -88,7 +89,7 @@ export function renderCommanderDevelopment(root,profile,{selected=profile.comman
  const pick=values=>values[english?1:0],fmt=value=>number(value,english),pct=value=>percent(value,english);
  const el=(tag,cls,text)=>{const node=document.createElement(tag);node.className=cls;if(text!==undefined)node.textContent=text;return node;};
  const views=COMMANDER_BRANCHES.map(branch=>commanderBranchView(profile,branch.id,{gold,diamonds,magicDust,progression}));
- const chosen=views.find(branch=>branch.id===selected)||views.find(branch=>branch.primary);
+ const chosen=views.find(branch=>branch.id===selected)||views[0];
  root.replaceChildren();
  if(branchesRoot)branchesRoot.replaceChildren();
  const tabs=el('div','cp-branches');tabs.setAttribute('role','group');tabs.setAttribute('aria-label',pick(['Gelişim dalını seç','Choose a development branch']));
@@ -97,13 +98,12 @@ export function renderCommanderDevelopment(root,profile,{selected=profile.comman
   button.setAttribute('aria-pressed',String(branch.id===chosen.id));button.setAttribute('aria-controls','commander-branch-detail');
   const icon=el('span','cp-branch-icon');icon.setAttribute('aria-hidden','true');
   const art=el('img','cp-glyph');art.src='/images/commander-branch-'+branch.id+'.svg';art.alt='';icon.append(art);
-  if(branch.primary)icon.append(el('span','cp-main-star','✦'));
   const text=el('span','cp-branch-copy');text.append(el('strong','',pick(branch.name)));
   const progress=el('span','cp-branch-level',`${branch.effectiveLevel} / ${branch.cap}`);progress.setAttribute('aria-label',pick(['Geliştirme seviyesi','Upgrade level'])+' '+branch.effectiveLevel+' / '+branch.cap+(branch.retainedLevel?' · '+branch.retainedLevel+' '+pick(['seviye saklı','levels retained']):''));
   if(branch.retainedLevel)progress.append(el('small','cp-retained-label','+'+branch.retainedLevel+' '+pick(['saklı','retained'])));
   const milestones=el('span','cp-node-milestones');milestones.setAttribute('aria-hidden','true');
   for(let point=1;point<=4;point++){const level=branch.cap*point/4,dot=el('i',branch.effectiveLevel>=level?'earned':'');dot.dataset.level=String(level);milestones.append(dot);}
-  button.setAttribute('aria-label',pick(branch.name)+' · '+pick(branch.role)+' · '+branch.effectiveLevel+' / '+branch.cap+(branch.primary?' · '+pick(['Ana dal','Main branch']):'')+(branch.retainedLevel?' · '+branch.retainedLevel+' '+pick(['seviye saklı','levels retained']):''));
+  button.setAttribute('aria-label',pick(branch.name)+' · '+pick(branch.role)+' · '+branch.effectiveLevel+' / '+branch.cap+(branch.retainedLevel?' · '+branch.retainedLevel+' '+pick(['seviye saklı','levels retained']):''));
   button.append(icon,text,progress,milestones);
   button.onclick=()=>onSelect(branch.id);tabs.append(button);
  }
@@ -116,19 +116,19 @@ export function renderCommanderDevelopment(root,profile,{selected=profile.comman
  const labels={earned:pick(['Alındı','Earned']),current:pick(['Mevcut','Current']),next:pick(['Sıradaki','Next']),future:pick(['İleride','Later'])};
  for(const node of chosen.nodes){const item=el('li','cp-level-node '+node.state);item.append(el('b','',String(node.level)),el('span','',labels[node.state]));if(node.state==='current')item.setAttribute('aria-current','step');path.append(item);}panel.append(path);
  const progress=el('div','cp-progress');progress.setAttribute('role','progressbar');progress.setAttribute('aria-label',pick(chosen.name));progress.setAttribute('aria-valuemin','0');progress.setAttribute('aria-valuemax',String(chosen.cap));progress.setAttribute('aria-valuenow',String(chosen.effectiveLevel));progress.setAttribute('aria-valuetext',`${chosen.effectiveLevel} / ${chosen.cap}`);const fill=el('span','');fill.style.width=chosen.progress+'%';progress.append(fill);panel.append(progress);
- if(!chosen.primary)panel.append(el('p','cp-retained',english?`${chosen.level} levels saved. This branch grants no bonus with your current commander. Select this branch’s commander to activate all saved levels.`:`${chosen.level} seviye kayıtlı. Bu dal mevcut komutanla bonus vermez. Kayıtlı seviyelerin tümünü etkinleştirmek için bu dalın komutanını seç.`));
+ panel.append(el('p','cp-path-note',pick(['Bu komutanı maç hazırlığında seçtiğinde aşağıdaki etkiler geçerli olur.','These effects apply if you choose this commander during match preparation.'])));
  const effects=el('dl','cp-preview');
  const row=(label,current,next)=>{const line=el('div','cp-preview-row');line.append(el('dt','',label));const value=el('dd','');value.append(el('span','',current));if(!chosen.maxed){const arrow=el('span','cp-arrow','→');arrow.setAttribute('aria-label',pick(['sonraki','next']));value.append(arrow,el('b','',next));}line.append(value);effects.append(line);};
  row(pick({attack:['Saldırı artışı','Attack increase'],defense:['Savunma artışı','Defense increase'],magic:['Saldırı artışı','Attack increase'],support:['Şifa oranı · yüzde puanı','Healing rate · percentage points']}[chosen.id]),chosen.id==='support'?'+'+number(chosen.bonus,english)+' '+pick(['puan','points']):'+'+pct(chosen.bonus),chosen.id==='support'?'+'+number(chosen.nextBonus,english)+' '+pick(['puan','points']):'+'+pct(chosen.nextBonus));
- if(chosen.primary){
+ {
   if(chosen.id==='magic')row(pick(['Sersemletme · sabit etki','Stun · fixed effect']),pick(['1 eylem atlanır','1 action skipped']),pick(['1 eylem atlanır','1 action skipped']));
   else row(pick(['Normal beceri etkisi','Normal ability effect']),normalFormula(chosen.stats,english),normalFormula(chosen.nextStats,english));
   row(pick(['Her dolum / tur','Each pool / round']),'+'+chosen.stats.energyPerRound,'+'+chosen.nextStats.energyPerRound);
   if(chosen.id==='defense')row(pick(['Son Kale · kalkan','Last Bastion · shield']),pct(chosen.stats.ultimateRate*100),pct(chosen.nextStats.ultimateRate*100));
  }
  const explanation=el('details','cp-detail-help');explanation.append(el('summary','',pick(['Etki ayrıntıları','Effect details'])),el('p','cp-basis',pick(chosen.basis)+' '+pick(['Saldırı ve savunma kesirleri korunur; son hasar ve şifa miktarları tam sayıya yuvarlanır.','Attack and defense keep fractions; final damage and healing amounts use whole numbers.'])));
- if(chosen.primary&&chosen.id!=='magic')explanation.append(el('p','cp-normal-basis',pick(normalDetails[chosen.id])+' '+pick(normalBasisNote)));
- if(chosen.primary)explanation.append(el('p','cp-fixed-note',chosen.id==='defense'?pick(['Ölümcül darbede başlayan 1 can koruması kalan tur ve sonraki 1 tam tur sürer; seviyeden bağımsızdır.','The 1-health floor starts on a lethal hit and lasts through the rest of that round and the next 1 full round, at every level.']):pick(['Nihai becerinin hedefi, süresi ve özel etkisi seviyeden bağımsızdır.','The ultimate’s targeting, duration and special effect do not scale with level.'])));
+ if(chosen.id!=='magic')explanation.append(el('p','cp-normal-basis',pick(normalDetails[chosen.id])+' '+pick(normalBasisNote)));
+ explanation.append(el('p','cp-fixed-note',chosen.id==='defense'?pick(['Ölümcül darbede başlayan 1 can koruması kalan tur ve sonraki 1 tam tur sürer; seviyeden bağımsızdır.','The 1-health floor starts on a lethal hit and lasts through the rest of that round and the next 1 full round, at every level.']):pick(['Nihai becerinin hedefi, süresi ve özel etkisi seviyeden bağımsızdır.','The ultimate’s targeting, duration and special effect do not scale with level.'])));
  panel.append(effects);
  const button=el('button','cp-upgrade-button');button.type='button';button.dataset.upgrade=chosen.id;
  const blocked={pricing_unavailable:progression?.magicDustEnabled?pick(['GELİŞTİRME FİYATI KULLANILAMIYOR','UPGRADE PRICE UNAVAILABLE']):pick(['ELMAS FİYATI HENÜZ BELİRLENMEDİ','DIAMOND PRICE NOT SET']),insufficient_gold:pick(['ALTIN YETERSİZ','NOT ENOUGH GOLD']),insufficient_diamonds:pick(['ELMAS YETERSİZ','NOT ENOUGH DIAMONDS']),insufficient_magic_dust:pick(['BÜYÜ TOZU YETERSİZ','NOT ENOUGH MAGIC DUST'])};
