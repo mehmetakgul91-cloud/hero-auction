@@ -29,10 +29,30 @@ export function chooseBotCommander(previousId,rng=Math.random,difficulty){
  return createBotCommanderProfile(available[sample(rng,available.length)].id,difficulty);
 }
 
-export function chooseBotBid({difficulty,card,bot,human,round=0,topBid=0},rng=Math.random){
+// Campaign tactics improve by chapter without changing normal bot matches or
+// the server-owned difficulty, cost, rewards, stats and hidden deck.
+export function campaignBotTactics(stage){
+ return Number.isInteger(stage)&&stage>=1&&stage<=10?{formation:'hard',cast:stage<=3?'medium':'hard',reactionMs:stage<=3?2500:stage<=7?1500:750}:null;
+}
+function campaignBid({stage,card,bot,human,round,offer,slots,rank}){
+ const roles=bot.team.map(roleFor),role=roleFor(card),count=roles.filter(r=>r===role).length;
+ const front=roles.filter(r=>r==='tank'||r==='fighter').length;
+ const fillsFront=(role==='tank'||role==='fighter')&&front<2;
+ const fillsSupport=role==='support'&&!roles.includes('support');
+ const damage=['fighter','assassin','energy','ranged'].includes(role);
+ const fillsDamage=damage&&roles.filter(r=>['fighter','assassin','energy','ranged'].includes(r)).length<2;
+ const cardsLeft=10-round,scarce=cardsLeft<=slots+1;
+ const reserve=Math.max(0,slots-1)*(scarce?1:2);
+ const denial=stage>=4&&rank>=3&&human.credits<=offer+1&&human.team.length<5;
+ const value=rank+1+(fillsFront||fillsSupport?2:0)+(fillsDamage?1:0)+(denial?1:0)-(count>=2?2:0)+(stage>=8&&rank===4?1:0);
+ const cap=Math.min(bot.credits-reserve,Math.max(1,value),stage<=3?6:stage<=7?7:8);
+ return offer<=cap&&(rank>=2||fillsFront||fillsSupport||fillsDamage||scarce||offer===1);
+}
+export function chooseBotBid({difficulty,card,bot,human,round=0,topBid=0,campaignStage=null},rng=Math.random){
  const offer=topBid+1,slots=5-bot.team.length;
  if(slots<=0||offer>bot.credits)return false;
  const level=difficultyOf(difficulty),rank=quality[card.rarity]||1;
+ if(campaignBotTactics(campaignStage))return campaignBid({stage:campaignStage,card,bot,human,round,offer,slots,rank});
  if(level==='easy')return offer<=3&&rng()<(offer===1?.6:.18);
  // Expected future quality is deliberately not read: the deck is hidden.
  const cardsLeft=10-round,reserve=Math.max(0,slots-1)*2;
@@ -48,8 +68,8 @@ export function chooseBotBid({difficulty,card,bot,human,round=0,topBid=0},rng=Ma
  return offer<=cap&&(rank>=2||fillsGap||scarcity||offer===1);
 }
 
-export function chooseBotFormation(cards,difficulty,rng=Math.random){
- const level=difficultyOf(difficulty);
+export function chooseBotFormation(cards,difficulty,rng=Math.random,campaignStage=null){
+ const level=campaignBotTactics(campaignStage)?.formation||difficultyOf(difficulty);
  const indices=cards.map((_,i)=>i);
  let front;
  if(level==='easy'){
@@ -72,9 +92,9 @@ export function chooseBotFormation(cards,difficulty,rng=Math.random){
 }
 
 export const BOT_REACTION_MS=Object.freeze({easy:9000,medium:4500,hard:1500});
-export function chooseBotCast(snapshot,commanderId,difficulty,{now=Date.now(),lastCastAt=0,startedAt=0,side=1}={}){
- const level=difficultyOf(difficulty),ability=snapshot?.abilities?.[side];
- if(!ability||snapshot.finished||![0,1].includes(side)||!COMMANDERS.some(c=>c.id===commanderId)||now-Math.max(startedAt,lastCastAt)<BOT_REACTION_MS[level])return null;
+export function chooseBotCast(snapshot,commanderId,difficulty,{now=Date.now(),lastCastAt=0,startedAt=0,side=1,campaignStage=null}={}){
+ const tactics=campaignBotTactics(campaignStage),level=tactics?.cast||difficultyOf(difficulty),ability=snapshot?.abilities?.[side];
+ if(!ability||snapshot.finished||![0,1].includes(side)||!COMMANDERS.some(c=>c.id===commanderId)||now-Math.max(startedAt,lastCastAt)<(tactics?.reactionMs??BOT_REACTION_MS[level]))return null;
  const available=cast=>(cast!=='ultimate'||!snapshot.ultimateUsed?.[side])&&ability[cast==='ultimate'?'canUseUltimate':'canUseNormal']===true&&(!Number.isFinite(ability[cast==='ultimate'?'ultimateEnergy':'energy'])||ability[cast==='ultimate'?'ultimateEnergy':'energy']>=getCommanderAbilityCost(commanderId,cast));
  const canNormal=available('normal'),canUltimate=level!=='easy'&&available('ultimate');
  if(!canNormal&&!canUltimate)return null;
@@ -102,7 +122,7 @@ export function chooseBotCast(snapshot,commanderId,difficulty,{now=Date.now(),la
  // Normal healing has no legal effect on a full-health living team, even if
  // a revival ultimate was unavailable or already used earlier in the battle.
  if(commanderId==='support'&&cast==='normal'&&missing<=0)return null;
- if(level==='hard'){
+ if(level==='hard'||tactics){
   const urgent=allies.some(u=>u.hp/u.maxHp<.3);
   if(commanderId==='support'&&cast==='normal'){
    if(missing/maxHp<.15)return null;
@@ -120,7 +140,7 @@ export function chooseBotCast(snapshot,commanderId,difficulty,{now=Date.now(),la
  if(cast==='ultimate'&&commanderId==='attack')result.targetIds=[chooseCommanderFocusEnemy(enemies).id];
  else if(cast==='ultimate'&&friendlyTarget)result.targetIds=[friendlyTarget.id];
  else if(commanderId==='magic'){
-  const ranked=level==='hard'?[...enemies].sort((a,b)=>{
+  const ranked=(level==='hard'||tactics)?[...enemies].sort((a,b)=>{
    const value=u=>(u.attack||u.baseAttack||0)*(hasPendingCommanderStun(u)?0:1)*(u.hp/u.maxHp>.2?1:.6);
    return value(b)-value(a)||String(a.id).localeCompare(String(b.id));
   }):enemies;
