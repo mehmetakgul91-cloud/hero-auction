@@ -160,7 +160,7 @@ function tickBotBattle(room){
   // The bot sees exactly its authenticated snapshot, including only its own energy.
   const snapshot=liveArenaLifecycle.snapshot({matchKey:key,token,now});
   const combatNow=Number.isFinite(snapshot.combatTime)?snapshot.combatTime:now;
-  const action=chooseBotCast(snapshot,room.botCommander.commanderId,room.difficulty||'medium',{now:combatNow,lastCastAt:state.lastCastAt,startedAt:state.startedAt,side:1});
+  const action=chooseBotCast(snapshot,room.botCommander.commanderId,room.difficulty||'medium',{now:combatNow,lastCastAt:state.lastCastAt,startedAt:state.startedAt,side:1,campaignStage:room.commanderCampaign?.stage});
   if(!action)return;
   liveArenaLifecycle.cast({matchKey:key,token,...action,requestId:'bot-cast-'+(++state.sequence),trustedAutoTarget:true,now});
   state.lastCastAt=combatNow;
@@ -1433,7 +1433,7 @@ async function readLegacyMatchCommanderSelection(room,sync,seat,mode,preparation
 }
 function prepareBotCommanderSelection(room,sync,teams){
  if(room.mode!=='bot')return;
- if(!sync.ready[1])sync.ready[1]=chooseBotFormation(teams[1],room.difficulty||'medium');
+ if(!sync.ready[1])sync.ready[1]=chooseBotFormation(teams[1],room.difficulty||'medium',Math.random,room.commanderCampaign?.stage);
  if(!sync.commanderChoices[1]){if(!room.botCommander)assignBotCommander(room);sync.commanderChoices[1]=structuredClone(validateCommanderProfile(room.botCommander));if(sync.commanderChoiceSources)sync.commanderChoiceSources[1]='bot';markRoom(room);}
 }
 function battlePreparationResponse(room,sync,seat){return {matchKey:sync.key,commanderSelection:{ready:sync.commanderChoices.map(Boolean),profile:sync.commanderChoices[seat]?structuredClone(sync.commanderChoices[seat]):null},arenaPresentation:roomArenaPresentation(room),ready:sync.ready.map(Boolean),started:Boolean(sync.result),result:sync.result?{...sync.result,arenaPresentation:roomArenaPresentation(room),...victoryChestView(room,seat),...(seat===0&&room.commanderCampaign?{commanderCampaign:room.commanderCampaign,campaignReceipt:room.campaignReceipt||null}:{}),commanderEnergy:seat===0?sync.result.commanderEnergy:sync.result.commanderEnergy?.slice().reverse(),commanderUltimateEnergy:seat===0?sync.result.commanderUltimateEnergy:sync.result.commanderUltimateEnergy?.slice().reverse(),ultimateUsed:seat===0?sync.result.ultimateUsed:sync.result.ultimateUsed?.slice().reverse(),revivalUsed:seat===0?sync.result.revivalUsed:sync.result.revivalUsed?.slice().reverse(),summary:orientBattleSummary(sync.result.summary,seat),winner:sync.result.winner===null?null:sync.result.winner===seat?0:1,teams:seat===0?sync.result.teams:[...sync.result.teams].reverse(),initialShields:seat===0?sync.result.initialShields:sync.result.initialShields?.slice().reverse(),commanders:seat===0?sync.result.commanders:[...sync.result.commanders].reverse(),log:seat===0?sync.result.log:sync.result.log.map(e=>({...e,side:typeof e.side==='number'?1-e.side:e.side,energy:Array.isArray(e.energy)?e.energy.slice().reverse():e.energy,ultimateEnergy:Array.isArray(e.ultimateEnergy)?e.ultimateEnergy.slice().reverse():e.ultimateEnergy,shieldSnapshot:e.shieldSnapshot?.slice().reverse()}))}:null};}
@@ -1842,7 +1842,7 @@ if(r.mode==='bot'&&r.turn===1){
  const offer=r.topBid+1,difficulty=r.difficulty||'medium';
  // Do not pass hidden exact powers or unrevealed cards to auction decisions.
  const publicPlayer=p=>({credits:p.credits,team:p.team.map(c=>({id:c.id,role:catalogue.get(c.id)?.role,rarity:rarityForPower(c.power)}))});
- const willBid=chooseBotBid({difficulty,card:{id:card.id,role:catalogue.get(card.id)?.role,rarity:rarityForPower(card.power)},bot:publicPlayer(bot),human:publicPlayer(human),round:r.round,topBid:r.topBid});
+ const willBid=chooseBotBid({difficulty,card:{id:card.id,role:catalogue.get(card.id)?.role,rarity:rarityForPower(card.power)},bot:publicPlayer(bot),human:publicPlayer(human),round:r.round,topBid:r.topBid,campaignStage:r.commanderCampaign?.stage});
  if(willBid){r.topBid=offer;r.topSeat=1;r.openingPassSeat=null;log(r,`Bilgisayar ${offer} kredi teklif etti.`);if(human.credits<=offer)finishAuction(r);else{r.turn=0;r.deadline=Date.now()+20000;}}
  else if(r.topSeat!==null){log(r,'Bilgisayar pas geçti.');finishAuction(r);}
  else if(r.openingPassSeat===0){finishUnbidCard(r);}
