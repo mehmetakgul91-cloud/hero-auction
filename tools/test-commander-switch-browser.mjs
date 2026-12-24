@@ -108,24 +108,21 @@ try{
    await page.locator('#play-lobby-back').click();
   }
   await page.locator('#commander-open-profile').click();
-  if(newAccount){
-   await page.locator('#commander-onboarding').waitFor({state:'visible'});
-   await page.locator('#commander-onboarding-close').click();
-   assert.equal(await page.locator('#home').isVisible(),true);assert.equal(selections,0);
-   await page.locator('#commander-open-profile').click();
-   await page.locator('#commander-onboarding-options button').first().click();
-   await page.locator('#commander-select-confirm').click();
-   await page.locator('#commander-profile').waitFor({state:'visible'});assert.equal(selections,1);
+  await page.locator('#commander-profile').waitFor({state:'visible'});
+  assert.equal(await page.locator('#commander-onboarding').isVisible(),false);
+  assert.equal(await page.locator('#commander-change-open').count(),0);
+  const branches=page.locator('#commander-branch-nodes [data-branch]');
+  assert.equal(await branches.count(),4);
+  for(const stat of ['attack','defense','magic','support']){
+   const branch=page.locator('#commander-branch-nodes [data-branch="'+stat+'"]');
+   await branch.click();
+   assert.match(await branch.locator('.cp-branch-level').innerText(),/\/ 40/);
+   assert.equal(await page.locator('#commander-level-number').innerText(),String(newAccount?0:levels[stat]));
   }
-  assert.match(await page.locator('#commander-change-open').textContent(),language==='en'?/FREE/:/ÜCRETSİZ/);
-  await page.locator('#commander-change-open').click();await page.locator('#commander-roster-options button').nth(1).click();
-  const confirm=page.locator('#commander-change-confirm');assert.match(await confirm.textContent(),language==='en'?/SELECT FOR FREE/:/ÜCRETSİZ SEÇ/);
-  assert.equal(await confirm.isEnabled(),true);
-  await page.screenshot({path:path.join(artifacts,`switch-${width}-${language}-${newAccount?'new':'existing'}.png`),fullPage:false});
-  await page.locator('#commander-change-close').click();await page.locator('#commander-change-open').click();assert.equal(await confirm.isEnabled(),false);
-  await page.locator('#commander-roster-options button').nth(1).click();await confirm.click();await page.locator('#commander-change-panel').waitFor({state:'hidden'});
-  assert.equal(changes,1);assert.equal(gold,0);assert.equal(profile.commanderId,'defense');assert.deepEqual(profile.levels,levels);
-  assert.match(await page.locator('#commander-upgrade-message').textContent(),language==='en'?/changed for free/:/ücretsiz değiştirildi/);
+  await page.locator('#commander-open-profile').isVisible();
+  await page.screenshot({path:path.join(artifacts,`development-${width}-${language}-${newAccount?'new':'existing'}.png`),fullPage:false});
+  assert.equal(changes,0);assert.equal(selections,0);assert.equal(gold,0);
+  if(newAccount)assert.equal(profile,null);else assert.deepEqual(profile.levels,levels);
   assert.equal(prompts.length,0);
   await page.locator('#commander-profile-close').click();assert.equal(await page.locator('#home').isVisible(),true);
   assert.deepEqual(errors,[]);report.push({width,language,newAccount,startingGold,selections,changes,remainingGold:gold,dialogs:prompts.length,passed:true});await context.close();
