@@ -14,3 +14,27 @@
 .campaign-stage button{width:100%;margin-top:.5rem}
 #campaign-settlement-status{padding:.8rem;border:1px solid #d4a957;background:#2d2a25;color:#fce9bb;border-radius:10px}
 @media(max-width:520px){.campaign-map{grid-template-columns:1fr}}
+
+/* A direct home entry and the first Play mode share the same campaign panel. */
+#home-campaign-shortcut[hidden],
+#home:has(#home-play-panel:not([hidden])) #home-campaign-shortcut,
+#home:has(#store-panel:not([hidden])) #home-campaign-shortcut,
+#home:has(#friends-panel:not([hidden])) #home-campaign-shortcut{display:none!important}
+#home #home-campaign-shortcut{display:flex;align-items:center;gap:12px;width:100%;min-height:76px;text-align:left;padding:12px 15px;margin:0 0 12px;border:1px solid #b9924e;border-radius:14px;color:#fff2dc;background:linear-gradient(105deg,#26364b,#51402b);box-shadow:inset 0 1px #ffffff20,0 4px 12px #25364a22}
+#home #home-campaign-shortcut:hover{border-color:#e0ae55;box-shadow:0 4px 14px #25364a44}
+.campaign-shortcut-icon{display:grid;place-items:center;flex:0 0 42px;height:42px;background:#f7ce8130;border:1px solid #f1cb84;border-radius:12px;color:#ffdf9e;font-size:26px}
+.campaign-shortcut-copy{display:grid;gap:4px;min-width:0;flex:1}.campaign-shortcut-copy strong{font-size:clamp(16px,4vw,23px);line-height:1.1}.campaign-shortcut-copy small{font-size:clamp(11px,2.5vw,14px);font-weight:500;color:#e1d5c2;line-height:1.25}
+.campaign-shortcut-action{font-size:clamp(13px,3vw,17px);white-space:nowrap;font-weight:800;color:#ffda91}
+#home #commander-campaign{margin-top:0;scroll-margin-top:12px;padding:clamp(10px,3vw,16px);background:linear-gradient(115deg,#283950,#4b3a2e)}
+.campaign-header{display:flex;align-items:center;gap:10px;justify-content:space-between}.campaign-header>div{min-width:0;flex:1}
+.campaign-kicker{color:#ffcf7d;font-size:10px;font-weight:800;letter-spacing:.08em}
+#home #commander-campaign h3{font-size:clamp(19px,4.5vw,27px);line-height:1.15}
+#home #commander-campaign .campaign-header p{font-size:13px;color:#e9dfcf}
+#home #commander-campaign :is([data-campaign-open],[data-campaign-continue]){min-height:44px;margin:0;padding:10px 12px;border:1px solid #f9cf82;border-radius:9px;background:linear-gradient(135deg,#f8d991,#dbad59);color:#34271b;font-weight:800;font-size:14px;white-space:normal}
+#home #commander-campaign button:disabled{opacity:.55}
+.campaign-next{display:flex;align-items:center;gap:10px;justify-content:space-between;background:#182639;border:1px solid #d0a85e;border-radius:12px;padding:12px;margin:.65rem 0}
+.campaign-next>div{display:grid;gap:5px;min-width:0}.campaign-next strong{color:#fff2d6;font-size:16px;line-height:1.3}
+.campaign-rules{margin:.6rem 0;font-size:12px;color:#f2dfb9}.campaign-rules summary{cursor:pointer}
+@media(max-width:420px){.campaign-header,.campaign-next{align-items:stretch;flex-direction:column}.campaign-header button,.campaign-next button{width:100%}#home #home-campaign-shortcut{gap:8px;padding:10px}.campaign-shortcut-icon{flex-basis:34px;height:36px;font-size:23px}}
+.arena-rematch-actions .campaign-result-next[hidden]{display:none!important}
+.arena-rematch-actions .campaign-result-next{min-height:48px;width:100%;margin:.4rem 0;background:linear-gradient(130deg,#f6d98c,#d6a450);border:1px solid #ffe1a1;border-radius:10px;color:#342819;font-weight:800}
