@@ -7,10 +7,9 @@ import {createBotInfo} from '/bot-info.js';
 import {createBotEntryConsent,botTerms,botSettlementCopy} from '/bot-entry.js';
 import {createRevealedTeams,renderDeliveryPortraits} from '/auction-delivery-portraits.js';
 import {createAccountPopover} from '/account-popover.js';
-import {mountFirstSession,describeFirstCommander} from '/first-session.js';
+import {mountFirstSession} from '/first-session.js';
 import {createNewPlayerIntro} from '/new-player-intro.js';
 import {recordFirstBotMatch,createAuctionLesson} from '/first-bot-match-guide.js';
-import {auctionCommanderMarkup,createAuctionCommanderDialog} from '/auction-commander.js';
 import {createAuctionTeamPortraitLoader} from '/auction-team-portraits.js?v=compact-auction-20261106';
 import {createPlayerSessionTracker} from '/player-session-client.js';
 import {createRoomChat} from '/room-chat.js';
@@ -49,7 +48,6 @@ let session=null,room=null,stream=null;
 const roomDeparture=watchRoomDeparture({window,document,storage:localStorage,getSeat:()=>session,onExpire:()=>{
  clearRoomPresentation();session=null;room=null;applyLogin();
 }});
-const auctionCommanderDialog=createAuctionCommanderDialog({document,getRoom:()=>room});
 let roomEntryPending=0;
 const world='mixed';
 let lastCardKey=null;
@@ -113,9 +111,9 @@ async function refreshCommanderAfterWalletOperation(key){
  if(key!==walletOperations.keyFor(login)||!commanderProfileOpen||commanderBusy||!signedIn())return;
  const authToken=login.authToken,previous=commanderProfile;
  try{
-  const result=await post('/api/commander/get',{});
+  const result=await post('/api/commander/get',{developmentOnly:true});
   if(login?.authToken!==authToken||!commanderProfileOpen||commanderBusy||commanderProfile!==previous)return;
-  commanderProfile=result.profile;commanderProgression=result.progression||null;commanderDiamonds=result.diamonds??null;commanderExchange=result.exchange||null;showGold(result.gold);renderCommanderProfile();
+  commanderProfile=result.profile||emptyDevelopmentProfile();commanderProgression=result.progression||null;commanderDiamonds=result.diamonds??null;commanderExchange=result.exchange||null;showGold(result.gold);renderCommanderProfile();
  }catch{if(login?.authToken===authToken&&commanderProfileOpen&&!commanderBusy)renderCommanderProfile();}
 }
 
@@ -127,7 +125,7 @@ const commanderOptions=[
 ];
 const commanderPortraits={"attack":"/images/optimized/commander-attack.bad033e5f738a797.webp","defense":"/images/optimized/commander-defense.d1127052dd9f841b.webp","magic":"/images/optimized/commander-magic.86e58333914984ea.webp","support":"/images/optimized/commander-support.d6ec4a88632b972d.webp"};
 function commanderPortrait(id){return commanderPortraits[id]||'/images/commander-attack.svg';}
-let commanderProfile=null,commanderLoaded=false,commanderPending=null,commanderChangePending=null,commanderProfileOpen=false,commanderBusy=false,commanderLoading=false,commanderChangeOpen=false;
+let commanderProfile=null,commanderLoaded=false,commanderProfileOpen=false,commanderBusy=false,commanderLoading=false;
 let commanderSelectedBranch=null,commanderProgression=null,commanderDiamonds=null,commanderUpgradeRequest=null;
 let commanderExchange=null,commanderExchangeAmount='1',commanderExchangeRequest=null;
 function commanderVisibility(){
@@ -141,64 +139,15 @@ function commanderVisibility(){
  newPlayerIntro.sync();
  dailyRewardOverlay.sync();
 }
-function renderCommanderOnboarding(){
- const root=$('commander-onboarding-options');root.replaceChildren();
- for(const c of commanderOptions){
-  const b=document.createElement('button');b.type='button';b.className='commander-option'+(commanderPending===c.id?' chosen':'');
-  const img=document.createElement('img');img.src=commanderPortrait(c.id);img.alt='';img.loading='lazy';const label=document.createElement('span');label.textContent=c.name+' · '+c.detail;b.append(img,label);
-  b.disabled=commanderBusy;
-  b.dataset.commander=c.id;
-  b.setAttribute('aria-pressed',String(commanderPending===c.id));
-  b.onclick=()=>{commanderPending=c.id;renderCommanderOnboarding();root.querySelector(`[data-commander="${c.id}"]`)?.focus()};
-  root.append(b);
- }
- describeFirstCommander(root,commanderPending,{document});
- $('commander-select-confirm').disabled=!commanderLoaded||!commanderPending||commanderBusy;
-}
-function renderCommanderRoster(){
- $('commander-change-panel').hidden=!commanderChangeOpen;
- $('commander-change-open').setAttribute('aria-expanded',String(commanderChangeOpen));
- const root=$('commander-roster-options');if(!root||!commanderProfile)return;
- root.replaceChildren();
- for(const c of commanderOptions){
-  const active=c.id===commanderProfile.commanderId,selected=c.id===commanderChangePending;
-  const button=document.createElement('button');button.type='button';
-  button.className='commander-roster-card'+(active?' active':'')+(selected?' chosen':'');
-  button.setAttribute('aria-pressed',String(selected||active));
-  button.disabled=commanderBusy;
-  const img=document.createElement('img');img.src=commanderPortrait(c.id);img.alt='';img.loading='lazy';
-  const info=document.createElement('span');const title=document.createElement('strong');title.textContent=c.name;
-  const detail=document.createElement('small');detail.textContent=active?'✓ AKTİF KOMUTAN':c.detail;
-  info.append(title,detail);button.append(img,info);
-  button.onclick=()=>{commanderChangePending=active?null:c.id;renderCommanderRoster()};
-  root.append(button);
- }
- const confirm=$('commander-change-confirm');
- confirm.disabled=commanderBusy||!commanderChangePending;
- confirm.textContent=commanderChangePending?uiText(commanderOptions.find(c=>c.id===commanderChangePending).name).toLocaleUpperCase(document.documentElement.lang==='en'?'en-US':'tr-TR')+' · '+uiText('ÜCRETSİZ SEÇ'):uiText('KOMUTAN DEĞİŞTİR');
-}
-async function changeCommander(){
- if(commanderBusy||!commanderChangePending||!commanderProfile)return;
- const target=commanderOptions.find(c=>c.id===commanderChangePending);
- if(!target)return;
- const authToken=login?.authToken;
- commanderBusy=true;renderCommanderRoster();
- try{
-  const result=await post('/api/commander/change',{commanderId:target.id});
-  if(login?.authToken!==authToken)return;
-  commanderProfile=result.profile;commanderProgression=result.progression||null;commanderDiamonds=result.diamonds??null;commanderExchange=result.exchange||null;commanderChangePending=null;commanderChangeOpen=false;showGold(result.gold);
-  $('commander-upgrade-message').textContent=uiText('✓ Komutan ücretsiz değiştirildi.');
- }catch(e){$('commander-upgrade-message').textContent='⚠ '+e.message}
- finally{commanderBusy=false;renderCommanderProfile()}
-}
-$('commander-change-confirm').onclick=()=>void changeCommander();
-$('commander-change-open').onclick=()=>{commanderChangeOpen=!commanderChangeOpen;commanderChangePending=null;renderCommanderRoster()};
-$('commander-change-close').onclick=()=>{commanderChangeOpen=false;commanderChangePending=null;renderCommanderRoster()};
+function emptyDevelopmentProfile(){return {commanderId:'attack',levels:{attack:0,defense:0,magic:0,support:0}};}
+function renderCommanderOnboarding(){$('commander-onboarding-message').textContent='Komutan gelişimi yükleniyor…';}
 function renderCommanderProfile(){
  renderLobbyIdentity();
  if(!commanderProfile)return;
- const chosen=commanderOptions.find(c=>c.id===commanderProfile.commanderId);
- const stats=commanderAbilityStats(commanderProfile),activeLevel=stats.level;
+ if(!commanderSelectedBranch)commanderSelectedBranch='attack';
+ const chosen=commanderOptions.find(c=>c.id===commanderSelectedBranch);
+ const preview={...commanderProfile,commanderId:chosen.id};
+ const stats=commanderAbilityStats(preview),activeLevel=stats.level;
  const number=value=>value.toLocaleString(document.documentElement.lang==='en'?'en-US':'tr-TR',{maximumFractionDigits:2});
  $('commander-profile').dataset.type=chosen.id;
  $('commander-profile-name').textContent=document.documentElement.lang==='en'?'Development tree':'Gelişim ağacı';
@@ -214,10 +163,8 @@ function renderCommanderProfile(){
  $('commander-start-energy').textContent=COMMANDER_START_ENERGY;
  $('commander-round-energy').textContent='+'+stats.energyPerRound;
  $('commander-effect-bonus').textContent=document.documentElement.lang==='en'?'NORMAL +'+stats.bonusPercent+'%':'NORMAL +%'+stats.bonusPercent;
- $('commander-active-detail').textContent=activeLevel>=40?'Ana uzmanlık tamamlandı.':activeLevel%2===0?'Her 2 ana dal seviyesinde tur enerjisi +1.':'Sonraki ana dal seviyesinde tur enerjisi +1.';
- renderCommanderSkills($('commander-skill-summary'),commanderProfile,{english:document.documentElement.lang==='en',document});
- renderCommanderRoster();
- if(!commanderSelectedBranch)commanderSelectedBranch=chosen.id;
+ $('commander-active-detail').textContent=activeLevel>=40?'Bu dal tamamlandı.':activeLevel%2===0?'Her 2 seviyede tur enerjisi +1.':'Sonraki seviyede tur enerjisi +1.';
+ renderCommanderSkills($('commander-skill-summary'),preview,{english:document.documentElement.lang==='en',document});
  renderCommanderDevelopment($('commander-upgrades'),commanderProfile,{
   branchesRoot:$('commander-branch-nodes'),selected:commanderSelectedBranch,gold:walletGold,diamonds:commanderDiamonds,progression:commanderProgression,busy:commanderBusy,english:document.documentElement.lang==='en',document,
   onSelect:id=>{commanderSelectedBranch=id;renderCommanderProfile();$('commander-branch-nodes').querySelector(`[data-branch="${id}"]`)?.focus();},
@@ -239,27 +186,15 @@ function renderCommanderProfile(){
 async function loadCommander(){
  if(!signedIn()||commanderLoading)return;
  commanderLoading=true;const authToken=login.authToken;
- commanderLoaded=false;commanderProfile=null;commanderProgression=null;commanderDiamonds=null;commanderSelectedBranch=null;commanderUpgradeRequest=null;commanderExchange=null;commanderExchangeRequest=null;commanderExchangeAmount='1';commanderProfileOpen=false;commanderChangeOpen=false;commanderVisibility();
+ commanderLoaded=false;commanderProfile=null;commanderProgression=null;commanderDiamonds=null;commanderSelectedBranch=null;commanderUpgradeRequest=null;commanderExchange=null;commanderExchangeRequest=null;commanderExchangeAmount='1';commanderVisibility();
  try{
-  const result=await post('/api/commander/get',{});
+  const result=await post('/api/commander/get',{developmentOnly:true});
   if(!signedIn()||login.authToken!==authToken)return;
-  commanderProfile=result.profile;commanderProgression=result.progression||null;commanderDiamonds=result.diamonds??null;commanderExchange=result.exchange||null;commanderLoaded=true;showGold(result.gold);
+  commanderProfile=result.profile||emptyDevelopmentProfile();commanderProgression=result.progression||null;commanderDiamonds=result.diamonds??null;commanderExchange=result.exchange||null;commanderLoaded=true;showGold(result.gold);
   newPlayerIntro.observeProfile(result.profile);
   renderCommanderOnboarding();renderCommanderProfile();commanderVisibility();
  }catch(e){notify('Komutan profili yüklenemedi: '+e.message)}
  finally{commanderLoading=false}
-}
-async function selectCommander(){
- if(!commanderLoaded||!commanderPending||commanderBusy||!signedIn())return;
- commanderBusy=true;renderCommanderOnboarding();
- const authToken=login?.authToken;
- try{
-  const result=await post('/api/commander/select',{commanderId:commanderPending});
-  if(login?.authToken!==authToken)return;
-  commanderProfile=result.profile;commanderProgression=result.progression||null;commanderDiamonds=result.diamonds??null;commanderExchange=result.exchange||null;commanderLoaded=true;showGold(result.gold);
-  renderCommanderProfile();commanderVisibility();notify('Komutanın hesabına kaydedildi.');
- }catch(e){$('commander-onboarding-message').textContent=e.message}
- finally{commanderBusy=false;renderCommanderOnboarding()}
 }
 async function exchangeCommanderDiamonds(amount){
  if(commanderBusy||walletOperations.busy(login)||!commanderProfile||!signedIn())return;
@@ -293,9 +228,9 @@ async function exchangeCommanderDiamonds(amount){
   $('commander-upgrade-message').textContent='⚠ '+e.message;
   // Balances alone cannot prove an uncertain exchange; retain its request ID.
   try{
-   const result=await post('/api/commander/get',{});
+   const result=await post('/api/commander/get',{developmentOnly:true});
    if(login?.authToken!==authToken)return;
-   commanderProfile=result.profile;commanderProgression=result.progression||null;commanderDiamonds=result.diamonds??null;commanderExchange=result.exchange||null;showGold(result.gold);
+   commanderProfile=result.profile||emptyDevelopmentProfile();commanderProgression=result.progression||null;commanderDiamonds=result.diamonds??null;commanderExchange=result.exchange||null;showGold(result.gold);
   }catch{/* Retry the same request ID, even if a reconciliation request fails. */}
  }finally{walletOperations.finish(operationKey);commanderBusy=false;renderCommanderProfile();}
 }
@@ -303,10 +238,10 @@ async function upgradeCommander(stat){
  if(commanderBusy||!commanderProfile||!signedIn())return;
  const view=commanderBranchView(commanderProfile,stat,{gold:walletGold,diamonds:commanderDiamonds,progression:commanderProgression});
  if(!view.canUpgrade)return;
- const authToken=login.authToken,commanderId=commanderProfile.commanderId,expectedCurrentLevel=commanderProfile.levels[stat];
- const key=[authToken,commanderId,stat,expectedCurrentLevel].join(':');
+ const authToken=login.authToken,expectedCurrentLevel=commanderProfile.levels[stat];
+ const key=[authToken,stat,expectedCurrentLevel].join(':');
  // Retain the same request after a transport-uncertain response; never debit twice.
- if(commanderUpgradeRequest?.key!==key)commanderUpgradeRequest={key,body:{stat,commanderId,expectedCurrentLevel,requestId:crypto.randomUUID()}};
+ if(commanderUpgradeRequest?.key!==key)commanderUpgradeRequest={key,body:{stat,developmentOnly:true,expectedCurrentLevel,requestId:crypto.randomUUID()}};
  const request=commanderUpgradeRequest;
  const restoreFocus=document.activeElement?.dataset?.upgrade===stat;
  commanderBusy=true;renderCommanderProfile();
@@ -314,7 +249,7 @@ async function upgradeCommander(stat){
   const result=await post('/api/commander/upgrade',request.body);
   if(login?.authToken!==authToken)return;
   commanderUpgradeRequest=null;
-  commanderProfile=result.profile;commanderProgression=result.progression||null;commanderDiamonds=result.diamonds??null;commanderExchange=result.exchange||null;showGold(result.gold);
+  commanderProfile=result.profile||emptyDevelopmentProfile();commanderProgression=result.progression||null;commanderDiamonds=result.diamonds??null;commanderExchange=result.exchange||null;showGold(result.gold);
   const english=document.documentElement.lang==='en';
   $('commander-upgrade-message').textContent=english?'✓ Upgrade saved.':'✓ Geliştirme kaydedildi.';
  }catch(e){
@@ -323,19 +258,18 @@ async function upgradeCommander(stat){
   $('commander-upgrade-message').textContent='⚠ '+e.message;
   // Reconcile stale levels, balances, and a possibly completed network request.
   try{
-   const result=await post('/api/commander/get',{});
+   const result=await post('/api/commander/get',{developmentOnly:true});
    if(login?.authToken!==authToken)return;
-   commanderProfile=result.profile;commanderProgression=result.progression||null;commanderDiamonds=result.diamonds??null;commanderExchange=result.exchange||null;showGold(result.gold);
-   if(commanderProfile?.commanderId!==commanderId||commanderProfile?.levels[stat]!==expectedCurrentLevel)commanderUpgradeRequest=null;
+   commanderProfile=result.profile||emptyDevelopmentProfile();commanderProgression=result.progression||null;commanderDiamonds=result.diamonds??null;commanderExchange=result.exchange||null;showGold(result.gold);
+   if(commanderProfile?.levels[stat]!==expectedCurrentLevel)commanderUpgradeRequest=null;
   }catch{/* Keep the original error and request ID for a safe retry. */}
  }finally{
   commanderBusy=false;renderCommanderProfile();
   if(restoreFocus&&login?.authToken===authToken&&commanderProfileOpen&&(!document.activeElement||document.activeElement===document.body))$('commander-upgrades').querySelector(`[data-upgrade="${stat}"]`)?.focus({preventScroll:true});
  }
 }
-$('commander-select-confirm').onclick=()=>void selectCommander();
-$('commander-open-profile').onclick=()=>{storefrontUI.close();commanderProfileOpen=true;commanderPending=null;$('commander-onboarding-message').textContent='';renderCommanderOnboarding();commanderVisibility();renderCommanderProfile()};
-$('commander-onboarding-close').onclick=()=>{commanderProfileOpen=false;commanderPending=null;commanderVisibility()};
+$('commander-open-profile').onclick=()=>{storefrontUI.close();commanderProfileOpen=true;if(!commanderLoaded&&!commanderLoading)void loadCommander();$('commander-onboarding-message').textContent='';renderCommanderOnboarding();commanderVisibility();renderCommanderProfile()};
+$('commander-onboarding-close').onclick=()=>{commanderProfileOpen=false;commanderVisibility()};
 $('commander-profile-close').onclick=()=>{commanderProfileOpen=false;commanderVisibility()};
 const botEntryConsent=createBotEntryConsent();
 let botEconomyCapability=null;
@@ -411,16 +345,15 @@ function renderLobbyIdentity(){
  bar.hidden=!active;
  if(!active){$('account-name').textContent='';$('account-meta').textContent='';return;}
  const name=window.HeroPlatform&&login.type==='guest'&&login.user?.name==='Oyuncu'?'Player':login.user?.name||uiText('Oyuncu'),provider=login.type==='crazygames'?'CrazyGames':login.type==='google'?'Google':'Misafir';
- const chosen=commanderOptions.find(c=>c.id===commanderProfile?.commanderId);
  $('account-name').textContent=name;
- $('account-meta').textContent=provider+(chosen?' · '+chosen.name+' · Sv. '+commanderAbilityStats(commanderProfile).level:'');
+ $('account-meta').textContent=provider;
  $('account-status').setAttribute('aria-label',name+' · '+provider+' · Hesap menüsünü aç');
- const portrait=chosen?commanderPortrait(chosen.id):'/images/lobby-crest.svg';
+ const portrait='/images/lobby-crest.svg';
  if($('account-avatar').getAttribute('src')!==portrait)$('account-avatar').src=portrait;
- if(chosen&&$('nav-commander-portrait').getAttribute('src')!==portrait)$('nav-commander-portrait').src=portrait;
+ if($('nav-commander-portrait').getAttribute('src')!==portrait)$('nav-commander-portrait').src=portrait;
 }
 const commanderCampaignUI=createCommanderCampaignUI({root:$('commander-campaign'),shortcut:$('home-campaign-shortcut'),navigate:()=>{if(homePlayPanel.hidden)homePlayTab.click();return !homePlayPanel.hidden;},load:()=>post('/api/commander-campaign/progress',{}),play:stage=>enterBotGame('/api/bot',stage.difficulty,null,stage.id),identity:()=>({type:login?.type,token:login?.authToken})});
-function applyLogin(){commanderCampaignUI.reset();campaignMeasurement.setLogin(login);auctionEmotes.update();auctionCommanderDialog.sync(signedIn()?room:null);roomChat.update();const walletChanged=headerWallet.setLogin(login);if(walletChanged&&signedIn())void refreshGold();storefrontUI.setLogin(login);dailyRewardOverlay.setLogin(login);if(room)storefrontUI.close();window.dispatchEvent?.(new Event('hero:login-changed'));roomInvitesUI.setLogin(login);roomInvitesUI.setRoom(room,session?.token);friendsUI.setLogin(login);friendsUI.setRoom(room);if(!room){cancelAwardFlights();tailReveal?.cancel();tailReveal=null;cancelAuctionReveal($('stage'));}const active=signedIn();if(!room)window.HeroPlatform?.gameplay(false);if(!room)window.HeroPlatform?.setRoom(null);const wallet=$('gold-wallet');if(wallet)wallet.hidden=!active;$('login-gate').hidden=active;$('home').hidden=!active||!!room;$('game').hidden=!active||!room;$('account-status').hidden=!active;$('google-logout').hidden=true;$('account-status').setAttribute('aria-expanded','false');if(active){$('name').value=login.user?.name||'Oyuncu';$('name').readOnly=login.type==='google'||login.type==='crazygames';}renderLobbyIdentity();commanderVisibility();}
+function applyLogin(){commanderCampaignUI.reset();campaignMeasurement.setLogin(login);auctionEmotes.update();roomChat.update();const walletChanged=headerWallet.setLogin(login);if(walletChanged&&signedIn())void refreshGold();storefrontUI.setLogin(login);dailyRewardOverlay.setLogin(login);if(room)storefrontUI.close();window.dispatchEvent?.(new Event('hero:login-changed'));roomInvitesUI.setLogin(login);roomInvitesUI.setRoom(room,session?.token);friendsUI.setLogin(login);friendsUI.setRoom(room);if(!room){cancelAwardFlights();tailReveal?.cancel();tailReveal=null;cancelAuctionReveal($('stage'));}const active=signedIn();if(!room)window.HeroPlatform?.gameplay(false);if(!room)window.HeroPlatform?.setRoom(null);const wallet=$('gold-wallet');if(wallet)wallet.hidden=!active;$('login-gate').hidden=active;$('home').hidden=!active||!!room;$('game').hidden=!active||!room;$('account-status').hidden=!active;$('google-logout').hidden=true;$('account-status').setAttribute('aria-expanded','false');if(active){$('name').value=login.user?.name||'Oyuncu';$('name').readOnly=login.type==='google'||login.type==='crazygames';}renderLobbyIdentity();commanderVisibility();}
 async function enterGuest(){try{const name=$('guest-name').value.trim()||'Oyuncu';const result=await post('/api/auth/guest',{name});login={type:'guest',user:result.user,authToken:result.authToken};localStorage.setItem('hero-auction-login',JSON.stringify(login));showGold(result.gold);applyLogin();void loadCommander();restoreGame()}catch(e){notify(e.message)}}
 $('guest-login').onclick=()=>window.HeroPlatform?startPlatform():enterGuest();
 createAccountPopover({document,window,canOpen:()=>!window.HeroPlatform&&signedIn()});
@@ -683,7 +616,7 @@ function showCancelledRoom(r){
  $('log').replaceChildren(...(r.history||[]).slice().reverse().map(value=>{const event=document.createElement('div');event.className='event';event.textContent=value;return event}));
  renderChat(r);if(firstNotice)void refreshGold();
 }
-function show(r){if(!signedIn()||!r||(session&&session.code!==r.code)||isStaleAuctionSnapshot(room,r))return;dailyRewardOverlay.defer();auctionCommanderDialog.sync(r);if(r.phase!=='auction'){auctionEmotes.hide();}storefrontUI.close();roomInvitesUI.setRoom(r,session?.token);friendsUI.setRoom(r);if(r.cancellation?.reason==='admin-entry-refund'||r.idleClosed||r.forfeit){showCancelledRoom(r);return;}if(tailReveal?.active&&r.phase==='finished'&&room?.code===r.code&&tailReveal.matchKey===auctionMatchKey(r)&&tailReveal.signature===JSON.stringify(r.final)){room=r;renderChat(r);return;}tailReveal?.cancel();tailReveal=null;const allTailAwards=collectTailAwards(room,r),tailAwards=tailReceipts.pending(r,allTailAwards),reviewPending=tailReceipts.reviewPending(r,allTailAwards);
+function show(r){if(!signedIn()||!r||(session&&session.code!==r.code)||isStaleAuctionSnapshot(room,r))return;dailyRewardOverlay.defer();if(r.phase!=='auction'){auctionEmotes.hide();}storefrontUI.close();roomInvitesUI.setRoom(r,session?.token);friendsUI.setRoom(r);if(r.cancellation?.reason==='admin-entry-refund'||r.idleClosed||r.forfeit){showCancelledRoom(r);return;}if(tailReveal?.active&&r.phase==='finished'&&room?.code===r.code&&tailReveal.matchKey===auctionMatchKey(r)&&tailReveal.signature===JSON.stringify(r.final)){room=r;renderChat(r);return;}tailReveal?.cancel();tailReveal=null;const allTailAwards=collectTailAwards(room,r),tailAwards=tailReceipts.pending(r,allTailAwards),reviewPending=tailReceipts.reviewPending(r,allTailAwards);
  if(room?.code!==r.code||(r.phase==='auction'&&room?.phase!=='auction')||(r.phase==='auction'&&r.round<room?.round))cancelAwardFlights();
  const offeredAwards=collectOfferedAwards(room,r),offeredArt=document.querySelector('#stage .card-art');
  const delivery=r.phase==='finished'?createRevealedTeams(r.final||[],[...tailAwards,...offeredAwards],allTailAwards):null;
@@ -745,7 +678,7 @@ function show(r){if(!signedIn()||!r||(session&&session.code!==r.code)||isStaleAu
  }
  if(r.phase==='finished')tailReceipts.received(r,tailAwards);
  window.HeroPlatform?.gameplay(r.phase==='auction');const currentCardKey=r.phase==='auction'?r.code+':'+r.round+':'+r.card?.name:null;const isNewCard=!!currentCardKey&&currentCardKey!==lastCardKey;lastCardKey=currentCardKey;const wasFinished=room?.phase==='finished'&&room?.code===r.code;const enteredAuction=isAuctionEntry(room,r);room=r;newPlayerIntro.sync();firstBotLesson.update(r);$('game').dataset.phase=r.phase;window.HeroPlatform?.setRoom(r);if(window.HeroPlatform)commanderVisibility();if(enteredAuction)refreshGold();if(r.phase==='finished'&&!wasFinished){refreshGold();}
- for(let i=0;i<2;i++){const seat=r.me===1?1-i:i;const p=r.players[seat];$('player'+i).className='player player-side'+(r.me===seat?' me':'')+(r.phase==='auction'&&r.turn===seat?' active-turn':'');$('player'+i).innerHTML=p?`<div class="auction-player-heading">${(r.phase==='auction'?auctionCommanderMarkup(p.commander,seat,{english:document.documentElement.lang==='en',playerName:displayPlayerName(p,r.mode==='bot'&&seat===1),isMe:r.me===seat}):'')||`<div class="name">${esc(displayPlayerName(p,r.mode==='bot'&&seat===1))} ${r.me===seat?'(SEN)':''}</div>`}</div><div class="credit">${p.credits} <small>kalan kredi</small></div><div class="spent-credit">💸 ${20-p.credits} kredi kullanıldı</div><div class="side-team-title">${r.phase==='auction'?`🎴 ${p.team.length} ${document.documentElement.lang==='en'?'CARDS':'KART'} <span>· ${20-p.credits} ${document.documentElement.lang==='en'?'credits':'kredi'}</span>`:`🎴 KARTLAR (${p.team.length})`}</div><div class="teams">${p.team.map(x=>`<span class="side-hero">${r.phase==='auction'?`<img class="side-hero-portrait" data-hero-name="${esc(x.name)}" data-hero-universe="${esc(x.universe)}" alt="" width="30" height="38">`:''}<span class="side-hero-name">${esc(x.name)} <small class="rarity rarity-${esc(x.rarity||'common')}">${rarityLabel(x.rarity)}</small></span><small class="side-hero-role">${esc(specialtyLabel(x))}</small><span class="side-hero-cost">${Number(x.cost)||0} <small>kredi</small></span></span>`).join('')||'Henüz karakter yok'}</div>`:'<div class="name">2. OYUNCU</div><p class="status">Katılması bekleniyor…</p>'}
+ for(let i=0;i<2;i++){const seat=r.me===1?1-i:i;const p=r.players[seat];$('player'+i).className='player player-side'+(r.me===seat?' me':'')+(r.phase==='auction'&&r.turn===seat?' active-turn':'');$('player'+i).innerHTML=p?`<div class="auction-player-heading"><div class="name">${esc(displayPlayerName(p,r.mode==='bot'&&seat===1))} ${r.me===seat?'(SEN)':''}</div></div><div class="credit">${p.credits} <small>kalan kredi</small></div><div class="spent-credit">💸 ${20-p.credits} kredi kullanıldı</div><div class="side-team-title">${r.phase==='auction'?`🎴 ${p.team.length} ${document.documentElement.lang==='en'?'CARDS':'KART'} <span>· ${20-p.credits} ${document.documentElement.lang==='en'?'credits':'kredi'}</span>`:`🎴 KARTLAR (${p.team.length})`}</div><div class="teams">${p.team.map(x=>`<span class="side-hero">${r.phase==='auction'?`<img class="side-hero-portrait" data-hero-name="${esc(x.name)}" data-hero-universe="${esc(x.universe)}" alt="" width="30" height="38">`:''}<span class="side-hero-name">${esc(x.name)} <small class="rarity rarity-${esc(x.rarity||'common')}">${rarityLabel(x.rarity)}</small></span><small class="side-hero-role">${esc(specialtyLabel(x))}</small><span class="side-hero-cost">${Number(x.cost)||0} <small>kredi</small></span></span>`).join('')||'Henüz karakter yok'}</div>`:'<div class="name">2. OYUNCU</div><p class="status">Katılması bekleniyor…</p>'}
  if(r.phase==='auction')loadAuctionTeamPortraits(document);
  auctionEmotes.update();
  for(const award of offeredAwards)animateWonAuctionCard(award,r.me,offeredSnapshot);
