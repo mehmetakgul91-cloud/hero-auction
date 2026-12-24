@@ -6,7 +6,7 @@ test('optional campaign API uses signed identity and existing owner guard; no ga
  const s=read('server.js'),api=s.slice(s.indexOf("if(url.startsWith('/api/campaign/'))"),s.indexOf("if(url.startsWith('/api/player-sessions/'))"));
  assert.match(api,/identity=readLogin\(b.authToken\)/);assert.match(api,/campaignPolicy.enabled/);assert.match(api,/campaignStorageReady/);assert.doesNotMatch(api,/b.accountId|b.matchId|b.outcome|b.url|b.source/);
  const admin=s.slice(s.indexOf('async function adminApi'),s.indexOf("if(url==='/api/admin/location-status')"));assert.ok(admin.indexOf('isOwnerAdmin')<admin.indexOf("'/api/admin/campaign-funnel'"));
- assert.doesNotMatch(read('bot-economy.js'),/campaign/i);assert.match(s,/catch\{campaignStorageReady=false/);
+ assert.doesNotMatch(read('bot-economy.js'),/campaign[-_ ]?measurement|campaignPolicy|campaignStorageReady|campaign_funnel/i);assert.match(s,/catch\{campaignStorageReady=false/);
  assert.match(s,/campaignPolicy.enabled&&campaignStorageReady\?campaignPolicy.campaigns:\[\]/);
 });
 test('auth-bound client hook cannot block intro; reward time remains 02.00 and admin is aggregate only',()=>{

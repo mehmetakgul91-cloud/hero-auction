@@ -1,3 +1,4 @@
+import {createCommanderCampaignUI} from '/commander-campaign-ui.js';
 import {watchRoomDeparture} from '/room-return-window.js';
 import {createCampaignMeasurement} from '/campaign-measurement.js';
 import {roomResumePath} from '/room-resume.js';
@@ -418,7 +419,8 @@ function renderLobbyIdentity(){
  if($('account-avatar').getAttribute('src')!==portrait)$('account-avatar').src=portrait;
  if(chosen&&$('nav-commander-portrait').getAttribute('src')!==portrait)$('nav-commander-portrait').src=portrait;
 }
-function applyLogin(){campaignMeasurement.setLogin(login);auctionEmotes.update();auctionCommanderDialog.sync(signedIn()?room:null);roomChat.update();const walletChanged=headerWallet.setLogin(login);if(walletChanged&&signedIn())void refreshGold();storefrontUI.setLogin(login);dailyRewardOverlay.setLogin(login);if(room)storefrontUI.close();window.dispatchEvent?.(new Event('hero:login-changed'));roomInvitesUI.setLogin(login);roomInvitesUI.setRoom(room,session?.token);friendsUI.setLogin(login);friendsUI.setRoom(room);if(!room){cancelAwardFlights();tailReveal?.cancel();tailReveal=null;cancelAuctionReveal($('stage'));}const active=signedIn();if(!room)window.HeroPlatform?.gameplay(false);if(!room)window.HeroPlatform?.setRoom(null);const wallet=$('gold-wallet');if(wallet)wallet.hidden=!active;$('login-gate').hidden=active;$('home').hidden=!active||!!room;$('game').hidden=!active||!room;$('account-status').hidden=!active;$('google-logout').hidden=true;$('account-status').setAttribute('aria-expanded','false');if(active){$('name').value=login.user?.name||'Oyuncu';$('name').readOnly=login.type==='google'||login.type==='crazygames';}renderLobbyIdentity();commanderVisibility();}
+const commanderCampaignUI=createCommanderCampaignUI({root:$('commander-campaign'),load:()=>post('/api/commander-campaign/progress',{}),play:stage=>enterBotGame('/api/bot',stage.difficulty,null,stage.id),identity:()=>({type:login?.type,token:login?.authToken})});
+function applyLogin(){commanderCampaignUI.reset();campaignMeasurement.setLogin(login);auctionEmotes.update();auctionCommanderDialog.sync(signedIn()?room:null);roomChat.update();const walletChanged=headerWallet.setLogin(login);if(walletChanged&&signedIn())void refreshGold();storefrontUI.setLogin(login);dailyRewardOverlay.setLogin(login);if(room)storefrontUI.close();window.dispatchEvent?.(new Event('hero:login-changed'));roomInvitesUI.setLogin(login);roomInvitesUI.setRoom(room,session?.token);friendsUI.setLogin(login);friendsUI.setRoom(room);if(!room){cancelAwardFlights();tailReveal?.cancel();tailReveal=null;cancelAuctionReveal($('stage'));}const active=signedIn();if(!room)window.HeroPlatform?.gameplay(false);if(!room)window.HeroPlatform?.setRoom(null);const wallet=$('gold-wallet');if(wallet)wallet.hidden=!active;$('login-gate').hidden=active;$('home').hidden=!active||!!room;$('game').hidden=!active||!room;$('account-status').hidden=!active;$('google-logout').hidden=true;$('account-status').setAttribute('aria-expanded','false');if(active){$('name').value=login.user?.name||'Oyuncu';$('name').readOnly=login.type==='google'||login.type==='crazygames';}renderLobbyIdentity();commanderVisibility();}
 async function enterGuest(){try{const name=$('guest-name').value.trim()||'Oyuncu';const result=await post('/api/auth/guest',{name});login={type:'guest',user:result.user,authToken:result.authToken};localStorage.setItem('hero-auction-login',JSON.stringify(login));showGold(result.gold);applyLogin();void loadCommander();restoreGame()}catch(e){notify(e.message)}}
 $('guest-login').onclick=()=>window.HeroPlatform?startPlatform():enterGuest();
 createAccountPopover({document,window,canOpen:()=>!window.HeroPlatform&&signedIn()});
@@ -806,7 +808,7 @@ async function act(url,extra){const current=session,auth=login?.authToken;try{co
 
 $('create').onclick=async()=>{if(!await validateLogin())return;try{const j=await post('/api/create',{...gameIdentity(),name:$('name').value,universe:world});save(j.token,j.room)}catch(e){notify(e.message)}};
 $('join').onclick=async()=>{if(webInvite?.pending)return;if(!await validateLogin())return;try{const j=await post('/api/join',{...gameIdentity(),name:$('name').value,code:$('roomcode').value.trim().toUpperCase()});save(j.token,j.room)}catch(e){notify(e.message)}};
-async function enterBotGame(url,difficulty,currentRoom=null){
+async function enterBotGame(url,difficulty,currentRoom=null,campaignStage=null){
  if(botEntryBusy)return;botInfo.close();botEntryBusy=true;
  const entryButtons=['bot','bot-offer-accept','rematch','bot-recovery-rematch'].map($).filter(Boolean);
  for(const button of entryButtons){button.disabled=true;button.setAttribute('aria-busy','true');}
@@ -814,11 +816,11 @@ async function enterBotGame(url,difficulty,currentRoom=null){
  try{
   if(!await validateLogin())return;
   if(!login?.user?.sub)throw Error('Hesap kimliği doğrulanamadı. Yeni giriş isteği gönderilmedi.');
-  scope=login.user.sub+':'+(currentRoom?currentRoom.matchId||auctionMatchKey(currentRoom):'direct');
+  scope=login.user.sub+':'+(currentRoom?currentRoom.matchId||auctionMatchKey(currentRoom):campaignStage!==null?'campaign:'+campaignStage:'direct');
   const consent=await botEntryConsent.request(scope,difficulty);if(!consent)return;
   if(login?.authToken!==auth||session!==current)return;
-  const firstIntro=newPlayerIntro.pending()&&url==='/api/bot'&&difficulty==='easy';
-  const j=await post(url,{...(currentRoom?{...current,expectedMatchId:currentRoom.matchId||auctionMatchKey(currentRoom)}:{}),name:$('name').value,universe:world,...consent});
+  const firstIntro=campaignStage===null&&newPlayerIntro.pending()&&url==='/api/bot'&&difficulty==='easy';
+  const j=await post(url,{...(currentRoom?{...current,expectedMatchId:currentRoom.matchId||auctionMatchKey(currentRoom)}:{}),name:$('name').value,universe:world,...consent,...(campaignStage!==null?{commanderCampaignStage:campaignStage}:{})});
   botEntryConsent.complete(scope);
   if(login?.authToken!==auth||session!==current)return;
   if(firstIntro&&j.room?.mode==='bot')recordFirstBotMatch(localStorage,login.user.sub,j.room);
@@ -913,7 +915,7 @@ window.addEventListener('hero:platform-auth',()=>{
 });
 // End CrazyGames session bridge.
 
-(async()=>{try{const r=await fetch('/api/info');const j=await r.json();campaignMeasurement.configure(r.ok?j.campaignMeasurement:null);playerSessionTracker.setEnabled(r.ok&&j.playerAnalytics?.enabled===true);renderLobbyEconomy(j.victoryChests);botEconomyCapability=j.botEconomy;renderBotEconomy();$('catalogue').textContent=`Şu anda ${j.catalogueCount} özgün kahraman hazır`;}catch{campaignMeasurement.configure(null);renderLobbyEconomy(null);renderBotEconomy()}if(window.HeroPlatform)await startPlatform();else await restoreGame();loadPokeMap();refreshOnline()})();
+(async()=>{try{const r=await fetch('/api/info');const j=await r.json();campaignMeasurement.configure(r.ok?j.campaignMeasurement:null);playerSessionTracker.setEnabled(r.ok&&j.playerAnalytics?.enabled===true);renderLobbyEconomy(j.victoryChests);botEconomyCapability=j.botEconomy;commanderCampaignUI.setCapability(j.commanderCampaign);renderBotEconomy();$('catalogue').textContent=`Şu anda ${j.catalogueCount} özgün kahraman hazır`;}catch{campaignMeasurement.configure(null);commanderCampaignUI.setCapability(null);renderLobbyEconomy(null);renderBotEconomy()}if(window.HeroPlatform)await startPlatform();else await restoreGame();loadPokeMap();refreshOnline()})();
 
 async function loadHeroInfo(card){
  const key=card.universe+':'+card.name;

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
+import {CAMPAIGN_VERSION,campaignProgress,verifyCampaignSchema} from '../commander-campaign.js';
 import {admitBotMatch,settleBotMatch,findBotAdmission,recoverBotMatches,verifyBotEconomySchema,BOT_ECONOMY} from '../bot-economy.js';
 const APPROVED='postgresql://test:test@127.0.0.1:5432/hero_bot_economy_test';
 if(process.env.HERO_BOT_ECONOMY_TEST_DB!==APPROVED||process.env.DATABASE_URL){console.error('REFUSED: exact disposable loopback HERO_BOT_ECONOMY_TEST_DB required; remove DATABASE_URL. No connection attempted.');process.exit(1)}
@@ -60,5 +61,74 @@ try{
  await check('server restart refunds only once and forfeit never refunds',async()=>{const r=(await admit(fixture())).room;await finish(r,null,pool,{serverFailure:'server_restart'});await finish(r,null,pool,{serverFailure:'server_restart'});assert.equal((await wallet(r)).gold,500);const s=(await admit(fixture())).room;await finish(s,1,pool,{forfeit:true});assert.equal((await wallet(s)).gold,500)});
  await check('SQL failure rolls back reward and receipt',async()=>{const r=(await admit(fixture())).room;await pool.query("CREATE FUNCTION bot_fixture_fault() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fixture fault'; END $$; CREATE TRIGGER bot_fixture_fault BEFORE INSERT ON hero_auction_bot_settlements FOR EACH ROW EXECUTE FUNCTION bot_fixture_fault()");await assert.rejects(finish(r),/fixture fault/);assert.equal((await wallet(r)).gold,500);await pool.query('DROP TRIGGER bot_fixture_fault ON hero_auction_bot_settlements');await finish(r);assert.equal((await wallet(r)).gold,625)});
  await check('durable code collision rolls back entry and same-account rematch works',async()=>{const r=(await admit(fixture())).room;await finish(r,1);const other={...fixture(),code:r.code};await assert.rejects(admit(other),/Oda kimliği/);assert.equal(await wallet(other),undefined);const rematch=(await admit({...r,matchNumber:2,phase:'auction',botEntry:undefined,botSettlementReceipt:undefined,matchSettled:false})).room;assert.equal((await wallet(r)).gold,500);await finish(rematch,1)});
+ await check('campaign unlock, stars, one-time rewards and transaction replay',async()=>{
+  await pool.query('CREATE TABLE hero_auction_diamond_wallets(account_id TEXT PRIMARY KEY REFERENCES hero_auction_wallets(account_id),diamonds INTEGER NOT NULL CHECK(diamonds>=0));');
+  await pool.query(await readFile(new URL('../migrations/013-commander-campaign.sql',import.meta.url),'utf8'));
+  assert.equal(await verifyCampaignSchema(pool),true);
+  const tagged=(room,stage)=>({...room,commanderCampaign:{version:CAMPAIGN_VERSION,stage}});
+  const r=fixture('easy'),accountId=r.players[0].accountId;
+  await assert.rejects(admit(tagged(r,2)),/önceki sefer/i);
+  const first=(await admit(tagged(r,1))).room;
+  const sameRequest=first.botEntry.requestId;
+  await assert.rejects(admit(tagged(r,2),sameRequest),/başka zorluk veya bölüm/);
+  const game=(room,alive,winner=0)=>({room:{...room,phase:'finished',battleSync:{result:{winner,live:true,finished:true,teams:[Array.from({length:5},(_,i)=>({hp:i<alive?10:0}))]}}},winner});
+  const attempt=await settleBotMatch({database:pool,...game(first,3)});
+  assert.deepEqual(attempt.room.campaignReceipt.newStars,[1,2]);
+  assert.deepEqual(attempt.room.campaignReceipt.rewards,{gold:225,magicDust:4,diamonds:0});
+  assert.equal((await wallet(first)).gold,825);
+  assert.equal((await settleBotMatch({database:pool,...game(first,3)})).replayed,true);
+  let progress=await campaignProgress(pool,accountId);
+  assert.equal(progress.stages[0].stars,2);assert.ok(progress.stages[1].unlocked);assert.ok(!progress.stages[2].unlocked);
+  const replay=(await admit(tagged({...fixture('easy'),players:r.players},1))).room;
+  const all=await Promise.all(Array.from({length:6},()=>settleBotMatch({database:pool,...game(replay,5)})));
+  assert.equal(all.filter(a=>!a.replayed).length,1);
+  assert.deepEqual(all[0].room.campaignReceipt.rewards,{gold:125,magicDust:3,diamonds:0});
+  const again=(await admit(tagged({...fixture('easy'),players:r.players},1))).room;
+  const none=await settleBotMatch({database:pool,...game(again,5)});
+  assert.deepEqual(none.room.campaignReceipt.newStars,[]);
+  assert.deepEqual(none.room.campaignReceipt.rewards,{gold:0,magicDust:0,diamonds:0});
+  const stage2=(await admit(tagged({...fixture('easy'),players:r.players},2))).room;
+  const loss=await settleBotMatch({database:pool,...game(stage2,0,1)});
+  assert.equal(loss.room.campaignReceipt.stars,0);
+  progress=await campaignProgress(pool,accountId);assert.equal(progress.totalStars,3);assert.ok(!progress.stages[2].unlocked);
+  assert.equal(Number((await pool.query('SELECT count(*) AS n FROM hero_auction_campaign_star_grants WHERE account_id=$1',[accountId])).rows[0].n),3);
+ });
+ await check('campaign boss first clear credits all three currencies once and fresh replay earns normal-only rewards',async()=>{
+  // The earlier campaign test installed the additive schema in this disposable database.
+  const stages=['easy','easy','easy','medium','medium','medium','medium','hard','hard','hard'];
+  const pilot=fixture('easy'),accountId=pilot.players[0].accountId;
+  const next=stage=>admit({...fixture(stages[stage-1]),players:pilot.players,commanderCampaign:{version:CAMPAIGN_VERSION,stage}});
+  const win=(room,alive)=>({room:{...room,phase:'finished',battleSync:{result:{winner:0,live:true,finished:true,teams:[Array.from({length:5},(_,i)=>({hp:i<alive?10:0}))]}}},winner:0});
+  const balances=async()=>{const row=(await pool.query('SELECT w.gold,m.magic_dust,d.diamonds FROM hero_auction_wallets w JOIN hero_auction_magic_dust_wallets m USING(account_id) JOIN hero_auction_diamond_wallets d USING(account_id) WHERE account_id=$1',[accountId])).rows[0];return {gold:Number(row.gold),magicDust:Number(row.magic_dust),diamonds:Number(row.diamonds)};};
+  const diff=(before,after)=>Object.fromEntries(Object.keys(before).map(key=>[key,after[key]-before[key]]));
+  await assert.rejects(next(10),/önceki sefer/i);
+  for(let stage=1;stage<10;stage++){
+   const room=(await next(stage)).room;
+   const result=await settleBotMatch({database:pool,...win(room,1)});
+   assert.equal(result.room.campaignReceipt.stage,stage);
+   assert.deepEqual(result.room.campaignReceipt.newStars,[1]);
+  }
+  const progress=await campaignProgress(pool,accountId);
+  assert.ok(progress.stages[9].unlocked);assert.equal(progress.stages[9].stars,0);
+  const before=await balances(),boss=(await next(10)).room;
+  assert.deepEqual(await balances(),before,'campaign entry does not debit balances');
+  // Simulate a lost commit response: all currencies and receipt must be atomic.
+  await assert.rejects(settleBotMatch({database:lostCommit(),...win(boss,5)}),e=>e.uncertain);
+  const credited=await balances();
+  assert.deepEqual(diff(before,credited),{gold:1275,magicDust:35,diamonds:10});
+  const receipt=await settleBotMatch({database:pool,...win(boss,5)});
+  assert.equal(receipt.replayed,true);assert.deepEqual(receipt.room.campaignReceipt.newStars,[1,2,3]);
+  assert.deepEqual(receipt.room.campaignReceipt.rewards,{gold:1100,magicDust:30,diamonds:10});
+  assert.deepEqual(receipt.receipt.rewards,{gold:175,magicDust:5,diamonds:0});
+  assert.equal((await campaignProgress(pool,accountId)).stages[9].stars,3);
+  assert.deepEqual(await balances(),credited,'same-match replay cannot credit again');
+  const newBoss=(await next(10)).room;
+  const repeats=await Promise.all(Array.from({length:8},()=>settleBotMatch({database:pool,...win(newBoss,5)})));
+  assert.equal(repeats.filter(x=>!x.replayed).length,1);
+  assert.deepEqual(repeats[0].room.campaignReceipt.rewards,{gold:0,magicDust:0,diamonds:0});
+  assert.deepEqual(repeats[0].room.campaignReceipt.newStars,[]);
+  assert.deepEqual(diff(credited,await balances()),{gold:175,magicDust:5,diamonds:0});
+  assert.equal(Number((await pool.query('SELECT count(*) AS n FROM hero_auction_campaign_star_grants WHERE account_id=$1 AND stage=10',[accountId])).rows[0].n),3);
+ });
  console.log(`PASS ${passed} PostgreSQL integration groups; synthetic fixture database only.`);
 }finally{await pool.end()}

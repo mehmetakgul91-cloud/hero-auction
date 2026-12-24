@@ -1,3 +1,4 @@
+import {campaignRoomStage,requireCampaignUnlock,campaignStars,lockCampaignDiamondWallet,grantCampaignStars} from './commander-campaign.js';
 import {roomIdleDue,isArenaRoom,initializeRoomActivity} from './room-inactivity.js';
 import {cancellationDigest} from './paid-match-cancellation.js';
 // Server-owned fixed bot economy. Never call with browser-supplied room/results.
@@ -30,14 +31,16 @@ async function currentRoom(client,row){
 }
 export async function admitBotMatch({database,accountId,requestId,room}){
  validateRoom(room,accountId);
+ const campaign=campaignRoomStage(room);
  if(!validRequestId(requestId)||room.phase!=='auction')throw fail('Geçersiz bot giriş isteği.',400);
  requestId=requestId.toLowerCase();
  return transaction(database,async client=>{
   await client.query("SELECT pg_advisory_xact_lock(hashtext('bot-entry-account'),hashtext($1))",[accountId]);
   const prior=(await client.query('SELECT * FROM hero_auction_bot_entries WHERE account_id=$1 AND request_id=$2',[accountId,requestId])).rows[0];
-  if(prior){if(prior.difficulty!==room.difficulty)throw fail('Bu giriş isteği başka zorluk için kullanılmış.');return{room:structuredClone(await currentRoom(client,prior)),entryReceipt:prior.room_state.botEntry,replayed:true}}
+  if(prior){if(prior.difficulty!==room.difficulty||campaignRoomStage(prior.room_state)?.id!==campaign?.id)throw fail('Bu giriş isteği başka zorluk veya bölüm için kullanılmış.');return{room:structuredClone(await currentRoom(client,prior)),entryReceipt:prior.room_state.botEntry,replayed:true}}
   const unresolved=(await client.query('SELECT e.match_id FROM hero_auction_bot_entries e LEFT JOIN hero_auction_bot_settlements s USING(match_id) WHERE e.account_id=$1 AND s.match_id IS NULL',[accountId])).rows;
   if(unresolved.length)throw fail('Önceki bot maçını tamamlamadan yeni maça giremezsin.');
+  if(campaign)await requireCampaignUnlock(client,accountId,campaign);
   const matchId=botMatchId(room);
   await client.query("SELECT pg_advisory_xact_lock(hashtext('bot-match'),hashtext($1))",[matchId]);
   const duplicate=(await client.query('SELECT * FROM hero_auction_bot_entries WHERE match_id=$1',[matchId])).rows[0];
@@ -74,11 +77,14 @@ export async function settleBotMatch({database,room,winner,serverFailure=false,f
   await client.query("SELECT pg_advisory_xact_lock(hashtext('bot-match'),hashtext($1))",[matchId]);
   const entry=(await client.query('SELECT * FROM hero_auction_bot_entries WHERE match_id=$1',[matchId])).rows[0];
   if(!entry||entry.account_id!==accountId||entry.difficulty!==room.difficulty||entry.config_version!==room.botEconomyVersion||Number(entry.entry_gold)!==entryForVersion(entry.config_version)||room.botEntry.version!==entry.config_version||room.botEntry.entryGold!==Number(entry.entry_gold))throw fail('Kalıcı bot giriş kaydı eşleşmiyor.');
+  const campaign=campaignRoomStage(entry.room_state);
+  if(campaign?.id!==campaignRoomStage(room)?.id)throw fail('Sefer giriş kaydı eşleşmiyor.');
   const outcome=serverFailure?'server_failure':winner===null?'tie':winner===0?'win':'loss';
   const prior=(await client.query('SELECT * FROM hero_auction_bot_settlements WHERE match_id=$1',[matchId])).rows[0];
   if(prior){if(prior.outcome!==outcome)throw fail('Bot maçının sonucu zaten kesinleşti.');return{room:structuredClone(prior.room_state),receipt:receipt(prior),replayed:true}}
   const policy=botDifficulty(entry.difficulty),gold=outcome==='win'?policy.gold:['tie','server_failure'].includes(outcome)?Number(entry.entry_gold):0,dust=outcome==='win'?policy.magicDust:0;
   const before=balance(Number((await client.query('SELECT gold FROM hero_auction_wallets WHERE account_id=$1 FOR UPDATE',[accountId])).rows[0]?.gold));
+  const campaignDiamonds=campaign?await lockCampaignDiamondWallet(client,accountId):null;
   await client.query('INSERT INTO hero_auction_magic_dust_wallets(account_id,magic_dust) VALUES($1,0) ON CONFLICT DO NOTHING',[accountId]);
   const dustBefore=balance(Number((await client.query('SELECT magic_dust FROM hero_auction_magic_dust_wallets WHERE account_id=$1 FOR UPDATE',[accountId])).rows[0]?.magic_dust));
   if(before>MAX-gold||dustBefore>MAX-dust)throw fail('Bot ödülü cüzdan sınırını aşıyor.',503);
@@ -88,6 +94,7 @@ export async function settleBotMatch({database,room,winner,serverFailure=false,f
   if(outcome==='win'){saved.victoryChestReceipt=publicReceipt;saved.victoryChestWinner=0;saved.victoryChestPending=false}
   await client.query('UPDATE hero_auction_wallets SET gold=gold+$2 WHERE account_id=$1',[accountId,gold]);
   await client.query('UPDATE hero_auction_magic_dust_wallets SET magic_dust=magic_dust+$2 WHERE account_id=$1',[accountId,dust]);
+  if(campaign)saved.campaignReceipt=await grantCampaignStars(client,{stage:campaign,accountId,matchId,stars:outcome==='win'?campaignStars(result):0,before:{gold:before+gold,magicDust:dustBefore+dust,diamonds:campaignDiamonds}});
   await client.query('INSERT INTO hero_auction_bot_settlements(match_id,account_id,config_version,outcome,gold_amount,magic_dust_amount,gold_before,gold_after,magic_dust_before,magic_dust_after,room_state) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb)',[matchId,accountId,entry.config_version,outcome,gold,dust,before,before+gold,dustBefore,dustBefore+dust,JSON.stringify(saved)]);
   // Avoid replacing a newer rematch that reused the room code.
   await client.query("UPDATE hero_auction_rooms SET state=$2::jsonb,updated_at=NOW() WHERE code=$1 AND state->>'created'=$3 AND COALESCE(state->>'matchNumber','1')=$4",[saved.code,JSON.stringify(saved),String(saved.created),String(saved.matchNumber||1)]);

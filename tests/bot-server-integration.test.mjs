@@ -1,3 +1,4 @@
+import {CAMPAIGN_VERSION,campaignRoomStage,getCampaignStage} from '../commander-campaign.js';
 // Actual server helper integration with deterministic injected persistence.
 // These tests exercise orchestration, NOT PostgreSQL durability.
 import {preserveCommanderSelectionCapability} from '../commander-client-capability.js';
@@ -14,7 +15,7 @@ const request={authToken:'synthetic-auth',difficulty:'medium',botTermsVersion:BO
 const offer=()=>({code:'123',created:1000,matchNumber:1,phase:'bot_offer',mode:'random',players:[{accountId:'synthetic-human',token:'seat-token',name:'Fixture',team:[],credits:20},null],cards:[],series:[0,0]});
 function fixture({lost=false,gold=500,ready=true}={}){
  let saved=null,admissions=0,settlements=0,sequence=0;
- const ctx={preserveCommanderSelectionCapability,BOT_ECONOMY,verifyBotEconomySchema:async()=>true,structuredClone,console:{error(){}},databaseReady:true,previewGuestMode:false,magicDustPolicy:{enabled:true},database:{query:async()=>({rows:[]})},rooms:new Map(),activeSeats:new Map(),waiting:new Map(),roomFlushes:new Map(),auctionAdmissions:new WeakSet(),liveArenaMatchKeys:new Map(),dirtyRooms:new Set(),paidEntryMaintenance:{isPaused:()=>false},
+ const ctx={CAMPAIGN_VERSION,campaignRoomStage,getCampaignStage,process:{env:{}},diamondPolicy:{enabled:true},verifyCampaignSchema:async()=>true,preserveCommanderSelectionCapability,BOT_ECONOMY,verifyBotEconomySchema:async()=>true,structuredClone,console:{error(){}},databaseReady:true,previewGuestMode:false,magicDustPolicy:{enabled:true},database:{query:async()=>({rows:[]})},rooms:new Map(),activeSeats:new Map(),waiting:new Map(),roomFlushes:new Map(),auctionAdmissions:new WeakSet(),liveArenaMatchKeys:new Map(),dirtyRooms:new Set(),paidEntryMaintenance:{isPaused:()=>false},
   readLogin:()=>({sub:'synthetic-human'}),seatRoom:p=>ctx.rooms.get(p.code),saveSocial:async()=>{},victoryMatchId:botMatchId,error:(message,status)=>{throw Object.assign(Error(message),{status})},
   publicRoom:r=>structuredClone(r),publish:r=>ctx.dirtyRooms.add(r.code),markRoom:r=>ctx.dirtyRooms.add(r.code),recordMatch(){},chosenName:()=> 'Fixture',crypto:{randomInt:()=>200+sequence++},token:()=>`token-${sequence++}`,newCards:()=>[],assignBotCommander:r=>{r.botCommander={commanderId:'attack',levels:{attack:25,defense:20,magic:20,support:20}}},startRoomArenaTheme(){},refreshAuctionIdentity:async()=>{},refreshAuctionCommanders:async()=>{},previewCommanderProfiles:new Map(),liveArenaLifecycle:{endRoom(){}},
   findBotAdmission:async()=>saved?{room:structuredClone(saved),replayed:true}:null,
@@ -94,4 +95,18 @@ test('terminal recovery never resurrects expired rooms or replays bounded social
  await f.ctx.initializeBotEconomy();assert.equal(f.ctx.rooms.size,0);assert.equal(records,0);
  const current={...structuredClone(terminal),battleCompleted:[true,true],lastActivity:999999};f.ctx.rooms.set(current.code,current);
  await f.ctx.initializeBotEconomy();assert.equal(f.ctx.rooms.get(current.code),current);assert.deepEqual(current.battleCompleted,[true,true]);assert.equal(current.lastActivity,999999);assert.equal(records,0,'historical receipts do not replay counters after dedupe eviction');
+});
+test('campaign route fails closed, requires a verified Google account and sets server stage identity', async()=>{
+ const f=fixture();
+ const body={...request,difficulty:'easy',commanderCampaignStage:1};
+ await assert.rejects(f.ctx.startPaidBot(body),e=>e.status===403);
+ f.ctx.readLogin=()=>({sub:'synthetic-human',provider:'google'});
+ await assert.rejects(f.ctx.startPaidBot(body),e=>e.status===503);
+ vm.runInContext('commanderCampaignReady=true',f.ctx);
+ await assert.rejects(f.ctx.startPaidBot({...body,difficulty:'hard'}),e=>e.status===503);
+ const result=await f.ctx.startPaidBot(body);
+ assert.equal(result.room.commanderCampaign.version,CAMPAIGN_VERSION);
+ assert.equal(result.room.commanderCampaign.stage,1);
+ assert.equal(result.room.players[1].name,'Hudut Karakolu');
+ await assert.rejects(f.ctx.startPaidBot({...body,commanderCampaignStage:2}),e=>e.status===409);
 });
