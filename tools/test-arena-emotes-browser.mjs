@@ -53,14 +53,15 @@ async function verifyCompactIdle(page,mode){
   assert.ok(score.y-nav.y-nav.height<=8,'score follows navigation without a permanent reaction gap');
   assert.equal(await page.locator('.shell').evaluate(n=>getComputedStyle(n).gridTemplateRows.split(' ')[0]),'44px','arena grid must not reserve 180px for hidden reactions');
  }else{
+  assert.equal(await page.locator('.auction-commander').count(),0,'auction never displays a commander badge');
   assert.equal((await page.locator('.auction-player-heading .arena-emotes').boundingBox()).height,44,'auction reserves only its actual picker control');
   if(page.viewportSize().width>=360){
    for(const selector of ['#player0 .auction-player-heading','#player1 .auction-player-heading']){
     const height=(await page.locator(selector).boundingBox()).height;
     // A real scrollbar can wrap the self label at 390px (observed 53.08px).
     // Keep that approved compact row rather than assuming overlay scrollbars.
-    if(page.viewportSize().width<520)assert.ok(height>=44&&height<=60,'mobile commander/picker heading stays compact when its self label wraps');
-    else assert.equal(height,51,'wide commander and picker share the approved 51px heading');
+    if(page.viewportSize().width<520)assert.ok(height>=44&&height<=60,'mobile player/picker heading stays compact when its self label wraps');
+    else assert.ok(height>=44&&height<=51,'wide player name and emote picker fit the compact heading');
    }
   }
   assert.equal(await page.locator('.auction-player-heading .arena-emotes').evaluate(n=>getComputedStyle(n).zIndex),'auto','own reaction cannot be trapped beneath chat by its flex-item wrapper');
@@ -79,7 +80,7 @@ async function verifyBubbles(page,mode){
   assert.ok(box.x>=-1&&box.x+box.width<=page.viewportSize().width+1,'large reaction stays inside horizontal viewport');
   assert.equal(await img.evaluate(node=>getComputedStyle(node.parentElement).pointerEvents),'none','reaction cannot intercept gameplay input');
   assert.equal(await img.evaluate(node=>getComputedStyle(node.parentElement).zIndex),'30','reaction retains its shared overlay layer');
-  for(const selector of mode==='arena'?['#arena-score','#experimental-commander-controls','#arena-music-toggle','.arena-home-link','#arena-friend-opponent','.arena-emote-toggle']:['#bidrange','#bidbutton','#passbutton','#player0 .auction-commander','#player1 .auction-commander','#auction-active','#auction-passive','#auction-lane-bonuses','.arena-emote-toggle','#minusbid','#plusbid','#chat-compose','#chat-input','#chat-send']){
+  for(const selector of mode==='arena'?['#arena-score','#experimental-commander-controls','#arena-music-toggle','.arena-home-link','#arena-friend-opponent','.arena-emote-toggle']:['#bidrange','#bidbutton','#passbutton','#player0 .auction-player-heading .name','#player1 .auction-player-heading .name','#auction-active','#auction-passive','#auction-lane-bonuses','.arena-emote-toggle','#minusbid','#plusbid','#chat-compose','#chat-input','#chat-send']){
    if(!await visible(page,selector))continue;
    assert.ok(!overlap(box,await page.locator(selector).first().boundingBox()),`large reaction must not obscure ${selector}`);
   }
