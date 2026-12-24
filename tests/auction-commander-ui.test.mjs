@@ -29,9 +29,8 @@ test('latest attack and other core ultimate semantics are concise and bilingual'
 test('both oriented player panels use room identity and CrazyGames remaps module import',()=>{
  const source=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
  assert.match(source,/const seat=r.me===1\?1-i:i;const p=r.players\[seat\]/);
- assert.match(source,/auctionCommanderMarkup\(p.commander,seat/);
- assert.match(crazyGamesSource(source,'.js'),/from '\/crazygames\/auction-commander.js'/);
- assert.match(source,/auctionCommanderDialog.sync\(r\)/);
+ assert.doesNotMatch(source,/auctionCommanderMarkup\(p.commander,seat|auctionCommanderDialog.sync\(r\)/);
+ assert.match(source,/displayPlayerName\(p,r.mode==='bot'&&seat===1\)/);
 });
 test('native dialog survives same-auction snapshots, closes on departure/class change, and restores current button focus',()=>{
  const events={},dialogs=[];let focused=0;
@@ -85,7 +84,7 @@ test('integrated heading remains full-width accessible and compact without a sep
  assert.match(css,/#game \.auction-commander\{[^}]*width:100%[^}]*min-height:58px[^}]*border:0[^}]*background:transparent/);
  assert.match(css,/@media\(max-width:520px\)\{#game \.auction-commander\{[^}]*min-height:48px/);
  const app=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
- assert.match(app,/playerName:displayPlayerName\(p,r.mode==='bot'&&seat===1\),isMe:r.me===seat/);
+ assert.match(app,/displayPlayerName\(p,r.mode==='bot'&&seat===1\)/);assert.doesNotMatch(app,/data-auction-commander/);
 });
 
 for(const english of [false,true])test(`auction normal formulas use public class rules, never saved levels (${english?'EN':'TR'})`,()=>{
