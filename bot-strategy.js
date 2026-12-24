@@ -7,11 +7,13 @@ import {getCommanderAbilityCost} from './public/commander-ability-rules.js';
 // Combat bonuses/energy still follow the same progression rules as human profiles.
 import {COMMANDERS,COMMANDER_STATS,createCommanderProfile,commanderLevelCap} from './arena-commanders.js';
 import {battleRoster} from './battle-roster.js';
+import {preferredLane} from './public/preparation-formation.js';
 
 const difficultyOf=value=>['easy','medium','hard'].includes(value)?value:'medium';
 const quality={common:1,advanced:2,rare:3,legendary:4};
 const heroFor=card=>battleRoster.find(hero=>hero.id===card.id||hero.name===card.name);
 const roleFor=card=>heroFor(card)?.role||card.role||'fighter';
+const laneFor=card=>preferredLane({role:roleFor(card),laneModifiers:heroFor(card)?.laneModifiers||card.laneModifiers});
 const sample=(rng,count)=>Math.min(count-1,Math.max(0,Math.floor(rng()*count)));
 
 export const BOT_COMMANDER_LEVELS=Object.freeze({easy:15,medium:25,hard:40});
@@ -32,12 +34,12 @@ export function chooseBotCommander(previousId,rng=Math.random,difficulty){
 // Campaign tactics improve by chapter without changing normal bot matches or
 // the server-owned difficulty, cost, rewards, stats and hidden deck.
 export function campaignBotTactics(stage){
- return Number.isInteger(stage)&&stage>=1&&stage<=10?{formation:'hard',cast:stage<=3?'medium':'hard',reactionMs:stage<=3?2500:stage<=7?1500:750}:null;
+ return Number.isInteger(stage)&&stage>=1&&stage<=10?{cast:stage<=3?'medium':'hard',reactionMs:stage<=3?2500:stage<=7?1500:750}:null;
 }
 function campaignBid({stage,card,bot,human,round,offer,slots,rank}){
  const roles=bot.team.map(roleFor),role=roleFor(card),count=roles.filter(r=>r===role).length;
- const front=roles.filter(r=>r==='tank'||r==='fighter').length;
- const fillsFront=(role==='tank'||role==='fighter')&&front<2;
+ const front=bot.team.filter(c=>laneFor(c)==='front').length;
+ const fillsFront=laneFor(card)==='front'&&front<2;
  const fillsSupport=role==='support'&&!roles.includes('support');
  const damage=['fighter','assassin','energy','ranged'].includes(role);
  const fillsDamage=damage&&roles.filter(r=>['fighter','assassin','energy','ranged'].includes(r)).length<2;
@@ -68,27 +70,11 @@ export function chooseBotBid({difficulty,card,bot,human,round=0,topBid=0,campaig
  return offer<=cap&&(rank>=2||fillsGap||scarcity||offer===1);
 }
 
-export function chooseBotFormation(cards,difficulty,rng=Math.random,campaignStage=null){
- const level=campaignBotTactics(campaignStage)?.formation||difficultyOf(difficulty);
- const indices=cards.map((_,i)=>i);
- let front;
- if(level==='easy'){
-  // A legal but unplanned formation, including varied order on rematches.
-  for(let i=indices.length-1;i>0;i--){const j=sample(rng,i+1);[indices[i],indices[j]]=[indices[j],indices[i]];}
-  front=indices.slice(0,2);
- }else{
-  const score=i=>{
-   const hero=heroFor(cards[i]),role=roleFor(cards[i]);
-   const resilience=({tank:30,fighter:12,assassin:2,support:-14,energy:-18})[role]||0;
-   if(level==='medium')return resilience;
-   const lane=hero?.laneModifiers||cards[i].laneModifiers||{};
-   return resilience+100*((lane.front||0)-(lane.back||0))+(Number(hero?.stats?.defense)||0)*.08;
-  };
-  const ranked=[...indices].sort((a,b)=>score(b)-score(a)||a-b);
-  front=ranked.slice(0,level==='hard'&&score(ranked[1])<0?1:2);
- }
- const positions=[...front,...indices.filter(i=>!front.includes(i))];
- return {positions,lanes:positions.map(i=>front.includes(i)?'front':'back'),roles:positions.map(i=>roleFor(cards[i]))};
+// Same rule as human automatic preparation: actual per-hero lane bonus,
+// then intrinsic role as fallback. A roster may use any 0–5 front/back split.
+// Preserve acquisition order so formation cannot silently alter combat priority.
+export function chooseBotFormation(cards){
+ return {positions:cards.map((_,i)=>i),lanes:cards.map(laneFor),roles:cards.map(roleFor)};
 }
 
 export const BOT_REACTION_MS=Object.freeze({easy:9000,medium:4500,hard:1500});
