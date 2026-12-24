@@ -13,21 +13,25 @@ export function createCommanderCampaignUI({root,shortcut,navigate,load,play,iden
  if(!root)return {setCapability(){},refresh(){},reset(){}};
  const doc=root.ownerDocument,list=root.querySelector('[data-campaign-list]'),status=root.querySelector('[data-campaign-status]'),open=root.querySelector('[data-campaign-open]'),panel=root.querySelector('[data-campaign-panel]');
  const next=root.querySelector('[data-campaign-next]'),nextName=root.querySelector('[data-campaign-next-name]'),continueButton=root.querySelector('[data-campaign-continue]');
+ const mapHeader=root.querySelector('[data-campaign-map-header]'),detail=root.querySelector('[data-campaign-detail]'),detailContent=root.querySelector('[data-campaign-detail-content]'),detailPlay=root.querySelector('[data-campaign-detail-play]'),detailClose=root.querySelector('[data-campaign-detail-close]');
+ function closeDetail(){if(detail?.open)detail.close();if(detailPlay)detailPlay.onclick=null;}
+ detailClose?.addEventListener('click',closeDetail);
  let available=false,epoch=0,busy=false,expanded=false;
  const getIdentity=()=>identity();
- function reset(){epoch++;busy=false;expanded=false;panel.hidden=true;list.replaceChildren();next.hidden=true;continueButton.onclick=null;status.textContent='';open.disabled=false;open.setAttribute('aria-expanded','false');open.textContent='Seferi oyna →';}
+ function reset(){epoch++;busy=false;expanded=false;closeDetail();panel.hidden=true;list.replaceChildren();list.hidden=true;if(mapHeader)mapHeader.hidden=true;next.hidden=true;continueButton.onclick=null;status.textContent='';open.disabled=false;open.setAttribute('aria-expanded','false');open.textContent='Seferi oyna →';}
  function setCapability(value){available=value?.version===VERSION&&value.available===true;root.hidden=!available;if(shortcut)shortcut.hidden=!available;if(!available)reset();}
  function node(tag,cls,text){const el=doc.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;}
  async function refresh(){
   if(!available||!expanded||busy)return;
   const account=getIdentity(),id=++epoch;
-  list.replaceChildren();next.hidden=true;continueButton.onclick=null;
+  closeDetail();list.replaceChildren();list.hidden=true;if(mapHeader)mapHeader.hidden=true;next.hidden=true;continueButton.onclick=null;
   if(account?.type!=='google'){status.textContent='Kalıcı sefer ödülleri için Google hesabınla giriş yap.';return;}
   status.textContent='Sefer yolu yükleniyor…';
   try{
    const data=await load();
    if(id!==epoch||getIdentity()?.token!==account.token)return;
    if(!validCampaignProgress(data))throw Error('Sefer bilgisi doğrulanamadı.');
+   list.hidden=false;if(mapHeader)mapHeader.hidden=false;
    status.textContent='Demir Krallık · '+data.stages.reduce((n,s)=>n+s.stars,0)+' / 30 yıldız';
    const target=data.stages.find(s=>s.unlocked&&s.stars===0)||data.stages.find(s=>s.unlocked&&s.dailyRepeat?.available===true)||data.stages.find(s=>s.unlocked&&s.stars<3);
    async function start(stage){
@@ -39,22 +43,40 @@ export function createCommanderCampaignUI({root,shortcut,navigate,load,play,iden
     root.querySelector('[data-campaign-next-label]').textContent=repeat?'BUGÜNKÜ TEKRAR':'SIRADAKİ HEDEF';
     nextName.textContent=target.id+'. Bölüm · '+target.name;continueButton.disabled=false;continueButton.textContent=repeat?'Günlük ödülü oyna →':target.stars?'Yıldızı yükselt →':'Bölüme başla →';continueButton.onclick=()=>start(target);next.hidden=false;}
    for(const stage of data.stages){
-    const row=node('article','campaign-stage'+(stage.boss?' campaign-boss':'')+(!stage.unlocked?' campaign-locked':''));
-    const top=node('div','campaign-topline');
-    top.append(node('span','campaign-number',stage.boss?'BOSS 10':String(stage.id).padStart(2,'0')),node('span','campaign-stars','★'.repeat(stage.stars)+'☆'.repeat(3-stage.stars)));
-    row.append(top,node('h4','',stage.name),node('p','campaign-sub',difficultyLabels[stage.difficulty]+' · '+roles[stage.commander]+' Sv. '+stage.level));
-    const remaining=campaignRemaining(stage);
-    row.append(node('p','campaign-reward',stage.stars===3?'Tüm yıldız ödülleri alındı':'Kalan yıldız ödülü: '+rewardText(remaining)));
-    const repeat=stage.dailyRepeat;
-    if(stage.stars>0&&validDailyReward(repeat?.reward))row.append(node('p','campaign-repeat',repeat.available?'Günlük tekrar: '+rewardText(repeat.reward):'Günlük ödül 02.00’de yenilenir'));
-    const button=node('button','play-compact-action',!stage.unlocked?'Kilitli':stage.stars?'Tekrar dene':'Savaşa başla →');
-    button.type='button';button.disabled=!stage.unlocked;
-    button.addEventListener('click',()=>start(stage));
+    const current=stage.id===target?.id,repeat=stage.dailyRepeat;
+    const row=node('article','campaign-stage'+(stage.boss?' campaign-boss':'')+(!stage.unlocked?' campaign-locked':'')+(stage.stars?' campaign-cleared':'')+(current?' campaign-current':''));
+    // The coordinates match the route's five switchbacks. Reading and tab
+    // order remain numerical even when adjacent rows run right to left.
+    const band=Math.floor((stage.id-1)/2),left=(stage.id%2===1)===(band%2===0);
+    row.style.setProperty('--stage-x',left?'25%':'75%');
+    row.style.setProperty('--stage-y',((86+band*156)/820*100)+'%');
+    const button=node('button','campaign-map-node');button.type='button';button.disabled=!stage.unlocked;
+    button.setAttribute('aria-label',stage.id+'. Bölüm · '+stage.name+' · '+stage.stars+' yıldız · '+(stage.unlocked?'Açık':'Kilitli'));
+    button.dataset.stage=String(stage.id);
+    if(current)button.setAttribute('aria-current','step');
+    const emblem=node('span','campaign-node-emblem',stage.boss?'♜':!stage.unlocked?'🔒':String(stage.id));
+    emblem.setAttribute('aria-hidden','true');
+    button.append(emblem,node('span','campaign-node-title',stage.boss?'SON KALE · '+stage.name:stage.name),node('span','campaign-stars','★'.repeat(stage.stars)+'☆'.repeat(3-stage.stars)));
+    if(repeat?.available&&stage.unlocked)button.append(node('span','campaign-map-daily','GÜNLÜK ÖDÜL'));
+    else if(current)button.append(node('span','campaign-map-current-label','SIRADAKİ'));
+    else if(!stage.unlocked)button.append(node('span','campaign-map-lock-label','KİLİTLİ'));
+    button.addEventListener('click',()=>{
+     if(busy||id!==epoch||getIdentity()?.token!==account.token||!stage.unlocked)return;
+     detailContent.replaceChildren(node('span','campaign-kicker',stage.id+'. BÖLÜM'),node('h3','',stage.name));
+     detailContent.querySelector('h3').id='campaign-detail-title';
+     detailContent.append(node('p','campaign-stars','★'.repeat(stage.stars)+'☆'.repeat(3-stage.stars)),node('p','campaign-sub',difficultyLabels[stage.difficulty]+' · '+roles[stage.commander]+' Sv. '+stage.level));
+     detailContent.append(node('p','campaign-reward',stage.stars===3?'Tüm yıldız ödülleri alındı':'Kalan yıldız ödülü: '+rewardText(campaignRemaining(stage))));
+     if(stage.stars>0&&validDailyReward(repeat?.reward))detailContent.append(node('p','campaign-repeat',repeat.available?'Günlük tekrar: '+rewardText(repeat.reward):'Günlük ödül 02.00’de yenilenir'));
+     detailPlay.textContent=stage.stars?'Tekrar oyna →':'Savaşa başla →';
+     detailPlay.onclick=()=>{closeDetail();void start(stage);};
+     if(!detail.open)detail.showModal();
+    });
     row.append(button);list.append(row);
    }
+
   }catch(e){if(id===epoch)status.textContent=e.message||'Sefer yüklenemedi.';}
  }
- function setExpanded(value){expanded=value;panel.hidden=!expanded;open.setAttribute('aria-expanded',String(expanded));open.textContent=expanded?'Seferi kapat ↑':'Seferi oyna →';if(expanded)void refresh();else epoch++;}
+ function setExpanded(value){expanded=value;panel.hidden=!expanded;open.setAttribute('aria-expanded',String(expanded));open.textContent=expanded?'Seferi kapat ↑':'Seferi oyna →';if(expanded)void refresh();else{epoch++;closeDetail();}}
  open.addEventListener('click',()=>setExpanded(!expanded));
  shortcut?.addEventListener('click',()=>{if(!available||!navigate?.())return;setExpanded(true);open.focus({preventScroll:true});root.scrollIntoView({behavior:'instant',block:'start'});});
  return {setCapability,refresh,reset};
