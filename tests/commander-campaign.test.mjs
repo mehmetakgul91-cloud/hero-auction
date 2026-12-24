@@ -37,3 +37,28 @@ test('client receives only verified progress and displays matching receipts',()=
  assert.equal(campaignResultCopy(receipt,'111:1:11'),null);
  assert.match(campaignResultCopy({...receipt,newStars:[]},receipt.matchId),/daha önce/);
 });
+
+test('only a committed matching win opens next stage; boss, defeat, stale and mismatched receipt do not',async()=>{
+ const {campaignNextStageId}=await import('../public/commander-campaign-ui.js');
+ const campaign={version:CAMPAIGN_VERSION,stage:3};
+ const receipt={version:CAMPAIGN_VERSION,matchId:'111:1:10',stage:3,stars:1,newStars:[],rewards:{gold:0,magicDust:0,diamonds:0}};
+ assert.equal(campaignNextStageId(campaign,receipt,receipt.matchId),4);
+ for(const r of [null,{...receipt,stage:2},{...receipt,stars:0},{...receipt,matchId:'old'},{...receipt,stars:4}])assert.equal(campaignNextStageId(campaign,r,receipt.matchId),null);
+ assert.equal(campaignNextStageId({...campaign,stage:10},{...receipt,stage:10},receipt.matchId),null);
+});
+test('next stage follows verified progress, next difficulty, explicit consent and durable admission',async()=>{
+ const {startCampaignNext}=await import('../public/commander-campaign-ui.js');
+ const matchId='123:1:101',campaign={version:CAMPAIGN_VERSION,stage:3},receipt={...campaign,matchId,stars:1,newStars:[1],rewards:{gold:200,magicDust:4,diamonds:1}};
+ const paths=[],auth={type:'google',authToken:'fixture',user:{sub:'fixture',name:'Fixture'}};
+ let calls=0,completed=0,locked=false,pending=false,stale=false;
+ const args={matchId,stageId:4,code:'123',token:'old',auth,isCurrent:()=>!stale,consent:{
+  async request(scope,difficulty){assert.equal(difficulty,'medium');assert.match(scope,/campaign-next:123:1:101:4$/);return {difficulty,requestId:'fixture-id',botTermsVersion:'bot-free-v2'}},
+  complete(){completed++}},
+  post:async(path,body)=>{paths.push(path);if(path==='/api/state')return {room:{matchId,commanderCampaign:campaign,campaignReceipt:receipt,botSettlementPending:pending}};
+   if(path==='/api/commander-campaign/progress')return {version:CAMPAIGN_VERSION,stages:CAMPAIGN_STAGES.map(s=>({...s,stars:s.id<4?1:0,unlocked:s.id<4||(!locked&&s.id===4)}))};
+   calls++;assert.deepEqual(body,{difficulty:'medium',requestId:'fixture-id',botTermsVersion:'bot-free-v2',commanderCampaignStage:4,universe:'mixed',name:'Fixture'});return {room:{phase:'auction',code:'456',commanderCampaign:{version:CAMPAIGN_VERSION,stage:4}},token:'new'};}};
+ assert.deepEqual(await startCampaignNext(args),{code:'456',token:'new'});assert.equal(calls,1);assert.equal(completed,1);assert.deepEqual(paths,['/api/state','/api/commander-campaign/progress','/api/bot']);
+ locked=true;await assert.rejects(()=>startCampaignNext(args),/henüz açılmadı/);locked=false;
+ pending=true;await assert.rejects(()=>startCampaignNext(args),/kesinleşmedi/);pending=false;
+ stale=true;assert.equal(await startCampaignNext(args),null);assert.equal(calls,1);
+});
