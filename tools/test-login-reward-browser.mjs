@@ -6,6 +6,8 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createCommanderProfile} from '../arena-commanders.js';
+import {CAMPAIGN_VERSION,CAMPAIGN_STAGES} from '../commander-campaign.js';
+import {BOT_ECONOMY} from '../bot-economy.js';
 if(process.env.GITHUB_ACTIONS!=='true'||process.env.CI!=='true'||process.env.DATABASE_URL){console.error('REFUSED: CI-only synthetic UI harness; DATABASE_URL must be absent.');process.exit(1)}
 const {chromium}=await import('playwright');
 const root=path.resolve(fileURLToPath(new URL('../public/',import.meta.url))),artifacts=path.resolve(process.env.HERO_BROWSER_SCREENSHOTS||'artifacts/bot-browser');await mkdir(artifacts,{recursive:true});
@@ -47,4 +49,38 @@ try{
   assert.deepEqual(errors,[],'Actual app startup/runtime errors');report.push({width,passed:true,claims,reads,geometry,scope:'Synthetic UI only, actual app loaded; not real authentication/SQL/device proof'});await context.close();
  }
  console.log('PASS login reward actual-app UI at320/390/1440: seven tiles, explicit claim, claimed reload suppressed, new day, dismissal, store recovery; synthetic APIs only.');
+ // Actual lobby markup and production UI module; no real authentication/claims.
+ // Real campaign ledger, unlock, replay and rewards are tested independently in
+ // the disposable PostgreSQL harness. Reject match submission deliberately;
+ // assert only the authenticated stage admission request, no fabricated win.
+ for(const width of [320,390,1440]){
+  const context=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce',serviceWorkers:'block'});
+  const identity={type:'google',authToken:'synthetic-campaign-'+width,user:{sub:'campaign-ui-'+width,provider:'google',name:'Sefer denemesi'}};
+  let entries=[],reads=0;const errors=[];
+  await context.addInitScript(identity=>{localStorage.setItem('hero-auction-login',JSON.stringify(identity));localStorage.setItem('hero-auction-first-match-guide','seen');localStorage.setItem('hero-auction-first-bot-intro-v1:'+identity.user.sub,'done');},identity);
+  await context.route('**/*',async route=>{
+   const request=route.request(),url=new URL(request.url());if(url.origin!==origin)return route.abort();if(!url.pathname.startsWith('/api/'))return route.continue();
+   const body=request.postData()?JSON.parse(request.postData()):{},wallet={gold:500,diamonds:0,magicDust:0};let result={...wallet,incoming:[],outgoing:[],friends:[],players:0,matches:0,waiting:0};
+   if(url.pathname==='/api/info')result={catalogueCount:50,playerAnalytics:{enabled:false},botEconomy:{...BOT_ECONOMY,available:true},commanderCampaign:{available:true,version:CAMPAIGN_VERSION},victoryChests:{enabled:false,available:false}};
+   if(url.pathname==='/api/auth/check')result={...wallet,user:identity.user};
+   if(url.pathname==='/api/commander/get')result={...wallet,profile:createCommanderProfile('attack'),progression:null,exchange:{available:false}};
+   if(url.pathname==='/api/store/status')result={...wallet,diamondsEnabled:true,loginRewards:{enabled:false},purchase:{available:false},rewardedAds:{enabled:false},exchange:{available:false}};
+   if(url.pathname==='/api/commander-campaign/progress'){assert.equal(body.authToken,identity.authToken);reads++;result={version:CAMPAIGN_VERSION,region:'Demir Krallık',totalStars:1,stages:CAMPAIGN_STAGES.map(s=>({...s,stars:s.id===1?1:0,unlocked:s.id<3}))};}
+   if(url.pathname==='/api/bot'){entries.push(body);return route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:'Synthetic preview: no match created'})});}
+   return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(result)});
+  });
+  const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));await page.goto(origin,{waitUntil:'networkidle'});await page.locator('#home-play-tab').click();
+  const root=page.locator('#commander-campaign');await root.waitFor({state:'visible'});await root.locator('[data-campaign-open]').click();
+  await root.locator('.campaign-boss').waitFor({state:'visible'});assert.equal(await root.locator('.campaign-stage').count(),10);assert.equal(await root.locator('.campaign-stage button:enabled').count(),2);
+  assert.match(await root.locator('.campaign-boss').innerText(),/Demir Kale Muhafızı/);assert.match(await root.locator('.campaign-boss').innerText(),/1100 altın.*30 büyü tozu.*10 elmas/);
+  assert.equal(entries.length,0);assert.equal(reads,1);
+  const geometry=await root.evaluate(el=>({page:document.documentElement.scrollWidth,viewport:innerWidth,root:el.getBoundingClientRect().width,content:el.scrollWidth,client:el.clientWidth}));
+  assert.ok(geometry.page<=geometry.viewport+1);assert.ok(geometry.content<=geometry.client+1);
+  await page.screenshot({path:path.join(artifacts,`commander-campaign-${width}.png`),fullPage:true});
+  const response=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/bot');await root.locator('.campaign-stage').nth(1).locator('button').click();assert.equal((await response).status(),409);
+  assert.equal(entries.length,1);assert.equal(entries[0].authToken,identity.authToken);assert.equal(entries[0].commanderCampaignStage,2);assert.equal(entries[0].difficulty,'easy');assert.equal(entries[0].botTermsVersion,BOT_ECONOMY.version);assert.ok(entries[0].requestId);
+  assert.deepEqual(errors,[],'Campaign enabled lobby must render without runtime errors');await context.close();
+ }
+ console.log('PASS commander campaign actual-app UI at320/390/1440: stage locks, boss bonus, signed stage-intent request, no wallet/match mutation; synthetic APIs only.');
+
 }finally{await writeFile(path.join(artifacts,'login-reward-ui-report.json'),JSON.stringify(report,null,2));await browser?.close();await new Promise(resolve=>server.close(resolve));}
