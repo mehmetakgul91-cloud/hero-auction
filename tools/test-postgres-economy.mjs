@@ -135,6 +135,20 @@ try{
  await check('actual upgrade/exchange/claim concurrent wallet locks preserve net balances',async()=>{
   for(const order of [[0,1,2],[2,1,0],[1,0,2]]){const sub='pgtest-cross-'+order.join('');await member(sub,{gold:20000,diamonds:20,commander:true});const actions=[()=>claim(sub),()=>upgradeCommanderWithDiamonds({database:pool,accountId:sub,policy:diamondPolicy,request:{stat:'attack',commanderId:'attack',expectedCurrentLevel:20,requestId:'pgtest-upgrade-0001'}}),()=>exchangeDiamondsForGold({database:pool,accountId:sub,policy:exchangePolicy,request:{requestId:'pgtest-exchange-0001',diamondsToSpend:3,expectedRate:500,pricingVersion:'diamonds-to-gold-500-v1'}})];await Promise.all(order.map(index=>actions[index]()));const wallet=await snapshot(sub);assert.equal(wallet.gold,13932);assert.equal(wallet.diamonds,7);assert.equal(wallet.receipts,1);assert.equal((await sql('SELECT profile FROM hero_auction_commanders WHERE account_id=$1',[sub])).rows[0].profile.levels.attack,21)}
  });
+ await check('independent commander development creates no profile until purchase and upgrades all branches to level 40 without a preference change',async()=>{
+  const sub='pgtest-independent-development';await member(sub,{gold:2000000,diamonds:1000});
+  const request=(stat,expectedCurrentLevel,requestId)=>upgradeCommanderWithDiamonds({database:pool,accountId:sub,policy:diamondPolicy,request:{stat,developmentOnly:true,expectedCurrentLevel,requestId}});
+  assert.equal((await sql('SELECT profile FROM hero_auction_commanders WHERE account_id=$1',[sub])).rows.length,0);
+  const first=await Promise.all(Array.from({length:5},()=>request('defense',0,'pgtest-independent-0001')));
+  assert.equal(first.filter(x=>!x.replayed).length,1);assert.equal(first[0].profile.levels.defense,1);assert.equal(first[0].gold,1999800);
+  const initial={commanderId:'attack',levels:{attack:14,defense:20,magic:39,support:40}};
+  await sql('UPDATE hero_auction_commanders SET profile=$2::jsonb WHERE account_id=$1',[sub,JSON.stringify(initial)]);
+  const next=await request('defense',20,'pgtest-independent-0002');assert.equal(next.profile.levels.defense,21);assert.equal(next.profile.commanderId,'attack');assert.equal(next.diamondCost,10);
+  const max=await request('magic',39,'pgtest-independent-0003');assert.equal(max.profile.levels.magic,40);assert.equal(max.profile.commanderId,'attack');
+  assert.deepEqual(max.profile.levels,{attack:14,defense:21,magic:40,support:40});
+  await assert.rejects(request('support',39,'pgtest-independent-0004'),e=>e.status===409);
+  assert.equal((await sql('SELECT count(*)::int AS n FROM hero_auction_upgrade_receipts WHERE account_id=$1',[sub])).rows[0].n,3);
+ });
  await check('new Google welcome10 is once-only and separate from day1gold; existing accounts excluded',async()=>{
   const sub='pgtest-new-google';const results=await Promise.all(Array.from({length:6},()=>registerDiamondMember({database:pool,accountId:sub,provider:'google',policy:signupPolicy})));assert.equal(results.filter(r=>r.awarded===10).length,1);assert.equal((await snapshot(sub)).diamonds,10);const daily=await claim(sub);assert.equal(daily.gold,600);assert.equal(daily.diamonds,10);
   const old=await registerDiamondMember({database:pool,accountId:'pgtest-other',provider:'google',policy:signupPolicy});assert.equal(old.eligible,false);assert.equal(old.awarded,0);assert.equal((await claim('pgtest-other')).gold,600);
