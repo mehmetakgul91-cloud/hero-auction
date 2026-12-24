@@ -1038,8 +1038,7 @@ async function api(url,b,requestContext){
    const pointer=activeSeats.get(user.sub);
    if(pointer?.detached)return{room:null,returnExpired:true};
    const found=resolveAccountRoom({accountId:user.sub,pointer,rooms});
-   if(url==='/api/commander-campaign/progress'){if(readLogin(b.authToken).provider!=='google')error('Sefer ödülleri için Google hesabıyla giriş yapmalısın.',403);if(!commanderCampaignAvailable())error('Sefer henüz kullanılamıyor.',503);return campaignProgress(database,readLogin(b.authToken).sub);}
-if(url==='/api/room/current'){
+   if(url==='/api/room/current'){
     if(found&&!roomPresence.canAutoReturn(found.room,found.seat))return{room:null,returnExpired:true};
    }else{
     const {r,seat}=authorize(b,{allowClosed:true});
@@ -1118,6 +1117,12 @@ async function apiInner(url,b,requestContext){
 }
 async function apiAction(url,b,requestContext){if(url.startsWith('/api/admin/'))return adminApi(url,b,requestContext);if(url==='/api/auth/check'){const user=readLogin(b.authToken);if(!user)error('Oturumun sona erdi. Yeniden giriş yap.',401);await rememberDisplayName(user);return{user:{sub:user.sub,name:user.name,provider:user.provider},gold:await goldBalance(user.sub)}}if(url==='/api/auth/crazygames'){const user=await verifyCrazyGamesToken(b.credential);user.provider='crazygames';await rememberDisplayName(user);for(const r of rooms.values()){if(idleRoomJobs.has(r.code)||r.idleClosed)continue;let changed=false;for(const p of r.players){if(p?.accountId===user.sub&&p.name!==user.name){p.name=user.name;changed=true}}if(changed)publish(r)}return{user,authToken:signLogin(user),gold:await goldBalance(user.sub)}}if(url==='/api/auth/guest'){const name=assertModeratedText(b.name||'Oyuncu',{kind:'name'});const user={sub:'guest:'+crypto.randomUUID(),name,provider:'guest'};await rememberDisplayName(user);return{user:{sub:user.sub,name,provider:user.provider},authToken:signLogin(user),gold:await goldBalance(user.sub)}}
 if(!url.startsWith('/api/auth/')){const user=readLogin(b.authToken);if(!user)error('Odaya erişmek için giriş yapmalısın.',401);if(databaseReady){const block=await database.query('SELECT banned FROM hero_auction_admin_accounts WHERE account_id=$1',[user.sub]);if(block.rows[0]?.banned)error('Hesap askıya alınmıştır.',403)}}
+if(url==='/api/commander-campaign/progress'){
+ const user=readLogin(b.authToken);
+ if(user.provider!=='google')error('Sefer ödülleri için Google hesabıyla giriş yapmalısın.',403);
+ if(!commanderCampaignAvailable())error('Sefer henüz kullanılamıyor.',503);
+ return campaignProgress(database,user.sub);
+}
 if(url==='/api/room/current'){const found=resolveAccountRoom({accountId:readLogin(b.authToken).sub,pointer:activeSeats.get(readLogin(b.authToken).sub),rooms});return found?{token:found.room.players[found.seat].token,room:publicRoom(found.room,found.seat),resumeStage:found.stage}:{room:null};}
 if(url.startsWith('/api/campaign/')){
  if(!campaignPolicy.enabled||!campaignStorageReady||!database||!databaseReady)error('Kampanya ölçümü etkin değil.',503);
