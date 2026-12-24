@@ -38,3 +38,7 @@
 @media(max-width:420px){.campaign-header,.campaign-next{align-items:stretch;flex-direction:column}.campaign-header button,.campaign-next button{width:100%}#home #home-campaign-shortcut{gap:8px;padding:10px}.campaign-shortcut-icon{flex-basis:34px;height:36px;font-size:23px}}
 .arena-rematch-actions .campaign-result-next[hidden]{display:none!important}
 .arena-rematch-actions .campaign-result-next{min-height:48px;width:100%;margin:.4rem 0;background:linear-gradient(130deg,#f6d98c,#d6a450);border:1px solid #ffe1a1;border-radius:10px;color:#342819;font-weight:800}
+
+.campaign-repeat{font-size:.82rem;color:#b3e6c8;line-height:1.35}
+
+#home:has(#home-play-panel:not([hidden]))>.home-guide{display:none!important}
