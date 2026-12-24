@@ -78,7 +78,7 @@ test('free bot matches run authoritative live combat, accept human casts, settle
   assert.deepEqual(info.commanderCampaign,{available:true,version:CAMPAIGN_VERSION});
   // Same POST body generated when the actual lobby opens the campaign map.
   // Sign a synthetic identity solely with this disposable child process's key.
-  const data=Buffer.from(JSON.stringify({sub:'synthetic-campaign-progress',name:'Campaign Fixture',provider:'google',expires:Date.now()+60000})).toString('base64url');
+  const data=Buffer.from(JSON.stringify({sub:'synthetic-campaign-progress',name:'Campaign Fixture',provider:'google',expires:Date.now()+86400000})).toString('base64url');
   const campaignAuth={authToken:data+'.'+createHmac('sha256',Buffer.from('11'.repeat(32),'hex')).update(data).digest('base64url')};
   const progress=await post('/api/commander-campaign/progress',campaignAuth);
   assert.deepEqual(progress,{version:CAMPAIGN_VERSION,region:'Demir Krallık',totalStars:0,stages:CAMPAIGN_STAGES.map(stage=>({...stage,stars:0,unlocked:stage.id===1}))});
