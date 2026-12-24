@@ -65,7 +65,7 @@ try{
    if(url.pathname==='/api/auth/check')result={...wallet,user:identity.user};
    if(url.pathname==='/api/commander/get')result={...wallet,profile:createCommanderProfile('attack'),progression:null,exchange:{available:false}};
    if(url.pathname==='/api/store/status')result={...wallet,diamondsEnabled:true,loginRewards:{enabled:false},purchase:{available:false},rewardedAds:{enabled:false},exchange:{available:false}};
-   if(url.pathname==='/api/commander-campaign/progress'){assert.equal(body.authToken,identity.authToken);reads++;result={version:CAMPAIGN_VERSION,region:'Demir Krallık',totalStars:1,stages:CAMPAIGN_STAGES.map(s=>({...s,stars:s.id===1?1:0,unlocked:s.id<3}))};}
+   if(url.pathname==='/api/commander-campaign/progress'){assert.equal(body.authToken,identity.authToken);reads++;result={version:CAMPAIGN_VERSION,region:'Demir Krallık',totalStars:1,stages:CAMPAIGN_STAGES.map(s=>({...s,stars:s.id===1?1:0,unlocked:s.id<3,dailyRepeat:{available:s.id===1,reward:{gold:40,magicDust:1,diamonds:0}}}))};}
    if(url.pathname==='/api/bot'){entries.push(body);return route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:'Synthetic preview: no match created'})});}
    return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(result)});
   });
@@ -80,6 +80,10 @@ try{
   assert.equal(entries.length,0);assert.equal(reads,1);
   const geometry=await root.evaluate(el=>({page:document.documentElement.scrollWidth,viewport:innerWidth,root:el.getBoundingClientRect().width,content:el.scrollWidth,client:el.clientWidth}));
   assert.ok(geometry.page<=geometry.viewport+1);assert.ok(geometry.content<=geometry.client+1);
+  assert.match(await root.locator('.campaign-repeat').first().innerText(),/Günlük tekrar: 40 altın/);
+  await root.locator('[data-campaign-open]').scrollIntoViewIfNeeded();
+  const shortcutView=await root.locator('.campaign-header').evaluate(el=>{const rect=el.getBoundingClientRect();return rect.top>=0&&rect.bottom<=innerHeight;});
+  assert.equal(shortcutView,true,'campaign heading immediately visible on mobile');
   await page.screenshot({path:path.join(artifacts,`commander-campaign-${width}.png`),fullPage:false});
   const response=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/bot');assert.match(await root.locator('[data-campaign-next-name]').textContent(),/2. Bölüm/);await root.locator('[data-campaign-continue]').click();assert.equal((await response).status(),409);
   assert.equal(entries.length,1);assert.equal(entries[0].authToken,identity.authToken);assert.equal(entries[0].commanderCampaignStage,2);assert.equal(entries[0].difficulty,'easy');assert.equal(entries[0].botTermsVersion,BOT_ECONOMY.version);assert.ok(entries[0].requestId);
