@@ -1,6 +1,6 @@
 // Server-only economy foundation. There is deliberately no credit/purchase API.
 import {createMagicDustPolicy,magicDustUpgradeCost} from './magic-dust.js';
-import {COMMANDER_STATS,validateCommanderProfile,commanderLevelCap,commanderUpgradeCost,previewCommanderUpgrade} from './arena-commanders.js';
+import {COMMANDER_STATS,createCommanderProfile,validateCommanderProfile,commanderLevelCap,commanderUpgradeCost,previewCommanderUpgrade} from './arena-commanders.js';
 
 const MAX_CURRENCY=2147483647; // PostgreSQL INTEGER, also exactly representable in JS.
 export const APPROVED_DIAMOND_PRICING=Object.freeze({base:10,numerator:6,denominator:5,rounding:'ceil-from-base',version:'upgrade-10-x1.2-ceil-v1'});
@@ -52,18 +52,22 @@ export async function readDiamondBalance(database,accountId){
 // request is trusted. Lock order is commander -> gold wallet -> diamond wallet -> magic dust wallet.
 export async function upgradeCommanderWithDiamonds({database,accountId,request,policy,magicDustPolicy=createMagicDustPolicy()}){
  if(!policy.enabled)throw failure('Elmas sistemi etkin değil.',503);
- const {stat,commanderId,expectedCurrentLevel,requestId}=request;
+ const {stat,expectedCurrentLevel,requestId}=request;
+ const developmentOnly=request.developmentOnly===true,commanderId=developmentOnly?stat:request.commanderId;
  if(!COMMANDER_STATS.includes(stat)||!COMMANDER_STATS.includes(commanderId)||!Number.isInteger(expectedCurrentLevel)||expectedCurrentLevel<0||expectedCurrentLevel>=40||typeof requestId!=='string'||!/^[a-zA-Z0-9_-]{16,100}$/.test(requestId))throw failure('Geçersiz geliştirme isteği.',400);
  const client=await database.connect();
  try{
   await client.query('BEGIN');
+  // New clients develop a branch without choosing an account commander. The
+  // legacy profile identifier is only a compatibility anchor, not a match choice.
+  if(developmentOnly)await client.query('INSERT INTO hero_auction_commanders(account_id,profile) VALUES($1,$2::jsonb) ON CONFLICT(account_id) DO NOTHING',[accountId,JSON.stringify(createCommanderProfile('attack'))]);
   const existing=await client.query('SELECT profile FROM hero_auction_commanders WHERE account_id=$1 FOR UPDATE',[accountId]);
   if(!existing.rows.length)throw failure('Önce komutan seçmelisin.');
   const profile=validateCommanderProfile(existing.rows[0].profile);
   const prior=await client.query('SELECT commander_id,stat,from_level,gold_cost,diamond_cost,pricing_version'+(magicDustPolicy.enabled?',magic_dust_cost':'')+' FROM hero_auction_upgrade_receipts WHERE account_id=$1 AND request_id=$2',[accountId,requestId]);
   const receipt=prior.rows[0];
   if(receipt&&(receipt.commander_id!==commanderId||receipt.stat!==stat||receipt.from_level!==expectedCurrentLevel))throw failure('Geliştirme istek kimliği başka bir işlem için kullanılmış.');
-  if(!receipt&&(profile.commanderId!==commanderId||profile.levels[stat]!==expectedCurrentLevel))throw failure('Komutan seviyesi değişti. Profili yenileyip tekrar dene.');
+  if(!receipt&&((!developmentOnly&&profile.commanderId!==commanderId)||profile.levels[stat]!==expectedCurrentLevel))throw failure('Komutan seviyesi değişti. Profili yenileyip tekrar dene.');
   if(!receipt&&profile.levels[stat]>=commanderLevelCap(profile.commanderId,stat))throw failure('Bu dal maksimum seviyede.');
   const goldCost=receipt?Number(receipt.gold_cost):commanderUpgradeCost(profile.levels[stat]);
   const diamondCost=receipt?Number(receipt.diamond_cost):diamondUpgradeCost(profile.levels[stat],policy.pricing);
