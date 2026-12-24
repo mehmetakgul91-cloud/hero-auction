@@ -17,9 +17,9 @@ for(const [difficulty,level,gain] of [['easy',15,19],['medium',25,24],['hard',40
    earned=previewCommanderUpgrade(earned,stat,commanderUpgradeCost(n)).profile;
   }
   assert.deepEqual(profile,earned,'exactly reachable through human branch upgrade rules');
-  assert.equal(cost,({15:4*14412,25:94407+3*37345,40:1468790+3*37345}[level]),'approved gold curve and branch caps; bots have no currency wallet');
+  assert.equal(cost,({15:4*14412,25:4*94407,40:4*1468790}[level]),'approved gold curve and branch caps; bots have no currency wallet');
   assert.equal(profile.levels[id],level,'selected branch is the approved difficulty level');
-  for(const stat of COMMANDER_STATS)assert.equal(profile.levels[stat],stat===id?level:Math.min(level,20),'off-branches obey the existing cap');
+  for(const stat of COMMANDER_STATS)assert.equal(profile.levels[stat],level,'all branches can reach the approved level; only battle choice grants bonuses');
   assert.equal(commanderAbilityStats(profile).level,level);
   assert.equal(commanderAbilityStats(profile).energyPerRound,gain);
   assert.equal(commanderAbilityStats(profile).bonusPercent,level);

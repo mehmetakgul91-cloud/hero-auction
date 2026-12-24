@@ -13,7 +13,7 @@ test('commander varies with default medium upgrades and can select each of the f
  const ids=new Set();let previous;
  for(let i=0;i<16;i++){
   const p=chooseBotCommander(previous,()=>i%4/4);
-  assert.notEqual(p.commanderId,previous);assert.deepEqual(p.levels,{attack:20,defense:20,magic:20,support:20,[p.commanderId]:25});
+  assert.notEqual(p.commanderId,previous);assert.deepEqual(p.levels,{attack:25,defense:25,magic:25,support:25});
   previous=p.commanderId;ids.add(previous);
  }
  assert.equal(ids.size,4);
@@ -138,4 +138,35 @@ test('hard normal attacks stay useful against shields without starving ultimate 
  assert.deepEqual(chooseBotCast(s,'attack','hard',options),{ability:'normal'});
  s.teams[0][0].hp=3;
  assert.deepEqual(chooseBotCast(s,'attack','hard',options),{ability:'normal'});
+});
+
+test('campaign bots bid on visible team needs, reserve credits, and react progressively without changing normal modes',async()=>{
+ const {campaignBotTactics}=await import('../bot-strategy.js');
+ assert.equal(campaignBotTactics(undefined),null);
+ assert.deepEqual([1,4,8].map(s=>campaignBotTactics(s).reactionMs),[2500,1500,750]);
+ const tank=battleRoster.find(h=>h.role==='tank');
+ const input={difficulty:'easy',campaignStage:1,card:{id:tank.id,rarity:'rare'},bot:{credits:20,team:[]},human:{credits:20,team:[]},round:0,topBid:3};
+ assert.equal(chooseBotBid(input,()=>.99),true,'campaign prioritizes a tank rather than random pass');
+ assert.equal(chooseBotBid({...input,campaignStage:null},()=>.99),false,'normal easy is unchanged');
+ assert.equal(chooseBotBid({...input,bot:{credits:10,team:[]}},()=>0),false,'reserve credits for empty slots');
+ assert.equal(chooseBotBid({...input,card:{...input.card,power:999},cards:[{power:1000}]},()=>.99),true,'never consult hidden information');
+ assert.equal(chooseBotCast(state(),'magic','easy',{now:2500,campaignStage:1})?.targetIds?.[0],'enemy-b');
+ assert.equal(chooseBotCast(state(),'magic','easy',{now:2499,campaignStage:1}),null);
+ assert.equal(chooseBotCast(state(),'magic','easy',{now:750,campaignStage:10})?.targetIds?.[0],'enemy-b');
+ assert.equal(chooseBotCast(state(),'magic','easy',{now:750}),null);
+});
+
+test('all bot difficulties follow the same per-hero lane bonus as human automatic preparation, with every row split legal',async()=>{
+ const {preferredLane,validateFormation}=await import('../public/preparation-formation.js');
+ const fronts=battleRoster.filter(h=>preferredLane(h)==='front'),backs=battleRoster.filter(h=>preferredLane(h)==='back');
+ for(const level of ['easy','medium','hard'])for(let n=0;n<=5;n++){
+  const cards=[...fronts.slice(0,n),...backs.slice(0,5-n)];
+  const f=chooseBotFormation(cards,level,()=>.1);
+  assert.deepEqual(f.positions,[0,1,2,3,4]);
+  assert.equal(f.lanes.filter(l=>l==='front').length,n);
+  assert.ok(validateFormation(f,cards));
+ }
+ const names=['Kadim Koruyucu','Eloren','Kök Dervişi','Sancak Bekçisi','Morvan'];
+ const heroes=names.map(name=>battleRoster.find(h=>h.name===name));
+ assert.deepEqual(chooseBotFormation(heroes).lanes,['back','back','front','front','back']);
 });

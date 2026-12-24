@@ -160,7 +160,7 @@ function tickBotBattle(room){
   // The bot sees exactly its authenticated snapshot, including only its own energy.
   const snapshot=liveArenaLifecycle.snapshot({matchKey:key,token,now});
   const combatNow=Number.isFinite(snapshot.combatTime)?snapshot.combatTime:now;
-  const action=chooseBotCast(snapshot,room.botCommander.commanderId,room.difficulty||'medium',{now:combatNow,lastCastAt:state.lastCastAt,startedAt:state.startedAt,side:1});
+  const action=chooseBotCast(snapshot,room.botCommander.commanderId,room.difficulty||'medium',{now:combatNow,lastCastAt:state.lastCastAt,startedAt:state.startedAt,side:1,campaignStage:room.commanderCampaign?.stage});
   if(!action)return;
   liveArenaLifecycle.cast({matchKey:key,token,...action,requestId:'bot-cast-'+(++state.sequence),trustedAutoTarget:true,now});
   state.lastCastAt=combatNow;
@@ -724,7 +724,7 @@ function availableRoomCode(){
  error('Tüm oyun odaları şu anda dolu. Biraz sonra tekrar dene.',503);
 }
 const token=()=>crypto.randomBytes(24).toString('hex');
-const publicRoom=(r,seat)=>({...auctionRevealSnapshot(r),arenaEmotes:arenaEmoteRoomSnapshot(r,seat),presence:{...roomPresence.snapshot(r,{liveArena:liveArenaMatchKeys.has(r.code)}),serverNow:Date.now()},idleClosed:r.idleClosed||null,forfeit:r.disconnectForfeit?{winner:r.disconnectForfeit.winner,reason:'disconnect',deadline:r.disconnectForfeit.deadline}:null,cancellation:r.cancelled?{reason:'admin-entry-refund',refundGoldPerSeat:50}:null,arenaPresentation:roomArenaPresentation(r),...victoryChestView(r,seat),entryPaid:r.entryPaid===true,botSettlement:r.botSettlementReceipt||null,...(seat===0&&r.commanderCampaign?{commanderCampaign:r.commanderCampaign,campaignReceipt:r.campaignReceipt||null}:{}),botSettlementPending:!!r.botSettlementPending,code:r.code,universe:r.universe,phase:r.phase,round:r.round,turn:r.turn,deadline:r.deadline||null,series:r.series||[0,0],rematch:r.rematch||[false,false],mode:r.mode||"friend",difficulty:r.mode==='bot'?(r.difficulty||'medium'):null,rankChange:r.phase==='finished'?(r.rankChange||[0,0]):null,rankBefore:r.phase==='finished'?(r.rankBefore||[null,null]):null,topBid:r.topBid,topSeat:r.topSeat,history:r.history,chat:(r.chat||[]).filter(message=>moderationReady&&seat>=0&&!moderation.blocked(r.players[seat]?.accountId,r.players[message.seat]?.accountId)),players:r.players.map((p,i)=>p?{name:p.name,commander:publicAuctionCommander(p.commander),credits:p.credits,team:p.team.map(x=>({name:x.name,universe:x.universe,cost:x.cost,rarity:rarityForPower(x.power)})),connected:roomPresence.snapshot(r).seats[i]?.connected===true,seat:i,playerId:seat>=0&&p.accountId?friends.playerId(p.accountId):null}:null),card:r.phase==='auction'?{name:r.cards[r.round].name,universe:r.cards[r.round].universe,rarity:rarityForPower(r.cards[r.round].power)}:null,final:r.phase==='finished'?r.players.map(p=>({name:p.name,score:Math.round(p.team.reduce((a,c)=>a+c.power,0)*(1+p.credits*0.01)*100)/100,credits:p.credits,team:p.team.map(c=>({name:c.name,universe:c.universe,cost:c.cost,power:c.power,rarity:rarityForPower(c.power)}))})):null,me:seat,catalogueCount:catalogue.size});
+const publicRoom=(r,seat)=>({...auctionRevealSnapshot(r),arenaEmotes:arenaEmoteRoomSnapshot(r,seat),presence:{...roomPresence.snapshot(r,{liveArena:liveArenaMatchKeys.has(r.code)}),serverNow:Date.now()},idleClosed:r.idleClosed||null,forfeit:r.disconnectForfeit?{winner:r.disconnectForfeit.winner,reason:'disconnect',deadline:r.disconnectForfeit.deadline}:null,cancellation:r.cancelled?{reason:'admin-entry-refund',refundGoldPerSeat:50}:null,arenaPresentation:roomArenaPresentation(r),...victoryChestView(r,seat),entryPaid:r.entryPaid===true,botSettlement:r.botSettlementReceipt||null,...(seat===0&&r.commanderCampaign?{commanderCampaign:r.commanderCampaign,campaignReceipt:r.campaignReceipt||null}:{}),botSettlementPending:!!r.botSettlementPending,code:r.code,universe:r.universe,phase:r.phase,round:r.round,turn:r.turn,deadline:r.deadline||null,series:r.series||[0,0],rematch:r.rematch||[false,false],mode:r.mode||"friend",difficulty:r.mode==='bot'?(r.difficulty||'medium'):null,rankChange:r.phase==='finished'?(r.rankChange||[0,0]):null,rankBefore:r.phase==='finished'?(r.rankBefore||[null,null]):null,topBid:r.topBid,topSeat:r.topSeat,history:r.history,chat:(r.chat||[]).filter(message=>moderationReady&&seat>=0&&!moderation.blocked(r.players[seat]?.accountId,r.players[message.seat]?.accountId)),players:r.players.map((p,i)=>p?{name:p.name,commander:null,credits:p.credits,team:p.team.map(x=>({name:x.name,universe:x.universe,cost:x.cost,rarity:rarityForPower(x.power)})),connected:roomPresence.snapshot(r).seats[i]?.connected===true,seat:i,playerId:seat>=0&&p.accountId?friends.playerId(p.accountId):null}:null),card:r.phase==='auction'?{name:r.cards[r.round].name,universe:r.cards[r.round].universe,rarity:rarityForPower(r.cards[r.round].power)}:null,final:r.phase==='finished'?r.players.map(p=>({name:p.name,score:Math.round(p.team.reduce((a,c)=>a+c.power,0)*(1+p.credits*0.01)*100)/100,credits:p.credits,team:p.team.map(c=>({name:c.name,universe:c.universe,cost:c.cost,power:c.power,rarity:rarityForPower(c.power)}))})):null,me:seat,catalogueCount:catalogue.size});
 function publish(r){roomPresenceSignatures.set(r,roomPresenceSignature(r));r.revision=(Number.isSafeInteger(r.revision)?r.revision:0)+1;markRoom(r);for(const client of listeners.get(r.code)||[]){try{client.res.write(`data: ${JSON.stringify(publicRoom(r,client.seat))}\n\n`)}catch{}}}
 function log(r,msg){r.history.push(msg);if(r.history.length>30)r.history.shift();}
 function forcedCardCost(card){return ({common:2,advanced:3,rare:4,legendary:5})[rarityForPower(card.power)]||2}
@@ -1078,7 +1078,7 @@ async function apiInner(url,b,requestContext){
    const exchange=diamondExchangeView(diamondExchangePolicy);
    const welcomeBonus={enabled:diamondSignupPolicy.enabled,amount:10,eligibleProviders:['google']};
    if(result.progression)return{...result,exchange,progression:{...result.progression,welcomeBonus}}; // Already constructed under transaction locks.
-   return{...result,diamonds,magicDust,exchange,progression:{...commanderProgression(result.profile,{gold:result.gold,diamonds,magicDust},diamondPolicy,magicDustPolicy),welcomeBonus}};
+   return{...result,diamonds,magicDust,exchange,progression:{...commanderProgression(result.profile||(b.developmentOnly===true?createCommanderProfile('attack'):null),{gold:result.gold,diamonds,magicDust},diamondPolicy,magicDustPolicy),welcomeBonus}};
   }
   return result;
  }
@@ -1228,10 +1228,11 @@ if(url==='/api/commander/upgrade'){
  const client=await database.connect();
  try{
   await client.query('BEGIN');
+  if(b.developmentOnly===true)await client.query('INSERT INTO hero_auction_commanders(account_id,profile) VALUES($1,$2::jsonb) ON CONFLICT(account_id) DO NOTHING',[user.sub,JSON.stringify(createCommanderProfile('attack'))]);
   const existing=await client.query('SELECT profile FROM hero_auction_commanders WHERE account_id=$1 FOR UPDATE',[user.sub]);
   if(!existing.rows.length)error('Önce komutan seçmelisin.',409);
   const profile=validateCommanderProfile(existing.rows[0].profile);
-  if((b.commanderId!==undefined&&b.commanderId!==profile.commanderId)||(b.expectedCurrentLevel!==undefined&&b.expectedCurrentLevel!==profile.levels[stat]))error('Komutan seviyesi değişti. Profili yenileyip tekrar dene.',409);
+  if((b.developmentOnly!==true&&b.commanderId!==undefined&&b.commanderId!==profile.commanderId)||(b.expectedCurrentLevel!==undefined&&b.expectedCurrentLevel!==profile.levels[stat]))error('Komutan seviyesi değişti. Profili yenileyip tekrar dene.',409);
   if(profile.levels[stat]>=commanderLevelCap(profile.commanderId,stat))error('Bu dal maksimum seviyede.',409);
   const cost=commanderUpgradeCost(profile.levels[stat]);
   const wallet=await client.query('UPDATE hero_auction_wallets SET gold=gold-$2 WHERE account_id=$1 AND gold >= $2 RETURNING gold',[user.sub,cost]);
@@ -1433,7 +1434,7 @@ async function readLegacyMatchCommanderSelection(room,sync,seat,mode,preparation
 }
 function prepareBotCommanderSelection(room,sync,teams){
  if(room.mode!=='bot')return;
- if(!sync.ready[1])sync.ready[1]=chooseBotFormation(teams[1],room.difficulty||'medium');
+ if(!sync.ready[1])sync.ready[1]=chooseBotFormation(teams[1]);
  if(!sync.commanderChoices[1]){if(!room.botCommander)assignBotCommander(room);sync.commanderChoices[1]=structuredClone(validateCommanderProfile(room.botCommander));if(sync.commanderChoiceSources)sync.commanderChoiceSources[1]='bot';markRoom(room);}
 }
 function battlePreparationResponse(room,sync,seat){return {matchKey:sync.key,commanderSelection:{ready:sync.commanderChoices.map(Boolean),profile:sync.commanderChoices[seat]?structuredClone(sync.commanderChoices[seat]):null},arenaPresentation:roomArenaPresentation(room),ready:sync.ready.map(Boolean),started:Boolean(sync.result),result:sync.result?{...sync.result,arenaPresentation:roomArenaPresentation(room),...victoryChestView(room,seat),...(seat===0&&room.commanderCampaign?{commanderCampaign:room.commanderCampaign,campaignReceipt:room.campaignReceipt||null}:{}),commanderEnergy:seat===0?sync.result.commanderEnergy:sync.result.commanderEnergy?.slice().reverse(),commanderUltimateEnergy:seat===0?sync.result.commanderUltimateEnergy:sync.result.commanderUltimateEnergy?.slice().reverse(),ultimateUsed:seat===0?sync.result.ultimateUsed:sync.result.ultimateUsed?.slice().reverse(),revivalUsed:seat===0?sync.result.revivalUsed:sync.result.revivalUsed?.slice().reverse(),summary:orientBattleSummary(sync.result.summary,seat),winner:sync.result.winner===null?null:sync.result.winner===seat?0:1,teams:seat===0?sync.result.teams:[...sync.result.teams].reverse(),initialShields:seat===0?sync.result.initialShields:sync.result.initialShields?.slice().reverse(),commanders:seat===0?sync.result.commanders:[...sync.result.commanders].reverse(),log:seat===0?sync.result.log:sync.result.log.map(e=>({...e,side:typeof e.side==='number'?1-e.side:e.side,energy:Array.isArray(e.energy)?e.energy.slice().reverse():e.energy,ultimateEnergy:Array.isArray(e.ultimateEnergy)?e.ultimateEnergy.slice().reverse():e.ultimateEnergy,shieldSnapshot:e.shieldSnapshot?.slice().reverse()}))}:null};}
@@ -1842,7 +1843,7 @@ if(r.mode==='bot'&&r.turn===1){
  const offer=r.topBid+1,difficulty=r.difficulty||'medium';
  // Do not pass hidden exact powers or unrevealed cards to auction decisions.
  const publicPlayer=p=>({credits:p.credits,team:p.team.map(c=>({id:c.id,role:catalogue.get(c.id)?.role,rarity:rarityForPower(c.power)}))});
- const willBid=chooseBotBid({difficulty,card:{id:card.id,role:catalogue.get(card.id)?.role,rarity:rarityForPower(card.power)},bot:publicPlayer(bot),human:publicPlayer(human),round:r.round,topBid:r.topBid});
+ const willBid=chooseBotBid({difficulty,card:{id:card.id,role:catalogue.get(card.id)?.role,rarity:rarityForPower(card.power)},bot:publicPlayer(bot),human:publicPlayer(human),round:r.round,topBid:r.topBid,campaignStage:r.commanderCampaign?.stage});
  if(willBid){r.topBid=offer;r.topSeat=1;r.openingPassSeat=null;log(r,`Bilgisayar ${offer} kredi teklif etti.`);if(human.credits<=offer)finishAuction(r);else{r.turn=0;r.deadline=Date.now()+20000;}}
  else if(r.topSeat!==null){log(r,'Bilgisayar pas geçti.');finishAuction(r);}
  else if(r.openingPassSeat===0){finishUnbidCard(r);}

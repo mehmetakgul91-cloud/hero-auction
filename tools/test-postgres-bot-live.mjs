@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 import {randomUUID,createHmac} from 'node:crypto';
-import {CAMPAIGN_STAGES,CAMPAIGN_VERSION} from '../commander-campaign.js';
+import {CAMPAIGN_STAGES,CAMPAIGN_VERSION,campaignDailyReward} from '../commander-campaign.js';
 import {BOT_ECONOMY} from '../bot-economy.js';
 import {createServer} from 'node:net';
 import {request as httpRequest} from 'node:http';
@@ -81,7 +81,7 @@ test('free bot matches run authoritative live combat, accept human casts, settle
   const data=Buffer.from(JSON.stringify({sub:'synthetic-campaign-progress',name:'Campaign Fixture',provider:'google',expires:Date.now()+86400000})).toString('base64url');
   const campaignAuth={authToken:data+'.'+createHmac('sha256',Buffer.from('11'.repeat(32),'hex')).update(data).digest('base64url')};
   const progress=await post('/api/commander-campaign/progress',campaignAuth);
-  assert.deepEqual(progress,{version:CAMPAIGN_VERSION,region:'Demir Krallık',totalStars:0,stages:CAMPAIGN_STAGES.map(stage=>({...stage,stars:0,unlocked:stage.id===1}))});
+  assert.deepEqual(progress,{version:CAMPAIGN_VERSION,region:'Demir Krallık',totalStars:0,dailyRepeat:{timezone:'Europe/Istanbul',resetHour:2,serverDay:progress.dailyRepeat.serverDay},stages:CAMPAIGN_STAGES.map(stage=>({...stage,stars:0,unlocked:stage.id===1,dailyRepeat:{available:false,reward:campaignDailyReward(stage)}}))});assert.match(progress.dailyRepeat.serverDay,/^\d{4}-\d{2}-\d{2}$/);
   assert.equal((await post('/api/room/current',campaignAuth)).room,null,'map read never creates a match');
   assert.equal((await request('/api/commander-campaign/progress',{})).status,401);
   console.log('PASS real HTTP campaign progress: all ten stages, first unlocked, no room created');
@@ -95,7 +95,7 @@ test('free bot matches run authoritative live combat, accept human casts, settle
   assert.equal((await post('/api/wallet',player)).gold,expectedGold,'free entry does not debit gold');
   let code=created.room.code;player.token=created.token;
   assert.deepEqual(created.room.players.map(p=>[p.credits,p.team.length]),[[20,0],[20,0]]);
-  assert.equal(created.room.difficulty,'hard');
+  assert.equal(created.room.difficulty,'hard');assert.ok(created.room.players.every(p=>p.commander===null),'auction does not expose commanders');
   const expectedSeries=[0,0];let previousCommander;let shieldedHits=0,splashHits=0,shieldedPrimarySplashHits=0;
   for(let match=0;match<4;match++){
    let room=(await post('/api/state',{code,...player})).room;
@@ -121,7 +121,7 @@ test('free bot matches run authoritative live combat, accept human casts, settle
    assert.deepEqual(started.commanderSelection.ready,[true,true]);assert.equal(started.result.live,true);assert.equal(started.result.winner,null);
    const commander=started.result.commanders[1];assert.ok(['attack','defense','magic','support'].includes(commander.commanderId));
    const level={easy:15,medium:25,hard:40}[room.difficulty];
-   assert.deepEqual(commander.levels,Object.fromEntries(['attack','defense','magic','support'].map(stat=>[stat,stat===commander.commanderId?level:Math.min(level,20)])),'selected branch follows difficulty; off-branches retain cap20');
+   assert.deepEqual(commander.levels,Object.fromEntries(['attack','defense','magic','support'].map(stat=>[stat,level])),'all branches follow difficulty; only the match-selected branch applies');
    if(match<3)assert.deepEqual(started.result.commanders[0],{commanderId:'defense',levels:{attack:0,defense:0,magic:0,support:0}},'human progression is unchanged');
    if(previousCommander)assert.notEqual(commander.commanderId,previousCommander,'rematches and new bot rooms select a different commander');
    if(match===3)assert.deepEqual(started.result.commanders[0],{commanderId:'attack',levels:{attack:0,defense:0,magic:0,support:0}},'a new durable guest explicitly chooses the commander after formation');

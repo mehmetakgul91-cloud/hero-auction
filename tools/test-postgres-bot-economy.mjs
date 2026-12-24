@@ -92,43 +92,31 @@ try{
   assert.equal(loss.room.campaignReceipt.stars,0);
   progress=await campaignProgress(pool,accountId);assert.equal(progress.totalStars,3);assert.ok(!progress.stages[2].unlocked);
   assert.equal(Number((await pool.query('SELECT count(*) AS n FROM hero_auction_campaign_star_grants WHERE account_id=$1',[accountId])).rows[0].n),3);
- });
- await check('campaign boss first clear credits all three currencies once and fresh replay earns normal-only rewards',async()=>{
-  // The earlier campaign test installed the additive schema in this disposable database.
-  const stages=['easy','easy','easy','medium','medium','medium','medium','hard','hard','hard'];
-  const pilot=fixture('easy'),accountId=pilot.players[0].accountId;
-  const next=stage=>admit({...fixture(stages[stage-1]),players:pilot.players,commanderCampaign:{version:CAMPAIGN_VERSION,stage}});
-  const win=(room,alive)=>({room:{...room,phase:'finished',battleSync:{result:{winner:0,live:true,finished:true,teams:[Array.from({length:5},(_,i)=>({hp:i<alive?10:0}))]}}},winner:0});
-  const balances=async()=>{const row=(await pool.query('SELECT w.gold,m.magic_dust,d.diamonds FROM hero_auction_wallets w JOIN hero_auction_magic_dust_wallets m USING(account_id) JOIN hero_auction_diamond_wallets d USING(account_id) WHERE account_id=$1',[accountId])).rows[0];return {gold:Number(row.gold),magicDust:Number(row.magic_dust),diamonds:Number(row.diamonds)};};
-  const diff=(before,after)=>Object.fromEntries(Object.keys(before).map(key=>[key,after[key]-before[key]]));
-  await assert.rejects(next(10),/önceki sefer/i);
-  for(let stage=1;stage<10;stage++){
-   const room=(await next(stage)).room;
-   const result=await settleBotMatch({database:pool,...win(room,1)});
-   assert.equal(result.room.campaignReceipt.stage,stage);
-   assert.deepEqual(result.room.campaignReceipt.newStars,[1]);
-  }
-  const progress=await campaignProgress(pool,accountId);
-  assert.ok(progress.stages[9].unlocked);assert.equal(progress.stages[9].stars,0);
-  const before=await balances(),boss=(await next(10)).room;
-  assert.deepEqual(await balances(),before,'campaign entry does not debit balances');
-  // Simulate a lost commit response: all currencies and receipt must be atomic.
-  await assert.rejects(settleBotMatch({database:lostCommit(),...win(boss,5)}),e=>e.uncertain);
-  const credited=await balances();
-  assert.deepEqual(diff(before,credited),{gold:1275,magicDust:35,diamonds:10});
-  const receipt=await settleBotMatch({database:pool,...win(boss,5)});
-  assert.equal(receipt.replayed,true);assert.deepEqual(receipt.room.campaignReceipt.newStars,[1,2,3]);
-  assert.deepEqual(receipt.room.campaignReceipt.rewards,{gold:1100,magicDust:30,diamonds:10});
-  assert.deepEqual(receipt.receipt.rewards,{gold:175,magicDust:5,diamonds:0});
-  assert.equal((await campaignProgress(pool,accountId)).stages[9].stars,3);
-  assert.deepEqual(await balances(),credited,'same-match replay cannot credit again');
-  const newBoss=(await next(10)).room;
-  const repeats=await Promise.all(Array.from({length:8},()=>settleBotMatch({database:pool,...win(newBoss,5)})));
+  // First clear consumes that day: a repeat is eligible only from the next
+  // Istanbul reward day (02:00), not the first clear's calendar day.
+  assert.equal(none.room.campaignReceipt.dailyReward,undefined);
+  assert.equal(progress.stages[0].dailyRepeat.available,false);
+  assert.equal(progress.dailyRepeat.resetHour,2);
+  const boundary=(await pool.query("SELECT ((TIMESTAMPTZ '2026-12-25 01:59:59+03' AT TIME ZONE 'Europe/Istanbul')-INTERVAL '2 hours')::date::text AS before,((TIMESTAMPTZ '2026-12-25 02:00:00+03' AT TIME ZONE 'Europe/Istanbul')-INTERVAL '2 hours')::date::text AS after")).rows[0];
+  assert.deepEqual(boundary,{before:'2026-12-24',after:'2026-12-25'});
+  await pool.query("UPDATE hero_auction_campaign_star_grants SET created_at=clock_timestamp()-interval '1 day' WHERE account_id=$1 AND stage=1 AND star=1",[accountId]);
+  progress=await campaignProgress(pool,accountId);assert.equal(progress.stages[0].dailyRepeat.available,true);
+  const day=progress.dailyRepeat.serverDay,beforeDaily=await wallet(first);
+  const loseAgain=(await admit(tagged({...fixture('easy'),players:r.players},1))).room;
+  assert.equal((await settleBotMatch({database:pool,...game(loseAgain,0,1)})).room.campaignReceipt.dailyReward,undefined);
+  const daily=(await admit(tagged({...fixture('easy'),players:r.players},1))).room;
+  const repeats=await Promise.all(Array.from({length:8},()=>settleBotMatch({database:pool,...game(daily,5)})));
   assert.equal(repeats.filter(x=>!x.replayed).length,1);
-  assert.deepEqual(repeats[0].room.campaignReceipt.rewards,{gold:0,magicDust:0,diamonds:0});
-  assert.deepEqual(repeats[0].room.campaignReceipt.newStars,[]);
-  assert.deepEqual(diff(credited,await balances()),{gold:175,magicDust:5,diamonds:0});
-  assert.equal(Number((await pool.query('SELECT count(*) AS n FROM hero_auction_campaign_star_grants WHERE account_id=$1 AND stage=10',[accountId])).rows[0].n),3);
+  assert.deepEqual(repeats[0].room.campaignReceipt.dailyReward,{rewardDate:day,gold:40,magicDust:1,diamonds:0});
+  assert.deepEqual(await wallet(first),{gold:beforeDaily.gold+140,magic_dust:beforeDaily.magic_dust+1});
+  const more=(await admit(tagged({...fixture('easy'),players:r.players},1))).room;
+  const againSameDay=await settleBotMatch({database:pool,...game(more,5)});
+  assert.equal(againSameDay.room.campaignReceipt.dailyReward,undefined);
+  assert.deepEqual(await wallet(first),{gold:beforeDaily.gold+240,magic_dust:beforeDaily.magic_dust+1});
+  assert.equal((await campaignProgress(pool,accountId)).stages[0].dailyRepeat.available,false);
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM hero_auction_bot_settlements WHERE account_id=$1 AND room_state#>>'{campaignReceipt,dailyReward,rewardDate}'=$2",[accountId,day])).rows[0].n,1);
+  assert.equal((await pool.query("SELECT diamonds FROM hero_auction_diamond_wallets WHERE account_id=$1",[accountId])).rows[0].diamonds,0);
+
  });
  console.log(`PASS ${passed} PostgreSQL integration groups; synthetic fixture database only.`);
 }finally{await pool.end()}

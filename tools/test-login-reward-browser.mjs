@@ -65,20 +65,36 @@ try{
    if(url.pathname==='/api/auth/check')result={...wallet,user:identity.user};
    if(url.pathname==='/api/commander/get')result={...wallet,profile:createCommanderProfile('attack'),progression:null,exchange:{available:false}};
    if(url.pathname==='/api/store/status')result={...wallet,diamondsEnabled:true,loginRewards:{enabled:false},purchase:{available:false},rewardedAds:{enabled:false},exchange:{available:false}};
-   if(url.pathname==='/api/commander-campaign/progress'){assert.equal(body.authToken,identity.authToken);reads++;result={version:CAMPAIGN_VERSION,region:'Demir Krallık',totalStars:1,stages:CAMPAIGN_STAGES.map(s=>({...s,stars:s.id===1?1:0,unlocked:s.id<3}))};}
+   if(url.pathname==='/api/commander-campaign/progress'){assert.equal(body.authToken,identity.authToken);reads++;result={version:CAMPAIGN_VERSION,region:'Demir Krallık',totalStars:1,stages:CAMPAIGN_STAGES.map(s=>({...s,stars:s.id===1?1:0,unlocked:s.id<3,dailyRepeat:{available:s.id===1,reward:{gold:40,magicDust:1,diamonds:0}}}))};}
    if(url.pathname==='/api/bot'){entries.push(body);return route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:'Synthetic preview: no match created'})});}
    return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(result)});
   });
-  const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));await page.goto(origin,{waitUntil:'networkidle'});await page.locator('#home-play-tab').click();
-  const root=page.locator('#commander-campaign');await root.waitFor({state:'visible'});await root.locator('[data-campaign-open]').click();
+  const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));await page.goto(origin,{waitUntil:'networkidle'});await page.locator('#home-campaign-shortcut').waitFor({state:'visible'});
+  assert.equal(await page.locator('#home-play-panel').isVisible(),false);
+  await page.screenshot({path:path.join(artifacts,`campaign-home-${width}.png`)});
+  await page.locator('#home-campaign-shortcut').click();
+  const root=page.locator('#commander-campaign');await root.waitFor({state:'visible'});assert.equal(await root.locator('[data-campaign-open]').getAttribute('aria-expanded'),'true');
+  assert.equal(await page.locator('#home-campaign-shortcut').isVisible(),false);
   await root.locator('.campaign-boss').waitFor({state:'visible'});assert.equal(await root.locator('.campaign-stage').count(),10);assert.equal(await root.locator('.campaign-stage button:enabled').count(),2);
-  assert.match(await root.locator('.campaign-boss').innerText(),/Demir Kale Muhafızı/);assert.match(await root.locator('.campaign-boss').innerText(),/1100 altın.*30 büyü tozu.*10 elmas/);
+  assert.match(await root.locator('.campaign-boss').innerText(),/Demir Kale Muhafızı/);assert.equal(await root.locator('.campaign-boss button').isEnabled(),false);
+  assert.equal(await root.locator('.campaign-map-node[aria-current="step"]').getAttribute('data-stage'),'2');
   assert.equal(entries.length,0);assert.equal(reads,1);
   const geometry=await root.evaluate(el=>({page:document.documentElement.scrollWidth,viewport:innerWidth,root:el.getBoundingClientRect().width,content:el.scrollWidth,client:el.clientWidth}));
   assert.ok(geometry.page<=geometry.viewport+1);assert.ok(geometry.content<=geometry.client+1);
-  await page.screenshot({path:path.join(artifacts,`commander-campaign-${width}.png`),fullPage:true});
-  const response=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/bot');await root.locator('.campaign-stage').nth(1).locator('button').click();assert.equal((await response).status(),409);
+  const map=root.locator('.campaign-map');
+  const mapGeometry=await map.evaluate(el=>{const box=el.getBoundingClientRect(),nodes=[...el.querySelectorAll('.campaign-map-node')].map(n=>n.getBoundingClientRect());return {art:getComputedStyle(el).backgroundImage,inside:nodes.every(n=>n.left>=box.left&&n.right<=box.right&&n.top>=box.top&&n.bottom<=box.bottom),separate:nodes.every((n,i)=>nodes.every((m,j)=>i===j||Math.min(n.right,m.right)-Math.max(n.left,m.left)<=1||Math.min(n.bottom,m.bottom)-Math.max(n.top,m.top)<=1)),min:Math.min(...nodes.map(n=>n.height))};});
+  assert.match(mapGeometry.art,/campaign-map-iron/);assert.ok(mapGeometry.inside&&mapGeometry.separate&&mapGeometry.min>=44,JSON.stringify(mapGeometry));
+  await root.locator('.campaign-map-node[data-stage="1"]').click();
+  const detail=root.locator('[data-campaign-detail]');await detail.waitFor({state:'visible'});
+  assert.match(await detail.innerText(),/Hudut Karakolu/);assert.match(await detail.innerText(),/Günlük tekrar: 40 altın/);
+  assert.equal(entries.length,0,'selecting a region does not start a battle');
+  await detail.locator('[data-campaign-detail-close]').click();await detail.waitFor({state:'hidden'});
+  await map.screenshot({path:path.join(artifacts,`campaign-map-${width}.png`)});
+  await root.locator('[data-campaign-open]').scrollIntoViewIfNeeded();
+  await page.screenshot({path:path.join(artifacts,`commander-campaign-${width}.png`),fullPage:false});
+  const response=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/bot');assert.match(await root.locator('[data-campaign-next-name]').textContent(),/2. Bölüm/);await root.locator('[data-campaign-continue]').click();assert.equal((await response).status(),409);
   assert.equal(entries.length,1);assert.equal(entries[0].authToken,identity.authToken);assert.equal(entries[0].commanderCampaignStage,2);assert.equal(entries[0].difficulty,'easy');assert.equal(entries[0].botTermsVersion,BOT_ECONOMY.version);assert.ok(entries[0].requestId);
+  await page.locator('#play-lobby-back').click();await page.locator('#home-campaign-shortcut').waitFor({state:'visible'});
   assert.deepEqual(errors,[],'Campaign enabled lobby must render without runtime errors');await context.close();
  }
  console.log('PASS commander campaign actual-app UI at320/390/1440: stage locks, boss bonus, signed stage-intent request, no wallet/match mutation; synthetic APIs only.');

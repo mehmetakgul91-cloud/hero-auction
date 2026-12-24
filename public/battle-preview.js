@@ -1,4 +1,4 @@
-import {campaignResultCopy} from '/commander-campaign-ui.js';
+import {campaignResultCopy,campaignNextStageId,startCampaignNext} from '/commander-campaign-ui.js?v=campaign-entry-20261224';
 import {preloadMeleeSprite} from '/hero-melee-sprites.js';
 import {watchRoomDeparture} from '/room-return-window.js';
 import {mountCombinedPreparation} from '/combined-preparation.js';
@@ -1157,13 +1157,14 @@ function showBotSettlementStatus(data){
   let element=$('campaign-settlement-status');if(!element){element=document.createElement('p');element.id='campaign-settlement-status';element.setAttribute('role','status');$('battle-summary')?.append(element);}
   element.textContent=campaignCopy||'Sefer ödülü sunucuda doğrulanıyor…';
   if(campaignCopy)window.dispatchEvent(new Event('hero:wallet-refresh'));
+  window.dispatchEvent(new CustomEvent('hero:campaign-settlement',{detail:data}));
  }
  const copy=botSettlementCopy(data.botSettlement,matchId,document.documentElement.lang==='en');
  if(!copy&&!data.botSettlementPending&&(!campaign||campaignCopy))return;
  let note=$('bot-settlement-status');if(!note){note=document.createElement('p');note.id='bot-settlement-status';note.setAttribute('role','status');$('battle-summary')?.append(note);}
  note.textContent=copy||(document.documentElement.lang==='en'?'The server is confirming the final wallet receipt.':'Sunucu nihai cüzdan makbuzunu doğruluyor.');
  clearTimeout(botOutcomeTimer);botOutcomeTimer=null;
- if(copy||campaignCopy){window.dispatchEvent(new Event('hero:wallet-refresh'));return;}
+ if((!campaign||campaignCopy)&&(copy||campaignCopy)){window.dispatchEvent(new Event('hero:wallet-refresh'));return;}
  const auth=localStorage.getItem('hero-auction-login');
  botOutcomeTimer=setTimeout(async()=>{
   if(leavingBattle||auctionCode+':'+preparationMatchKey!==matchId||localStorage.getItem('hero-auction-login')!==auth)return;
@@ -1210,7 +1211,8 @@ async function showAuctionRematch(){
 
  actions.after(series);
  const english=document.documentElement.lang==='en', copy=(tr,en)=>english?en:tr;
- const isBot=data.mode==='bot';
+ const isBot=data.mode==='bot',isCampaign=!!data.commanderCampaign;
+ if(isCampaign)series.hidden=true;
  const isCurrent=()=>actions.isConnected&&preparationMatchKey===completedMatchKey;
  const navigate=()=>{
   if(leavingBattle||!isCurrent())return;
@@ -1232,7 +1234,7 @@ async function showAuctionRematch(){
    }else if(status==='sent')notice.textContent=copy('Rövanş isteğin gönderildi. Rakibin onayı bekleniyor.','Rematch requested. Waiting for your opponent.');
    else if(status==='starting')notice.textContent=copy('Rövanş hazırlanıyor…','Starting the rematch…');
    else if(status==='unavailable')notice.textContent=copy('Rövanş artık kullanılamıyor.','Rematch is no longer available.');
-   button.textContent=status==='incoming'?copy('Rövanşı kabul et','Accept rematch'):copy('Rövanş iste','Request rematch');
+   button.textContent=isCampaign?'Bölümü tekrar oyna':status==='incoming'?copy('Rövanşı kabul et','Accept rematch'):copy('Rövanş iste','Request rematch');
   }
   button.disabled=submitting||status==='sent'||status==='starting'||status==='unavailable';
   actions.setAttribute('aria-busy',String(submitting));
@@ -1261,8 +1263,38 @@ async function showAuctionRematch(){
   if(isCurrent()&&!leavingBattle&&!statusExpired)setTimeout(watch,1800);
  }
  if(!isBot&&completedMatchKey)void watch();
+ if(isCampaign){
+  const next=document.createElement('button');next.type='button';next.className='primary campaign-result-next';next.hidden=true;
+  notice.textContent='Sefer sonucu doğrulanıyor…';actions.insertBefore(next,button);
+  let nextId=null;
+  function settled(result){
+   if(!isCurrent()||leavingBattle||result.commanderCampaign?.stage!==data.commanderCampaign.stage||result.matchId!==expectedMatchId)return;
+   const receipt=result.campaignReceipt;
+   if(!campaignResultCopy(receipt,expectedMatchId))return;
+   nextId=campaignNextStageId(data.commanderCampaign,receipt,expectedMatchId);
+   next.hidden=nextId===null;
+   if(nextId!==null){next.textContent='Sonraki bölüm · '+nextId+' →';notice.textContent='Bölüm tamamlandı! Hazırsan devam et.';}
+   else notice.textContent=receipt.stars>0?'Demir Krallık seferi tamamlandı!':'Bu bölümü yeniden deneyebilirsin.';
+  }
+  window.addEventListener('hero:campaign-settlement',event=>settled(event.detail));
+  settled({...data,matchId:expectedMatchId});
+  next.onclick=async()=>{
+   if(submitting||leavingBattle||!isCurrent()||nextId===null)return;
+   submitting=true;next.disabled=true;button.disabled=true;errorNotice.textContent='';actions.setAttribute('aria-busy','true');
+   try{
+    const auth=JSON.parse(localStorage.getItem('hero-auction-login')||'null');
+    const stillCurrent=()=>isCurrent()&&!leavingBattle&&JSON.parse(localStorage.getItem('hero-auction-login')||'null')?.authToken===auth?.authToken;
+    const post=async(path,body)=>{const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,authToken:auth?.authToken})});const result=await response.json();if(!response.ok)throw Error(result.error||'Sefer başlatılamadı.');return result;};
+    const seat=await startCampaignNext({post,consent:botEntryConsent,matchId:expectedMatchId,stageId:nextId,code:auctionCode,token:auctionToken,auth,isCurrent:stillCurrent});
+    if(!seat)return;
+    localStorage.setItem('hero-auction-session',JSON.stringify(seat));
+    navigate();
+   }catch(e){if(isCurrent()&&!leavingBattle)errorNotice.textContent='⚠ '+e.message;}
+   finally{submitting=false;next.disabled=false;update(status);}
+  };
+ }
  button.onclick=async()=>{
-  if(button.disabled||leavingBattle||!isCurrent())return;
+  if(submitting||button.disabled||leavingBattle||!isCurrent())return;
   submitting=true;pollVersion++;errorNotice.textContent='';update(status);
   try{
    const auth=JSON.parse(localStorage.getItem('hero-auction-login')||'null');

@@ -29,26 +29,26 @@ for(const id of ['attack','defense','magic','support'])for(const level of [0,1,1
  const p=profile(id,level),before=structuredClone(p);
  for(const branch of COMMANDER_BRANCHES){
   const view=commanderBranchView(p,branch.id,{gold:1_000_000});
-  assert.equal(view.bonus,100*commanderStatBonus(p,branch.id));
+  assert.equal(view.bonus,100*commanderStatBonus({...p,commanderId:branch.id},branch.id));
   assert.ok(view.progress>=0&&view.progress<=100);assert.ok(view.nodes.length<=5);
   assert.equal(view.nodes.filter(node=>node.state==='current').length,1);
   if(view.maxed){assert.equal(view.canUpgrade,false);assert.equal(view.cost,null);assert.equal(view.nextLevel,null);assert.equal(view.nodes.some(node=>node.state==='next'),false);}
   else{
    const upgraded=previewCommanderUpgrade(p,branch.id,1_000_000);
-   assert.equal(view.cost,upgraded.cost);assert.equal(view.nextBonus,100*commanderStatBonus(upgraded.profile,branch.id));
-   assert.deepEqual(view.nextStats,commanderAbilityStats(upgraded.profile));assert.equal(view.nodes.find(node=>node.state==='next').level,level+1);
+   assert.equal(view.cost,upgraded.cost);assert.equal(view.nextBonus,100*commanderStatBonus({...upgraded.profile,commanderId:branch.id},branch.id));
+   assert.deepEqual(view.nextStats,commanderAbilityStats({...upgraded.profile,commanderId:branch.id}));assert.equal(view.nodes.find(node=>node.state==='next').level,level+1);
   }
  }
  assert.deepEqual(p,before);
 });
 
-test('switched level40 is visibly retained, zero active; no truncation, excess progress or repurchase',()=>{
+test('every branch shows its earned level40 and potential match bonus without truncation or repurchase',()=>{
  const p=profile('magic');p.levels.attack=40;
  const root=render(p,{selected:'attack'}),view=commanderBranchView(p,'attack',{gold:1_000_000});
- assert.equal(view.level,40);assert.equal(view.effectiveLevel,20);assert.equal(view.retainedLevel,20);assert.equal(view.bonus,0);assert.equal(view.activeLevel,0);
- assert.match(root.textContent,/40 seviye kayıtlı.*mevcut komutanla bonus vermez/);
+ assert.equal(view.level,40);assert.equal(view.effectiveLevel,40);assert.equal(view.retainedLevel,0);assert.equal(view.bonus,20);assert.equal(view.activeLevel,40);
+ assert.match(root.textContent,/Bu komutanı maç hazırlığında seçtiğinde/);assert.doesNotMatch(root.textContent,/mevcut komutanla bonus vermez/);
  assert.equal(find(root,'cp-upgrade-button')[0].disabled,true);
- assert.equal(find(root,'cp-progress')[0].attributes['aria-valuenow'],'20');
+ assert.equal(find(root,'cp-progress')[0].attributes['aria-valuenow'],'40');
  assert.equal(find(root,'cp-progress')[0].children[0].style.width,'100%');assert.equal(p.levels.attack,40);
  assert.equal(commanderBranchView({...p,commanderId:'attack'},'attack').effectiveLevel,40);
 });
@@ -72,13 +72,13 @@ test('radial branches render separately around the single static commander; one 
  assert.ok(section.indexOf('id="commander-command-tree"')<section.indexOf('id="commander-upgrades"'));
 });
 
-test('small branch jewels represent actual10-level main or5-level side milestones, including retained progress',()=>{
+test('all branch jewels represent actual10-level milestones',()=>{
  const p=profile('magic',9);p.levels.attack=40;const root=render(p);
  const main=find(root,'cp-branch').find(node=>node.dataset.branch==='magic'),side=find(root,'cp-branch').find(node=>node.dataset.branch==='attack');
  assert.deepEqual(find(main,'cp-node-milestones')[0].children.map(node=>Number(node.dataset.level)),[10,20,30,40]);
- assert.deepEqual(find(side,'cp-node-milestones')[0].children.map(node=>Number(node.dataset.level)),[5,10,15,20]);
+ assert.deepEqual(find(side,'cp-node-milestones')[0].children.map(node=>Number(node.dataset.level)),[10,20,30,40]);
  assert.ok(find(side,'cp-node-milestones')[0].children.every(node=>node.className==='earned'));
- assert.match(side.textContent,/20 \/ 20.*20 saklı/);
+ assert.match(side.textContent,/40 \/ 40/);
 });
 
 test('branch selection only previews; explicit next-level action is the only purchase callback',()=>{
@@ -97,11 +97,11 @@ test('disabled, exact-funds and busy states guard callbacks as well as buttons',
  assert.match(render(profile('attack'),{gold:199}).textContent,/1 altın daha gerekiyor/);
 });
 
-test('active magic9→10 shows fixed one-attack stun and each pool16→17; side branch does not imply ability growth',()=>{
+test('magic9→10 shows fixed one-attack stun and any selected branch has its own ability preview',()=>{
  const root=render(profile('magic',9),{selected:'magic',english:true});
  assert.match(root.textContent,/Stun · fixed effect 1 action skipped → 1 action skipped/);assert.doesNotMatch(root.textContent,/38.15%|38.5%/);assert.match(root.textContent,/Each pool \/ round \+16 → \+17/);assert.match(root.textContent,/1,032 GOLD/);
  assert.match(root.textContent,/do not scale with level/);
- assert.doesNotMatch(render(profile('magic',9),{selected:'attack',english:true}).textContent,/Normal ability effect|Each pool/);
+ assert.match(render(profile('magic',9),{selected:'attack',english:true}).textContent,/Normal ability effect.*Each pool/);
 });
 
 for(const id of ['attack','defense','magic','support'])test(`${id} skill cards use current shared ultimate, real separate-pool cost and truthful scaling`,()=>{
@@ -165,7 +165,7 @@ test('mobile accessibility constraints and English module routing are explicit',
 });
 
 const app=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
-const upgradeSource=app.slice(app.indexOf('async function upgradeCommander(stat){'),app.indexOf("$('commander-select-confirm').onclick"));
+const upgradeSource=app.slice(app.indexOf('async function upgradeCommander(stat){'),app.indexOf("$('commander-open-profile').onclick"));
 function upgradeHarness(post){
  const calls=[],elements=new Map();let sequence=0;
  const context={commanderProfile:profile('attack'),commanderBusy:false,commanderProgression:null,commanderDiamonds:null,commanderUpgradeRequest:null,walletGold:1000,login:{authToken:'first'},document:{documentElement:{lang:'en'}},crypto:{randomUUID:()=>`test-request-${++sequence}`},commanderBranchView,signedIn:()=>!!context.login?.authToken,renderCommanderProfile(){},showGold(value){context.walletGold=value;},$:id=>{if(!elements.has(id))elements.set(id,{textContent:''});return elements.get(id)},post:async(url,body)=>{calls.push({url,body:structuredClone(body)});return post(url,body,calls.length);}};
@@ -174,7 +174,7 @@ function upgradeHarness(post){
 
 test('upgrade locks repeated clicks and applies only authoritative returned profile/balance',async()=>{
  let finish;const h=upgradeHarness(()=>new Promise(resolve=>finish=resolve));const first=h.run('attack');await h.run('attack');assert.equal(h.calls.length,1);
- assert.equal(h.calls[0].body.expectedCurrentLevel,0);assert.equal(h.calls[0].body.commanderId,'attack');
+ assert.equal(h.calls[0].body.expectedCurrentLevel,0);assert.equal(h.calls[0].body.developmentOnly,true);assert.equal(h.calls[0].body.commanderId,undefined);
  finish({profile:{...profile('attack'),levels:{attack:1,defense:0,magic:0,support:0}},gold:800});await first;
  assert.equal(h.context.commanderProfile.levels.attack,1);assert.equal(h.context.walletGold,800);assert.equal(h.context.commanderBusy,false);
 });
@@ -245,12 +245,12 @@ for(const [id,rate] of Object.entries(normalRates))for(const english of [false,t
  }
 });
 
-test('inactive branches do not preview a normal formula or borrow the selected level',()=>{
+test('every independent branch previews its own normal formula and levels',()=>{
  const p={...profile('support',0),levels:{attack:12,defense:7,magic:9,support:40}};
  for(const selected of ['attack','defense','magic']){
   const root=render(p,{selected,english:true});
-  assert.equal(find(root,'cp-normal-basis').length,0);
-  assert.doesNotMatch(root.textContent,/Normal ability effect/);
+  assert.ok(find(root,'cp-preview-row').length>=3);
+  assert.equal(commanderBranchView(p,selected).stats.normalBase,p.levels[selected]);
  }
  const attack={...p,commanderId:'attack'},view=commanderBranchView(attack,'attack');
  assert.equal(view.stats.normalBase,12);assert.equal(view.nextStats.normalBase,13);assert.equal(view.stats.normalRate,.10);

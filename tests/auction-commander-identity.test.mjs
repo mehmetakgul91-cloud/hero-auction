@@ -43,10 +43,10 @@ test('bot and rematch identities track transient commander with no difficulty pr
  assert.doesNotMatch(JSON.stringify(r.players),/level/);
 });
 test('reservation has no serializable room flag',()=>{const r=room();auctionAdmissions.add(r);assert.equal(auctionAdmissions.has(r),true);assert.equal(JSON.stringify(r),JSON.stringify(room()));auctionAdmissions.delete(r)});
-test('actual publicRoom projection sanitizes saved identity on reconnect',()=>{
+test('actual publicRoom projection hides commander identities on auction reconnect',()=>{
  const source=fs.readFileSync(new URL('../server.js',import.meta.url),'utf8');const statement=source.slice(source.indexOf('const publicRoom='),source.indexOf('function publish('));
  const r={...room(),phase:'auction',round:0,cards:[{name:'Card',universe:'mixed',power:1}],history:[]};r.players[0].commander={commanderId:'attack',levels:{attack:40},progression:{secret:true}};r.players[1].commander={commanderId:'invalid',levels:{magic:40}};
  const context={roomPresence:createRoomPresence(),liveArenaMatchKeys:new Map(),publicAuctionCommander,auctionRevealSnapshot:()=>({}),roomArenaPresentation:()=>({}),victoryChestView:()=>({}),moderationReady:false,friends:{playerId:()=>null},rarityForPower:()=> 'common',catalogue:new Map(),r};
  context.arenaEmoteRoomSnapshot=()=>({matchKey:null,serverTime:0,enabled:false,cooldownMs:0,events:[]});
- vm.createContext(context);vm.runInContext(statement+'result=publicRoom(r,0);',context);assert.equal(JSON.stringify(context.result.players[0].commander),JSON.stringify({commanderId:'attack'}));assert.equal(context.result.players[1].commander,null);assert.doesNotMatch(JSON.stringify(context.result),/level|progression|secret/);
+ vm.createContext(context);vm.runInContext(statement+'result=publicRoom(r,0);',context);assert.equal(context.result.players[0].commander,null);assert.equal(context.result.players[1].commander,null);assert.doesNotMatch(JSON.stringify(context.result),/level|progression|secret/);
 });

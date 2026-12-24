@@ -2,7 +2,7 @@
 import {commanderGoldUpgradeCost} from './public/commander-economy.js';
 export const COMMANDER_STATS=Object.freeze(['attack','defense','magic','support']);
 export const COMMANDER_SPECIALTY_MAX_LEVEL=40;
-export const COMMANDER_OTHER_MAX_LEVEL=20;
+export const COMMANDER_OTHER_MAX_LEVEL=COMMANDER_SPECIALTY_MAX_LEVEL;
 export const COMMANDERS=Object.freeze([
  {id:'attack',name:'Saldırı Komutanı',icon:'⚔️',description:'Savaşçı ve suikastçı kahramanlarını güçlendirir',specialty:'attack'},
  {id:'defense',name:'Savunma Komutanı',icon:'🛡️',description:'Tank kahramanlarını güçlendirir',specialty:'defense'},
@@ -13,7 +13,7 @@ export function resolveCommander(id){return COMMANDERS.find(c=>c.id===id)||null;
 export function commanderLevelCap(commanderId,stat){
  const commander=resolveCommander(commanderId);
  if(!commander||!COMMANDER_STATS.includes(stat))throw Error('Geçersiz komutan veya geliştirme alanı');
- return commander.specialty===stat?COMMANDER_SPECIALTY_MAX_LEVEL:COMMANDER_OTHER_MAX_LEVEL;
+ return COMMANDER_SPECIALTY_MAX_LEVEL;
 }
 export function createCommanderProfile(commanderId){
  if(!resolveCommander(commanderId))throw Error('Geçersiz komutan');

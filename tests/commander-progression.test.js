@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {COMMANDERS,createCommanderProfile,commanderLevelCap,commanderUpgradeCost,previewCommanderUpgrade,commanderStatBonus,applyCommanderSupport} from '../arena-commanders.js';
-test('four commander types with 40 specialty and 20 other levels',()=>{
+test('all four commander branches can reach 40 independently',()=>{
  assert.deepEqual(COMMANDERS.map(c=>c.id),['attack','defense','magic','support']);
  for(const c of COMMANDERS)for(const stat of ['attack','defense','magic','support'])
-  assert.equal(commanderLevelCap(c.id,stat),c.specialty===stat?40:20);
+  assert.equal(commanderLevelCap(c.id,stat),40);
 });
 test('each upgrade adds 0.5 percent and approved gold cost grows by 1.2 from 200',()=>{
  let p=createCommanderProfile('attack');
@@ -18,11 +18,11 @@ test('each upgrade adds 0.5 percent and approved gold cost grows by 1.2 from 200
  assert.equal(commanderStatBonus(first.profile,'magic'),0);
  assert.equal(p.levels.magic,0);
 });
-test('non-specialty upgrades are retained but inactive; specialty max 20 percent',()=>{
+test('all branches can reach 40; only match-selected commander gives a max 20 percent bonus',()=>{
  let p=createCommanderProfile('attack');
- for(let i=0;i<20;i++)p=previewCommanderUpgrade(p,'defense',100000).profile;
+ for(let i=0;i<40;i++)p=previewCommanderUpgrade(p,'defense',1000000).profile;
  assert.equal(commanderStatBonus(p,'defense'),0);
- assert.throws(()=>previewCommanderUpgrade(p,'defense',100000),/sınırı/);
+ assert.throws(()=>previewCommanderUpgrade(p,'defense',1000000),/sınırı/);assert.equal(commanderStatBonus({...p,commanderId:'defense'},'defense'),.2);
  for(let i=0;i<40;i++)p=previewCommanderUpgrade(p,'attack',1000000).profile;
  assert.equal(commanderStatBonus(p,'attack'),.2);
  assert.throws(()=>previewCommanderUpgrade(p,'attack',1000000),/sınırı/);

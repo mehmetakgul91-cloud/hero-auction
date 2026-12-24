@@ -10,7 +10,10 @@ test('production arena route pauses both authenticated seats, then resumes or ca
  const port=socket.address().port;
  await new Promise(resolve=>socket.close(resolve));
  const base='http://127.0.0.1:'+port,livePath='/api/experimental/commander-live';
- const child=spawn(process.execPath,['--import','./tests/fixtures/arena-emotes-clock.mjs','server.js'],{cwd:new URL('..',import.meta.url),env:{...process.env,PORT:String(port),DATABASE_URL:'',COMMANDER_TEST_GUEST_MODE:'1'},stdio:['ignore','pipe','pipe','ipc']});
+ // Fix the test deck and combat RNG in this subprocess only. A randomly
+ // lopsided battle can end during the 10-second target retry interval.
+ const deterministic='data:text/javascript,'+encodeURIComponent("import crypto from 'node:crypto';let seed=1;const next=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);Math.random=next;crypto.randomInt=(min,max)=>max===undefined?Math.floor(next()*min):min+Math.floor(next()*(max-min));");
+ const child=spawn(process.execPath,['--import','./tests/fixtures/arena-emotes-clock.mjs','--import',deterministic,'server.js'],{cwd:new URL('..',import.meta.url),env:{...process.env,PORT:String(port),DATABASE_URL:'',COMMANDER_TEST_GUEST_MODE:'1'},stdio:['ignore','pipe','pipe','ipc']});
  let logs='',clockId=0;
  child.stdout.on('data',b=>logs+=b);
  child.stderr.on('data',b=>logs+=b);
@@ -19,11 +22,11 @@ test('production arena route pauses both authenticated seats, then resumes or ca
   const data=await response.json();
   assert.equal(response.status,status,JSON.stringify(data));return data;
  }
- const advance=(ms,steps=1)=>new Promise((resolve,reject)=>{
+ const advance=(ms,steps=1,runCallbacks=true)=>new Promise((resolve,reject)=>{
   const id=++clockId;
   const timer=setTimeout(()=>{child.off('message',listener);reject(Error('No clock acknowledgment: '+logs));},3000);
   const listener=m=>{if(m?.type==='arena-emotes-clock'&&m.id===id){clearTimeout(timer);child.off('message',listener);resolve();}};
-  child.on('message',listener);child.send({type:'arena-emotes-clock',id,ms,steps});
+  child.on('message',listener);child.send({type:'arena-emotes-clock',id,ms,steps,runCallbacks});
  });
  try{
   let ready=false;
@@ -70,7 +73,13 @@ test('production arena route pauses both authenticated seats, then resumes or ca
   assert.equal(expired.abilities[0].ultimateTargetRetryMs,10000);
   assert.equal(expired.abilities[0].ultimateEnergy,opened.abilities[0].ultimateEnergy);
   await act(0,{action:'open-ultimate',requestId:'open_window_02'},422);
-  await advance(1000,10);
+  // Check the exact resumed wall-time boundary without running ten seconds
+  // of unrelated combat callbacks: a short battle may legitimately finish
+  // before the retry expires. Initial charge and expiry above used real ticks.
+  await advance(9999,1,false);
+  const waiting=await live(0);assert.equal(waiting.finished,false);assert.equal(waiting.abilities[0].ultimateTargetRetryMs,1);assert.equal(waiting.abilities[0].canUseUltimate,false);
+  await act(0,{action:'open-ultimate',requestId:'still_waiting_02'},422);
+  await advance(1,1,false);assert.equal((await live(0)).abilities[0].ultimateTargetRetryMs,0);
   const retry=await act(0,{action:'open-ultimate',requestId:'open_window_02'});
   victim=retry.teams[1].find(h=>h.hp>0);
   const input={ability:'ultimate',targetIds:[victim.id],requestId:'cast_window_02',targetWindowId:retry.ultimateTargeting.id};
