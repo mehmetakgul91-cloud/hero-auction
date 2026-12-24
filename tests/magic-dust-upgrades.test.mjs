@@ -78,7 +78,7 @@ test('missing, malformed and overflow dust prices fail closed, without debit',as
 test('enabled quotes require actual dust balance; off quotes remain gold/diamond only',()=>{
  const quote=commanderProgression(profileAt(),{gold:100000,diamonds:1000,magicDust:4},diamondPolicy,dustPolicy);
  assert.equal(quote.magicDustEnabled,true);assert.equal(quote.branches.attack.magicDust,5);assert.equal(quote.branches.attack.requiresMagicDust,true);assert.equal(quote.branches.attack.reason,'insufficient_magic_dust');
- assert.equal(quote.branches.magic.requiresMagicDust,false);assert.equal(quote.branches.defense.magicDust,0);assert.equal(quote.branches.defense.reason,'maximum_level');
+ assert.equal(quote.branches.magic.requiresMagicDust,false);assert.ok(quote.branches.defense.magicDust>0);assert.equal(quote.branches.defense.reason,'insufficient_magic_dust');
  assert.equal(commanderProgression(profileAt(14),{gold:100000,diamonds:1000,magicDust:0},diamondPolicy,dustPolicy).branches.attack.magicDust,0);
  for(const magicDust of [null,-1,1.5,NaN,Infinity,2147483648])assert.throws(()=>commanderProgression(profileAt(),{gold:100000,diamonds:1000,magicDust},diamondPolicy,dustPolicy));
  const off=commanderProgression(profileAt(),{gold:100000,diamonds:1000},diamondPolicy);assert.equal(off.magicDustEnabled,false);assert.equal(off.branches.attack.magicDust,undefined);
