@@ -10,7 +10,10 @@ test('production arena route pauses both authenticated seats, then resumes or ca
  const port=socket.address().port;
  await new Promise(resolve=>socket.close(resolve));
  const base='http://127.0.0.1:'+port,livePath='/api/experimental/commander-live';
- const child=spawn(process.execPath,['--import','./tests/fixtures/arena-emotes-clock.mjs','server.js'],{cwd:new URL('..',import.meta.url),env:{...process.env,PORT:String(port),DATABASE_URL:'',COMMANDER_TEST_GUEST_MODE:'1'},stdio:['ignore','pipe','pipe','ipc']});
+ // Fix the test deck and combat RNG in this subprocess only. A randomly
+ // lopsided battle can end during the 10-second target retry interval.
+ const deterministic='data:text/javascript,'+encodeURIComponent("import crypto from 'node:crypto';let seed=1;const next=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);Math.random=next;crypto.randomInt=(min,max)=>max===undefined?Math.floor(next()*min):min+Math.floor(next()*(max-min));");
+ const child=spawn(process.execPath,['--import','./tests/fixtures/arena-emotes-clock.mjs','--import',deterministic,'server.js'],{cwd:new URL('..',import.meta.url),env:{...process.env,PORT:String(port),DATABASE_URL:'',COMMANDER_TEST_GUEST_MODE:'1'},stdio:['ignore','pipe','pipe','ipc']});
  let logs='',clockId=0;
  child.stdout.on('data',b=>logs+=b);
  child.stderr.on('data',b=>logs+=b);
