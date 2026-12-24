@@ -56,7 +56,8 @@ async function verifyCompactAuction(page){
  assert.equal(await page.locator('#game').evaluate(node=>node.classList.contains('auction-delivery-active')),false);
  for(const side of [0,1]){
   assert.equal(await page.locator('#player'+side).evaluate(node=>getComputedStyle(node).position),'relative','bidding keeps compact relative sidebars');
-  assert.equal(await page.locator(`#player${side} .auction-commander img`).evaluate(node=>getComputedStyle(node).height),page.viewportSize().width<=360?'38px':'44px','bidding keeps compact commander portraits');
+  assert.equal(await page.locator(`#player${side} .auction-commander`).count(),0,'bidding hides commander portraits');
+  assert.ok((await page.locator(`#player${side} .auction-player-heading .name`).innerText()).length>0,'player name remains visible');
  }
  assert.equal(await page.locator('.auction-deck-scene').evaluate(node=>getComputedStyle(node).maxWidth),'165px','bidding keeps compact hero composition');
  assert.equal(await page.locator('.auction-hero .card-art').evaluate(node=>getComputedStyle(node).height),'180px');
