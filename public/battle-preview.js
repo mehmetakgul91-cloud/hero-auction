@@ -1,3 +1,4 @@
+import {campaignResultCopy} from '/commander-campaign-ui.js';
 import {preloadMeleeSprite} from '/hero-melee-sprites.js';
 import {watchRoomDeparture} from '/room-return-window.js';
 import {mountCombinedPreparation} from '/combined-preparation.js';
@@ -812,6 +813,7 @@ function showVictoryChest(result){
   });
  }
  victoryChestPresentation.update(result);
+ if(result?.commanderCampaign)showBotSettlementStatus({...result,mode:'bot',entryPaid:true,matchId});
 }
 window.addEventListener('pagehide',resetVictoryChestPresentation);
 window.addEventListener('pagehide',()=>{arenaWeatherPageHidden=true;arenaWeather.clear();arenaSceneLayout.clear();});
@@ -1149,12 +1151,19 @@ function showBotSettlementStatus(data){
  if(data.mode!=='bot'||data.entryPaid!==true||leavingBattle)return;
  const matchId=auctionCode+':'+preparationMatchKey;
  if(data.matchId!==matchId)return;
+ const campaign=data.commanderCampaign;
+ const campaignCopy=campaignResultCopy(data.campaignReceipt,matchId);
+ if(campaign){
+  let element=$('campaign-settlement-status');if(!element){element=document.createElement('p');element.id='campaign-settlement-status';element.setAttribute('role','status');$('battle-summary')?.append(element);}
+  element.textContent=campaignCopy||'Sefer ödülü sunucuda doğrulanıyor…';
+  if(campaignCopy)window.dispatchEvent(new Event('hero:wallet-refresh'));
+ }
  const copy=botSettlementCopy(data.botSettlement,matchId,document.documentElement.lang==='en');
- if(!copy&&!data.botSettlementPending)return;
+ if(!copy&&!data.botSettlementPending&&(!campaign||campaignCopy))return;
  let note=$('bot-settlement-status');if(!note){note=document.createElement('p');note.id='bot-settlement-status';note.setAttribute('role','status');$('battle-summary')?.append(note);}
  note.textContent=copy||(document.documentElement.lang==='en'?'The server is confirming the final wallet receipt.':'Sunucu nihai cüzdan makbuzunu doğruluyor.');
  clearTimeout(botOutcomeTimer);botOutcomeTimer=null;
- if(copy){window.dispatchEvent(new Event('hero:wallet-refresh'));return;}
+ if(copy||campaignCopy){window.dispatchEvent(new Event('hero:wallet-refresh'));return;}
  const auth=localStorage.getItem('hero-auction-login');
  botOutcomeTimer=setTimeout(async()=>{
   if(leavingBattle||auctionCode+':'+preparationMatchKey!==matchId||localStorage.getItem('hero-auction-login')!==auth)return;
