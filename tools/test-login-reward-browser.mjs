@@ -69,16 +69,21 @@ try{
    if(url.pathname==='/api/bot'){entries.push(body);return route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:'Synthetic preview: no match created'})});}
    return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(result)});
   });
-  const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));await page.goto(origin,{waitUntil:'networkidle'});await page.locator('#home-play-tab').click();
-  const root=page.locator('#commander-campaign');await root.waitFor({state:'visible'});await root.locator('[data-campaign-open]').click();
+  const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));await page.goto(origin,{waitUntil:'networkidle'});await page.locator('#home-campaign-shortcut').waitFor({state:'visible'});
+  assert.equal(await page.locator('#home-play-panel').isVisible(),false);
+  await page.screenshot({path:path.join(artifacts,`campaign-home-${width}.png`)});
+  await page.locator('#home-campaign-shortcut').click();
+  const root=page.locator('#commander-campaign');await root.waitFor({state:'visible'});assert.equal(await root.locator('[data-campaign-open]').getAttribute('aria-expanded'),'true');
+  assert.equal(await page.locator('#home-campaign-shortcut').isVisible(),false);
   await root.locator('.campaign-boss').waitFor({state:'visible'});assert.equal(await root.locator('.campaign-stage').count(),10);assert.equal(await root.locator('.campaign-stage button:enabled').count(),2);
   assert.match(await root.locator('.campaign-boss').innerText(),/Demir Kale Muhafızı/);assert.match(await root.locator('.campaign-boss').innerText(),/1100 altın.*30 büyü tozu.*10 elmas/);
   assert.equal(entries.length,0);assert.equal(reads,1);
   const geometry=await root.evaluate(el=>({page:document.documentElement.scrollWidth,viewport:innerWidth,root:el.getBoundingClientRect().width,content:el.scrollWidth,client:el.clientWidth}));
   assert.ok(geometry.page<=geometry.viewport+1);assert.ok(geometry.content<=geometry.client+1);
-  await page.screenshot({path:path.join(artifacts,`commander-campaign-${width}.png`),fullPage:true});
-  const response=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/bot');await root.locator('.campaign-stage').nth(1).locator('button').click();assert.equal((await response).status(),409);
+  await page.screenshot({path:path.join(artifacts,`commander-campaign-${width}.png`),fullPage:false});
+  const response=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/bot');assert.match(await root.locator('[data-campaign-next-name]').textContent(),/2. Bölüm/);await root.locator('[data-campaign-continue]').click();assert.equal((await response).status(),409);
   assert.equal(entries.length,1);assert.equal(entries[0].authToken,identity.authToken);assert.equal(entries[0].commanderCampaignStage,2);assert.equal(entries[0].difficulty,'easy');assert.equal(entries[0].botTermsVersion,BOT_ECONOMY.version);assert.ok(entries[0].requestId);
+  await page.locator('#play-lobby-back').click();await page.locator('#home-campaign-shortcut').waitFor({state:'visible'});
   assert.deepEqual(errors,[],'Campaign enabled lobby must render without runtime errors');await context.close();
  }
  console.log('PASS commander campaign actual-app UI at320/390/1440: stage locks, boss bonus, signed stage-intent request, no wallet/match mutation; synthetic APIs only.');
