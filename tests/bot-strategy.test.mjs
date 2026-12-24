@@ -139,3 +139,19 @@ test('hard normal attacks stay useful against shields without starving ultimate 
  s.teams[0][0].hp=3;
  assert.deepEqual(chooseBotCast(s,'attack','hard',options),{ability:'normal'});
 });
+
+test('campaign bots bid on visible team needs, reserve credits, and react progressively without changing normal modes',async()=>{
+ const {campaignBotTactics}=await import('../bot-strategy.js');
+ assert.equal(campaignBotTactics(undefined),null);
+ assert.deepEqual([1,4,8].map(s=>campaignBotTactics(s).reactionMs),[2500,1500,750]);
+ const tank=battleRoster.find(h=>h.role==='tank');
+ const input={difficulty:'easy',campaignStage:1,card:{id:tank.id,rarity:'rare'},bot:{credits:20,team:[]},human:{credits:20,team:[]},round:0,topBid:3};
+ assert.equal(chooseBotBid(input,()=>.99),true,'campaign prioritizes a tank rather than random pass');
+ assert.equal(chooseBotBid({...input,campaignStage:null},()=>.99),false,'normal easy is unchanged');
+ assert.equal(chooseBotBid({...input,bot:{credits:10,team:[]}},()=>0),false,'reserve credits for empty slots');
+ assert.equal(chooseBotBid({...input,card:{...input.card,power:999},cards:[{power:1000}]},()=>.99),true,'never consult hidden information');
+ assert.equal(chooseBotCast(state(),'magic','easy',{now:2500,campaignStage:1})?.targetIds?.[0],'enemy-b');
+ assert.equal(chooseBotCast(state(),'magic','easy',{now:2499,campaignStage:1}),null);
+ assert.equal(chooseBotCast(state(),'magic','easy',{now:750,campaignStage:10})?.targetIds?.[0],'enemy-b');
+ assert.equal(chooseBotCast(state(),'magic','easy',{now:750}),null);
+});
