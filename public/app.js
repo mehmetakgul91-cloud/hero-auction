@@ -1,4 +1,4 @@
-import {createCommanderCampaignUI} from '/commander-campaign-ui.js';
+import {createCommanderCampaignUI} from '/commander-campaign-ui.js?v=campaign-entry-20261224';
 import {watchRoomDeparture} from '/room-return-window.js';
 import {createCampaignMeasurement} from '/campaign-measurement.js';
 import {roomResumePath} from '/room-resume.js';
@@ -419,7 +419,7 @@ function renderLobbyIdentity(){
  if($('account-avatar').getAttribute('src')!==portrait)$('account-avatar').src=portrait;
  if(chosen&&$('nav-commander-portrait').getAttribute('src')!==portrait)$('nav-commander-portrait').src=portrait;
 }
-const commanderCampaignUI=createCommanderCampaignUI({root:$('commander-campaign'),load:()=>post('/api/commander-campaign/progress',{}),play:stage=>enterBotGame('/api/bot',stage.difficulty,null,stage.id),identity:()=>({type:login?.type,token:login?.authToken})});
+const commanderCampaignUI=createCommanderCampaignUI({root:$('commander-campaign'),shortcut:$('home-campaign-shortcut'),navigate:()=>{if(homePlayPanel.hidden)homePlayTab.click();return !homePlayPanel.hidden;},load:()=>post('/api/commander-campaign/progress',{}),play:stage=>enterBotGame('/api/bot',stage.difficulty,null,stage.id),identity:()=>({type:login?.type,token:login?.authToken})});
 function applyLogin(){commanderCampaignUI.reset();campaignMeasurement.setLogin(login);auctionEmotes.update();auctionCommanderDialog.sync(signedIn()?room:null);roomChat.update();const walletChanged=headerWallet.setLogin(login);if(walletChanged&&signedIn())void refreshGold();storefrontUI.setLogin(login);dailyRewardOverlay.setLogin(login);if(room)storefrontUI.close();window.dispatchEvent?.(new Event('hero:login-changed'));roomInvitesUI.setLogin(login);roomInvitesUI.setRoom(room,session?.token);friendsUI.setLogin(login);friendsUI.setRoom(room);if(!room){cancelAwardFlights();tailReveal?.cancel();tailReveal=null;cancelAuctionReveal($('stage'));}const active=signedIn();if(!room)window.HeroPlatform?.gameplay(false);if(!room)window.HeroPlatform?.setRoom(null);const wallet=$('gold-wallet');if(wallet)wallet.hidden=!active;$('login-gate').hidden=active;$('home').hidden=!active||!!room;$('game').hidden=!active||!room;$('account-status').hidden=!active;$('google-logout').hidden=true;$('account-status').setAttribute('aria-expanded','false');if(active){$('name').value=login.user?.name||'Oyuncu';$('name').readOnly=login.type==='google'||login.type==='crazygames';}renderLobbyIdentity();commanderVisibility();}
 async function enterGuest(){try{const name=$('guest-name').value.trim()||'Oyuncu';const result=await post('/api/auth/guest',{name});login={type:'guest',user:result.user,authToken:result.authToken};localStorage.setItem('hero-auction-login',JSON.stringify(login));showGold(result.gold);applyLogin();void loadCommander();restoreGame()}catch(e){notify(e.message)}}
 $('guest-login').onclick=()=>window.HeroPlatform?startPlatform():enterGuest();
