@@ -97,10 +97,15 @@ try{
  await page.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
  await page.goto(base+'/');await page.locator('#guest-login').click();
  await page.locator('#commander-open-profile').click();
- await page.waitForSelector('#commander-onboarding:not([hidden])');
- const commanders=await page.evaluate(async()=>{const images=[...document.querySelectorAll('#commander-onboarding-options img')];await Promise.all(images.map(i=>i.decode()));return images.map(i=>({url:new URL(i.src).pathname,width:i.naturalWidth,height:i.naturalHeight}));});
- assert.equal(commanders.length,4);assert.ok(commanders.every(i=>i.url.includes('/images/optimized/')&&i.width===1024&&i.height===1536));
- await page.screenshot({path:shots+'/commander-onboarding.png'});results.push({kind:'onboarding',optimizedCommanders:4});await context.close();
+ await page.waitForSelector('#commander-profile:not([hidden])');
+ const commanders=[];
+ for(const id of ['attack','defense','magic','support']){
+  await page.locator('#commander-branch-nodes [data-branch="'+id+'"]').click();
+  const art=await page.locator('#commander-active-portrait').evaluate(async img=>{await img.decode();return {url:new URL(img.src).pathname,width:img.naturalWidth,height:img.naturalHeight};});
+  assert.ok(art.url.includes('/images/optimized/commander-'+id+'.')&&art.width===1024&&art.height===1536,JSON.stringify(art));commanders.push(art);
+ }
+ assert.equal(new Set(commanders.map(i=>i.url)).size,4);
+ await page.screenshot({path:shots+'/commander-development.png'});results.push({kind:'development',optimizedCommanders:4});await context.close();
  await writeFile(shots+'/results.json',JSON.stringify({browser:browser.version(),results},null,2)+'\n');
  console.log(JSON.stringify({browser:browser.version(),results},null,2));
 }finally{
