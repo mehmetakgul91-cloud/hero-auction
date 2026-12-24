@@ -74,13 +74,13 @@ test('OFF quote preserves gold-only upgrade and does not expose a pretend diamon
  assert.equal(view.diamondsEnabled,false);assert.equal(view.requestIdRequired,false);assert.equal(view.purchaseAvailable,false);
  assert.deepEqual(view.branches.attack,{currentLevel:20,nextLevel:21,cap:40,gold:7668,diamonds:0,requiresDiamonds:false,canUpgrade:true,reason:null});
 });
-test('quotes cover threshold, missing prices, insufficient currencies and preserved side caps',()=>{
+test('quotes cover threshold, missing prices, insufficient currencies and same cap for all branches',()=>{
  const quote=(profile,gold,diamonds,policy=enabled)=>commanderProgression(profile,{gold,diamonds},policy).branches;
  assert.equal(quote(profileAt(19),6390,0).attack.diamonds,0);
  assert.equal(quote(profileAt(20),7668,0).attack.reason,'insufficient_diamonds');
  assert.equal(quote(profileAt(20),7667,10).attack.reason,'insufficient_gold');
  assert.equal(quote(profileAt(20),7668,10).attack.canUpgrade,true);
- assert.equal(quote(profileAt(20),7668,10).defense.reason,'maximum_level');
+ assert.equal(quote(profileAt(20),7668,10).defense.canUpgrade,true);
  assert.equal(quote(profileAt(40),7668,10).attack.nextLevel,null);
  assert.equal(quote(profileAt(20),100000,1000,createDiamondPolicy({HERO_DIAMONDS_ENABLED:'1'},null)).attack.reason,'pricing_unavailable');
  for(const diamonds of [-1,1.5,NaN,Infinity,2147483648])assert.throws(()=>quote(profileAt(),100000,diamonds));
@@ -132,7 +132,8 @@ test('grandfathered 21–40 levels and other branches are never reset or retroch
  assert.equal(commanderStatBonus(profileAt(40),'attack'),.2);
 });
 test('side branch caps, missing profiles, malformed balances and requests fail without debit',async()=>{
- const capped=fixture();await assert.rejects(capped.run(request({stat:'defense'})),e=>e.status===409);assert.equal(capped.state.diamonds,1000);
+ const capped=fixture({profile:profileAt(40)});await assert.rejects(capped.run(request({stat:'defense',expectedCurrentLevel:39})),e=>e.status===409);assert.equal(capped.state.diamonds,1000);
+ const independent=fixture();const upgraded=await independent.run(request({stat:'defense',commanderId:'attack'}));assert.equal(upgraded.profile.levels.defense,21);assert.equal(upgraded.profile.commanderId,'attack');
  for(const profile of [null]){const f=fixture({profile});await assert.rejects(f.run(),e=>e.status===409);assert.equal(f.state.diamonds,1000)}
  for(const value of [-1,1.5,NaN,2147483648]){const f=fixture({diamonds:value});await assert.rejects(f.run(),e=>e.status===503);assert.equal(f.state.gold,1000000)}
  for(const change of [{requestId:'tiny'},{requestId:null},{expectedCurrentLevel:20.5},{commanderId:'unknown'},{stat:'__proto__'}]){const f=fixture();await assert.rejects(f.run(request(change)),e=>e.status===400);assert.equal(f.sql.length,0)}
