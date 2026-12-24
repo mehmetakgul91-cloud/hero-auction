@@ -1,4 +1,4 @@
-import {createCommanderCampaignUI} from '/commander-campaign-ui.js?v=campaign-entry-20261224';
+import {createCommanderCampaignUI} from '/commander-campaign-ui.js?v=iron-map-20261225';
 import {watchRoomDeparture} from '/room-return-window.js';
 import {createCampaignMeasurement} from '/campaign-measurement.js';
 import {roomResumePath} from '/room-resume.js';
