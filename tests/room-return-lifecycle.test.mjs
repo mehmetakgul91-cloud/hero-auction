@@ -23,7 +23,7 @@ function harness(){
  context.signedIn=()=>Boolean(context.login?.authToken);context.loadCommander=()=>{};
  vm.runInContext(app.slice(app.indexOf('async function syncRoomSnapshot('),app.indexOf('// Guard reconnects')),context);
  const visibility=app.indexOf("document.addEventListener('visibilitychange'");
- vm.runInContext(app.slice(visibility,app.indexOf('// PokeAPI species',visibility)),context);
+ vm.runInContext(app.slice(visibility,app.indexOf('async function act(',visibility)),context);
  const pageshow=app.indexOf("window.addEventListener('pageshow',event=>");
  vm.runInContext(app.slice(pageshow,app.indexOf('\n',pageshow)),context);
  return{context,current,previous,shown,notices,stored,listeners,resolve:value=>resolve(value),reject:error=>reject(error),counts:()=>({closed,cancelled,home})};

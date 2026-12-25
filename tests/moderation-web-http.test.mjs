@@ -11,10 +11,9 @@ test('web moderation end-to-end: report receipts, block protections, admin isola
    assert.match(html,/<details id="support-menu" class="support-menu">/);
    assert.match(html,/id="support-moderation"/);
   }
-  for(const prefix of ['', '/crazygames'])for(const asset of ['/support-menu.js','/support-menu.css','/account-popover.js','/music-credits.html']){
+  for(const prefix of ['', '/crazygames'])for(const asset of ['/support-menu.js','/support-menu.css','/account-popover.js']){
    const response=await fetch(base+prefix+asset);assert.equal(response.status,200,prefix+asset);
    const text=await response.text();assert.ok(text.length>100,prefix+asset);
-   if(asset==='/music-credits.html')for(const retained of ['HitCtrl','Kevin MacLeod','William Hector','CC BY 3.0','CC BY 4.0','Changes'])assert.ok(text.includes(retained),retained);
   }
   for(const page of ['/crazygames/','/crazygames/battle-preview.html'])assert.doesNotMatch(await(await fetch(base+page)).text(),/moderation\.(?:js|css)/);
   await post('/api/moderation/report',{},401);await post('/api/moderation/block',{},401);await post('/api/auth/guest',{name:'fuck'},400);

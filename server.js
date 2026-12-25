@@ -31,7 +31,6 @@ import {chooseBotBid,chooseBotFormation,chooseBotCommander,chooseBotCast,createB
 import {selectAuctionCards,rarityForPower} from './auction-card-pool.js';
 import {auctionRevealSnapshot,recordTailAward} from './auction-reveal-events.js';
 import {crazyGamesSource} from './crazygames-build.js';
-import {serveStaticAudio} from './static-audio.js';
 import {verifyCrazyGamesToken} from './crazygames-auth.js';
 import http from 'node:http';
 import {createFriendsService} from './friends-service.js';
@@ -43,6 +42,7 @@ import crypto from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 import pg from 'pg';
+import {serveStaticAsset} from './static-assets.js';
 import {simulateRosterBattle,battleRoster} from './battle-roster.js';
 import {createCommanderProfile,validateCommanderProfile,resolveCommander,previewCommanderUpgrade,commanderLevelCap,commanderUpgradeCost,COMMANDER_STATS} from './arena-commanders.js';
 import {auctionRoomToBattleState,prepareBattleTeams} from './battle-match.js';
@@ -1746,7 +1746,7 @@ if(req.method==='GET'&&url.pathname==='/api/arena-3d-demo'){
 }
 if(req.method==='GET'&&url.pathname.startsWith('/vendor/three-0.186.1/')){
  const name=url.pathname.slice('/vendor/three-0.186.1/'.length);
- const allowed={'three.module.js':'build/three.module.js','three.core.js':'build/three.core.js','addons/loaders/GLTFLoader.js':'examples/jsm/loaders/GLTFLoader.js','addons/utils/BufferGeometryUtils.js':'examples/jsm/utils/BufferGeometryUtils.js','addons/utils/SkeletonUtils.js':'examples/jsm/utils/SkeletonUtils.js'};
+ const allowed={'three.module.js':'build/three.module.js','three.core.js':'build/three.core.js','addons/environments/RoomEnvironment.js':'examples/jsm/environments/RoomEnvironment.js','addons/loaders/GLTFLoader.js':'examples/jsm/loaders/GLTFLoader.js','addons/utils/BufferGeometryUtils.js':'examples/jsm/utils/BufferGeometryUtils.js','addons/utils/SkeletonUtils.js':'examples/jsm/utils/SkeletonUtils.js'};
  if(!Object.hasOwn(allowed,name))return send(404,{error:'Bulunamadı'});
  if(!threeAssetCache.has(name)){const raw=fs.readFileSync(path.join(root,'node_modules/three',allowed[name]));threeAssetCache.set(name,{raw,gzip:gzipSync(raw)});}
  const gzip=/\bgzip\b/.test(req.headers['accept-encoding']||'');
@@ -1757,14 +1757,14 @@ if(req.method==='GET'&&url.pathname==='/api/battle-preview'){
  // Fixed public demo teams. This endpoint never accesses rooms, accounts or wallets.
  const idsA=["original:01", "original:02", "original:03", "original:04", "original:05"];
  const idsB=["original:06", "original:07", "original:08", "original:09", "original:10"];
- const roles=['tank','fighter','energy'];
+ const roles=['tank','fighter','energy','assassin','support'];
  const selected=String(url.searchParams.get('roles')||'').split(',');
  if(selected.length!==5||selected.some(role=>!roles.includes(role)))return send(400,{error:'Beş geçerli rol seçilmelidir.'});
  const positions=String(url.searchParams.get('positions')||'0,1,2,3,4').split(',').map(Number);
  if(positions.length!==5||new Set(positions).size!==5||positions.some(n=>!Number.isInteger(n)||n<0||n>4))return send(400,{error:'Beş farklı yuva seçilmelidir.'});
  const cards=(ids,custom)=>ids.map((id,i)=>({id,power:stablePower(id),...(custom?{role:selected[i]}:{})}));
  const chosen=cards(idsA,true);
- const laneParam=String(url.searchParams.get('lanes')||'front,front,back,back,back').split(',');if(laneParam.length!==5||laneParam.some(l=>l!=='front'&&l!=='back'))return send(400,{error:'Geçersiz saf'});const ordered=positions.map((heroIndex,i)=>({...chosen[heroIndex],lane:laneParam[i],role:laneParam[i]==='back'?'energy':selected[i]}));
+ const laneParam=String(url.searchParams.get('lanes')||'front,front,back,back,back').split(',');if(laneParam.length!==5||laneParam.some(l=>l!=='front'&&l!=='back'))return send(400,{error:'Geçersiz saf'});const ordered=positions.map((heroIndex,i)=>({...chosen[heroIndex],lane:laneParam[i],role:selected[i]}));
  const result=simulateRosterBattle(ordered,cards(idsB,false),{seed:'hero-auction-preview-v1'});
  return send(200,{demo:true,winner:result.winner,rounds:result.rounds,teams:result.teams,initialShields:result.initialShields,log:result.log});
 }
@@ -1795,19 +1795,17 @@ if(req.method==='GET'&&url.pathname==='/api/online'){
 }
 if(req.method==='GET'&&url.pathname==='/api/info')return send(200,{matchCommanderSelection:1,commanderCampaign:{available:commanderCampaignAvailable(),version:CAMPAIGN_VERSION},campaignMeasurement:{enabled:campaignPolicy.enabled&&campaignStorageReady,campaigns:campaignPolicy.enabled&&campaignStorageReady?campaignPolicy.campaigns:[]},botEconomy:{...BOT_ECONOMY,available:botEconomyReady&&magicDustPolicy.enabled&&!previewGuestMode&&!paidEntryMaintenance.isPaused()},playerAnalytics:{enabled:playerAnalyticsPolicy.enabled&&playerAnalyticsStorageReady,retentionDays:playerAnalyticsPolicy.retentionDays},catalogueCount:catalogue.size,paidMatches:{paused:paidEntryMaintenance.isPaused()},victoryChests:{enabled:victoryChestPolicy.enabled,available:victoryChestPolicy.enabled&&victoryChestStorageReady&&victoryChestCreditHealthy,goldOptions:victoryChestPolicy.config?.gold||[],goldWeights:victoryChestPolicy.config?.goldWeights||[],magicDustOptions:victoryChestPolicy.config?.magicDust||[],magicDustChance:(victoryChestPolicy.config?.magicDustChance??0)/100,diamondChance:(victoryChestPolicy.config?.diamondChance??0)/100},counts:Object.fromEntries(['original'].map(k=>[k,[...catalogue.values()].filter(x=>x.universe===k).length]))});
 if(req.method==='POST'&&url.pathname.startsWith('/api/')){let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>12000)error('İstek çok büyük.')}let body;try{body=JSON.parse(raw)}catch{error('Geçersiz JSON')}return send(200,await api(url.pathname,body,req))}
-const audioHead=req.method==='HEAD'&&path.extname(decodeURIComponent(url.pathname)).toLowerCase()==='.mp3';
-if((req.method==='GET'||audioHead)&&(url.pathname==='/crazygames'||url.pathname.startsWith('/crazygames/'))){
+if(req.method==='GET'&&(url.pathname==='/crazygames'||url.pathname.startsWith('/crazygames/'))){
  if(url.pathname==='/crazygames'){res.writeHead(302,{Location:'/crazygames/'});res.end();return}
  const relative=decodeURIComponent(url.pathname.slice('/crazygames/'.length))||'index.html';
  // Public game assets only; admin and development screens are not submission pages.
  if(/(?:^|\/)(?:admin|commander-training)(?:\.|$)/.test(relative))return send(404,{error:'Bulunamadı'});
  const file=path.resolve(root,'public',relative==='privacy'?'privacy.html':relative);
  if(!file.startsWith(path.join(root,'public')+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return send(404,{error:'Bulunamadı'});
- const ext=path.extname(file);if(ext.toLowerCase()==='.mp3')return serveStaticAudio(req,res,file);
- res.writeHead(200,{'Content-Type':mime[ext]||'application/octet-stream','Cache-Control':arenaDecorativeCacheControl(path.relative(path.join(root,'public'),file))});
- if(ext==='.html'||ext==='.js')res.end(crazyGamesSource(fs.readFileSync(file,'utf8'),ext));else fs.createReadStream(file).pipe(res);return;
+ const ext=path.extname(file);
+ await serveStaticAsset(req,res,file,{ext,type:mime[ext]||'application/octet-stream',cacheControl:arenaDecorativeCacheControl(path.relative(path.join(root,'public'),file)),variant:'crazygames',transform:ext==='.html'||ext==='.js'?source=>crazyGamesSource(source,ext):null});return;
 }
-if(req.method==='GET'||audioHead){const staticPath=url.pathname==='/'?'index.html':url.pathname==='/privacy'?'privacy.html':url.pathname==='/admin'?'admin.html':decodeURIComponent(url.pathname);const file=path.join(root,'public',staticPath);if(!file.startsWith(path.join(root,'public')+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return send(404,{error:'Bulunamadı'});if(path.extname(file).toLowerCase()==='.mp3')return serveStaticAudio(req,res,file);res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','Cache-Control':arenaDecorativeCacheControl(path.relative(path.join(root,'public'),file))});fs.createReadStream(file).pipe(res);return}send(405,{error:'İzin verilmeyen yöntem'});}catch(e){send(e.status||500,{error:e.status?e.message:'Sunucu hatası'})}});
+if(req.method==='GET'){const staticPath=url.pathname==='/'?'index.html':url.pathname==='/privacy'?'privacy.html':url.pathname==='/admin'?'admin.html':decodeURIComponent(url.pathname);const file=path.join(root,'public',staticPath);if(!file.startsWith(path.join(root,'public')+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return send(404,{error:'Bulunamadı'});const ext=path.extname(file);if(staticPath==='admin.html'||staticPath==='/admin.html')res.setHeader('Content-Security-Policy',"frame-ancestors 'none'");await serveStaticAsset(req,res,file,{ext,type:mime[ext]||'application/octet-stream',cacheControl:arenaDecorativeCacheControl(path.relative(path.join(root,'public'),file))});return}send(405,{error:'İzin verilmeyen yöntem'});}catch(e){if(res.headersSent){res.destroy();return}send(e.status||500,{error:e.status?e.message:'Sunucu hatası'})}});
 // Arena exemption applies to inactivity, not indefinite storage of a completed
 // match. Retire only terminal rooms after the existing 24-hour retention window,
 // and never remove evidence while a result or persistence operation is pending.

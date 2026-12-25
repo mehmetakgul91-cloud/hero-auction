@@ -56,7 +56,7 @@ test('web and portal documents have one closed support entry with static reachab
   for(const html of [original,crazyGamesSource(original,'.html')]){
    assert.equal((html.match(/id="support-menu"/g)||[]).length,1);assert.match(html,/<details id="support-menu" class="support-menu">/);
    assert.match(html,/<summary id="support-menu-trigger">Yardım \/ (?:Bildir|Bilgi)<\/summary>/);
-   assert.match(html,/<div class="support-menu-content"><a href="\/(?:crazygames\/)?music-credits.html" target="_blank" rel="noopener">♫ Müzik kredileri<\/a>/);
+   assert.doesNotMatch(html,/music-credits|Müzik kredileri/);
    assert.match(html,/src="\/(?:crazygames\/)?support-menu.js"/);assert.match(html,/href="\/support-menu.css"/);
    assert.doesNotMatch(html,/arena-audio-credits|Güvenlik · Engelle \/ Şikâyet et/);
   }

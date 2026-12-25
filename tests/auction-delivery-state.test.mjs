@@ -84,7 +84,7 @@ test('background final snapshot preserves unseen cards until visible instead of 
  await h.queues[0].options.startAfter;h.queues[0].options.onArrive(done.tailAwards[0]);
  const listeners={},requests=[];let resume;h.context.document.addEventListener=(name,fn)=>listeners[name]=fn;
  h.context.syncRoomSnapshot=options=>{requests.push(options);return new Promise(resolve=>{resume=()=>{h.context.show({...done});resolve();};});};
- const start=app.indexOf("document.addEventListener('visibilitychange'"),end=app.indexOf('\n// PokeAPI species',start);vm.runInContext(app.slice(start,end),h.context);
+ const start=app.indexOf("document.addEventListener('visibilitychange'"),end=app.indexOf('\nasync function act(',start);vm.runInContext(app.slice(start,end),h.context);
  h.context.document.hidden=true;listeners.visibilitychange();assert.equal(h.context.tailReveal,null);
  h.context.document.hidden=false;listeners.visibilitychange();assert.equal(h.queues.length,1,'do not replay a cached snapshot before the server responds');assert.equal(requests.length,1);assert.equal(requests[0].force,true);
  resume();await Promise.resolve();assert.equal(h.queues.length,2);assert.deepEqual(h.queues[1].items,[done.tailAwards[1]]);
@@ -129,7 +129,7 @@ function coldRestoreHarness(recovery,{receipts=createTailReceipts(),hidden=false
  const restoreStart=app.indexOf('async function readSavedRoom()'),restoreEnd=app.indexOf('const homePlayTab=',restoreStart);
  const saveStart=app.indexOf('function save('),saveEnd=app.indexOf('// Guard reconnects',saveStart);
  const showStart=app.indexOf('function showCancelledRoom('),showEnd=app.indexOf('// Recover game progress',showStart);
- const visibilityStart=app.indexOf("document.addEventListener('visibilitychange'"),visibilityEnd=app.indexOf('// PokeAPI species',visibilityStart);
+ const visibilityStart=app.indexOf("document.addEventListener('visibilitychange'"),visibilityEnd=app.indexOf('async function act(',visibilityStart);
  for(const source of [app.slice(restoreStart,restoreEnd),app.slice(saveStart,saveEnd),app.slice(showStart,showEnd),app.slice(visibilityStart,visibilityEnd)])vm.runInContext(source,h.context);
  return {...h,calls,memory,listeners,requests};
 }

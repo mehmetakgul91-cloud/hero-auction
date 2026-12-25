@@ -64,7 +64,7 @@ test('Play artwork is served intact by normal web and CrazyGames routes',{timeou
    const response=await fetch(origin+prefix+source);
    assert.equal(response.status,200,prefix+' artwork route');
    assert.equal(response.headers.get('content-type'),'image/webp');
-   assert.equal(response.headers.get('cache-control'),'no-store','new menu artwork does not broaden immutable cache allowlists');
+   assert.equal(response.headers.get('cache-control'),'no-cache','new menu artwork does not broaden immutable cache allowlists');
    assert.deepEqual(Buffer.from(await response.arrayBuffer()),read('public'+source));
    const page=await fetch(origin+prefix+'/');assert.equal(page.status,200);
    const pageHtml=await page.text();assert.ok(pageHtml.includes('home-play-arena.da9037bd905f1998.webp'));assert.ok(pageHtml.includes('lobby-chrome.css?v=lobby-scenes-20261113'));

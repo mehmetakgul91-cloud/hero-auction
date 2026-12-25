@@ -734,9 +734,6 @@ document.addEventListener('visibilitychange',()=>{
  // Verify before replaying a cached final, even when the revision is unchanged.
  void syncRoomSnapshot({force:true}).catch(()=>{});
 });
-// PokeAPI species are indexed by national Pokédex number; name mapping is loaded lazily.
-let pokeMap={};async function loadPokeMap(){try{const r=await fetch('https://pokeapi.co/api/v2/pokemon-species?limit=1025');const j=await r.json();j.results.forEach((x,i)=>pokeMap[x.name.replaceAll('-',' ').toLowerCase()]=i+1);if(room)show(room)}catch{}}
-function pokemonId(name){return pokeMap[name.toLowerCase()]||null}
 async function act(url,extra){const current=session,auth=login?.authToken;try{const j=await post(url,{...current,...extra});if(session===current&&login?.authToken===auth)show(j.room)}catch(e){if(session===current&&login?.authToken===auth)notify(e.message)}}
 
 $('create').onclick=async()=>{if(!await validateLogin())return;try{const j=await post('/api/create',{...gameIdentity(),name:$('name').value,universe:world});save(j.token,j.room)}catch(e){notify(e.message)}};
@@ -848,7 +845,7 @@ window.addEventListener('hero:platform-auth',()=>{
 });
 // End CrazyGames session bridge.
 
-(async()=>{try{const r=await fetch('/api/info');const j=await r.json();campaignMeasurement.configure(r.ok?j.campaignMeasurement:null);playerSessionTracker.setEnabled(r.ok&&j.playerAnalytics?.enabled===true);renderLobbyEconomy(j.victoryChests);botEconomyCapability=j.botEconomy;commanderCampaignUI.setCapability(j.commanderCampaign);renderBotEconomy();$('catalogue').textContent=`Şu anda ${j.catalogueCount} özgün kahraman hazır`;}catch{campaignMeasurement.configure(null);commanderCampaignUI.setCapability(null);renderLobbyEconomy(null);renderBotEconomy()}if(window.HeroPlatform)await startPlatform();else await restoreGame();loadPokeMap();refreshOnline()})();
+(async()=>{try{const r=await fetch('/api/info');const j=await r.json();campaignMeasurement.configure(r.ok?j.campaignMeasurement:null);playerSessionTracker.setEnabled(r.ok&&j.playerAnalytics?.enabled===true);renderLobbyEconomy(j.victoryChests);botEconomyCapability=j.botEconomy;commanderCampaignUI.setCapability(j.commanderCampaign);renderBotEconomy();$('catalogue').textContent=`Şu anda ${j.catalogueCount} özgün kahraman hazır`;}catch{campaignMeasurement.configure(null);commanderCampaignUI.setCapability(null);renderLobbyEconomy(null);renderBotEconomy()}if(window.HeroPlatform)await startPlatform();else await restoreGame();refreshOnline()})();
 
 async function loadHeroInfo(card){
  const key=card.universe+':'+card.name;

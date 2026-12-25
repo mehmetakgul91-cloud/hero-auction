@@ -46,7 +46,7 @@ function fixture({auctionMode=false,initiallyVisible=false,fetchImpl=null,render
   arenaTeamRenderer:{reset:()=>calls.push('reset-renderer')},arenaWeather:{clear:()=>calls.push('clear-weather')},arenaSceneLayout:{clear:()=>calls.push('clear-layout')},
   arenaTheme:{apply(value,key){calls.push('theme');context.appliedTheme={value,key};}},renderArenaCommanderMatchup:profiles=>{calls.push('matchup');context.profiles=profiles},
   createBattleReplayHealth:()=>({apply:entry=>entry,statusSnapshot:()=>[],finish:()=>calls.push('finish-replay-health')}),
-  startArenaClock:()=>calls.push('start-clock'),startArenaMusic:()=>calls.push('music'),
+  startArenaClock:()=>calls.push('start-clock'),arenaFinale:{clear(){}},lastDefeatedCard:null,
   refreshArenaViewport(){calls.push('fit');refreshArenaViewport({document});},
   render(){calls.push('render');assert.equal(node('battle-arena').hidden,false);assert.equal(node('arena-score').hidden,false);assert.ok(classes.has('arena-fit'));assert.equal(properties.get('--arena-viewport-height'),'700px');assert.equal(context.arenaWeatherReady,true);if(renderError)throw Error('render failed');},
   mountCommanderDock:()=>calls.push('dock'),requestArenaWakeLock:()=>calls.push('wake'),revealArenaAudio:()=>calls.push('audio'),startReplay:()=>calls.push('replay'),renderBoard:()=>calls.push('board'),startPreparation:()=>calls.push('prepare'),

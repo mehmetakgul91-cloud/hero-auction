@@ -1,5 +1,6 @@
 import {heroHealthMeter} from './hero-health-meter.js';
 import * as T from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {createHeroModel,createBoard,homePosition} from './arena-3d-models.js';
 import {primaryAction,snapshotChanges} from './arena-3d-timeline.js';
 import {SoftwareArenaRenderer} from './arena-3d-software.js';
@@ -7,6 +8,20 @@ import {heroCombatPresentation,stationaryArenaAction} from './hero-combat-presen
 import {arenaRigState} from './arena-3d-rig.js';
 
 const ease=t=>t*t*(3-2*t),clamp=T.MathUtils.clamp;
+// Procedural marble: soft clouding plus thin warped veins, no image download.
+function marbleTexture(seed){
+ const size=256,data=new Uint8Array(size*size*4);
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const u=x/size*6.283,v=y/size*6.283;
+  const warp=Math.sin(u*2+seed)+Math.sin(v*3+seed*2)+.5*Math.sin((u+v)*5+seed)+.25*Math.sin((u*2-v)*11);
+  const vein=Math.pow(1-Math.abs(Math.sin((u+v*2)+warp*1.6)),10);
+  const grain=((x*73+y*151+seed*31)%17)-8;
+  const shade=Math.max(0,Math.min(255,232+warp*7-vein*75+grain*.7));
+  data.set([shade,shade,Math.min(255,shade+4),255],(y*size+x)*4);
+ }
+ const texture=new T.DataTexture(data,size,size);texture.colorSpace=T.SRGBColorSpace;texture.magFilter=T.LinearFilter;texture.minFilter=T.LinearMipmapLinearFilter;texture.generateMipmaps=true;texture.needsUpdate=true;
+ return texture;
+}
 export class Arena3dScene{
  constructor(canvas,labelLayer,floatLayer,onSelect){
   this.canvas=canvas;this.labelLayer=labelLayer;this.floatLayer=floatLayer;this.onSelect=onSelect;
@@ -16,15 +31,40 @@ export class Arena3dScene{
   this.renderer=context?new T.WebGLRenderer({canvas,context,antialias:true,alpha:false}):new SoftwareArenaRenderer(canvas);
   if(this.renderer.isSoftwareRenderer)this.economy=true;
   this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
-  this.renderer.setClearColor(0x0a1420);this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.25;
+  this.renderer.setClearColor(0x0a1420);this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.1;
   this.scene=new T.Scene();this.scene.fog=new T.Fog(0x0a1420,30,70);
   this.camera=new T.OrthographicCamera(-6,6,6,-6,.1,100);
-  this.scene.add(new T.HemisphereLight(0xc1dcf5,0x263748,2));
+  if(!this.renderer.isSoftwareRenderer){
+   const pmrem=new T.PMREMGenerator(this.renderer),room=new RoomEnvironment();
+   this.environment=pmrem.fromScene(room,.04);this.scene.environment=this.environment.texture;this.scene.environmentIntensity=.55;
+   room.dispose();pmrem.dispose();
+  }
+  this.scene.add(new T.HemisphereLight(0xc1dcf5,0x263748,this.environment?1.1:2));
   this.sun=new T.DirectionalLight(0xffe1b3,3.1);this.sun.position.set(-5,12,8);this.sun.castShadow=true;
   Object.assign(this.sun.shadow.camera,{left:-8,right:8,top:8,bottom:-8,near:.5,far:35});
-  this.sun.shadow.mapSize.set(1024,1024);this.sun.shadow.bias=-.002;this.sun.shadow.normalBias=.03;this.scene.add(this.sun);
+  this.sun.shadow.mapSize.setScalar(window.innerWidth<680?512:1024);this.sun.shadow.bias=-.002;this.sun.shadow.normalBias=.03;this.scene.add(this.sun);
   const fill=new T.DirectionalLight(0x77a9f1,1.4);fill.position.set(6,5,-7);this.scene.add(fill);
-  createBoard(this.scene);
+  const board=createBoard(this.scene);
+  if(!this.renderer.isSoftwareRenderer){
+   const tiles=board.children.filter(c=>c.userData.softwareLayer===-1),maps=[marbleTexture(1),marbleTexture(7)];
+   const stones=[0xd9d4ca,0x8f95a0].map((color,i)=>new T.MeshStandardMaterial({color,map:maps[i],roughness:.28,metalness:.05}));
+   tiles.forEach(tile=>{tile.material=stones[tile.material.color.getHex()===0x243544?1:0];});
+  }
+  this.shake=0;this.flames=[];this.embers=null;
+  if(!this.renderer.isSoftwareRenderer&&!this.reduced){
+   const points=new Float32Array(90*3);
+   for(let i=0;i<90;i++)points.set([((i*37)%97)/97*9.4-4.7,((i*53)%89)/89*3,((i*71)%83)/83*10.2-5.1],i*3);
+   const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(points,3));
+   this.embers=new T.Points(geometry,new T.PointsMaterial({color:0xffb45c,size:3,sizeAttenuation:false,transparent:true,opacity:.7,depthWrite:false,blending:T.AdditiveBlending}));
+   this.scene.add(this.embers);
+  }
+  if(!this.renderer.isSoftwareRenderer)for(const x of [-4.7,4.7])for(const z of [-5.1,5.1]){
+   const post=new T.Mesh(new T.CylinderGeometry(.08,.14,1.1,8),new T.MeshStandardMaterial({color:0x2b2f36,metalness:.8,roughness:.4}));post.position.set(x,.4,z);post.castShadow=true;
+   const flame=new T.Mesh(new T.ConeGeometry(.16,.5,8),new T.MeshBasicMaterial({color:0xffa63d}));flame.position.set(x,1.2,z);
+   this.scene.add(post,flame);
+   const light=window.innerWidth<680?null:new T.PointLight(0xff8a30,6,5);if(light){light.position.set(x,1.4,z);this.scene.add(light);}
+   this.flames.push({flame,light});
+  }
   this.raycaster=new T.Raycaster();this.pointer=new T.Vector2();
   this.click=event=>{
    const rect=canvas.getBoundingClientRect();this.pointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);
@@ -39,7 +79,7 @@ export class Arena3dScene{
  resize(){
   const {width,height}=this.canvas.parentElement.getBoundingClientRect();if(!width||!height)return;
   this.width=width;this.height=height;this.renderer.setSize(width,height,false);
-  this.mobile=width<680;this.renderer.shadowMap.enabled=!this.mobile&&!this.economy;this.renderer.shadowMap.type=T.PCFSoftShadowMap;
+  this.mobile=width<680;this.renderer.shadowMap.enabled=!this.economy;this.renderer.shadowMap.type=T.PCFSoftShadowMap;
   this.camera.position.set(this.angle?0:6,14,18);this.camera.lookAt(0,.55,0);this.camera.updateMatrixWorld();
   let mx=0,my=0;for(const x of [-4.6,4.6])for(const z of [-5,5])for(const y of [0,2.2]){
    const p=new T.Vector3(x,y,z).applyMatrix4(this.camera.matrixWorldInverse);mx=Math.max(mx,Math.abs(p.x));my=Math.max(my,Math.abs(p.y));
@@ -97,7 +137,7 @@ export class Arena3dScene{
    if(change.hp)this.float(m,(change.hp>0?'+':'−')+Math.abs(change.hp),change.hp>0?'ŞİFA':'',color);
    else if(change.shield>0)this.float(m,'+'+change.shield,'KALKAN',color);
    this.pulse(m.root.position,color,change.hp>0||change.shield>0);
-   if(change.hp<0){m.hitAt=this.time;this.sparks(m.root.position,color,6);}
+   if(change.hp<0){this.shake=this.reduced?0:.25;m.hitAt=this.time;this.sparks(m.root.position,color,10);this.slash?.(m.root.position);}
    if(change.died){m.deathAt=this.time;this.soul(m);}
   }
   const commander=frame.events.some(e=>String(e.actor).startsWith('commander:'));
@@ -121,6 +161,12 @@ export class Arena3dScene{
    mesh.position.copy(position);this.scene.add(mesh);
    this.effects.push({age:0,life:.65,mesh,update:t=>{mesh.position.set(position.x+Math.cos(angle)*t*.7,position.y+1+t*.6-t*t,position.z+Math.sin(angle)*t*.7);mesh.material.opacity=1-t;mesh.rotation.y=t*8;}});
   }
+ }
+ slash(position){
+  if(this.reduced)return;
+  const mesh=new T.Mesh(new T.RingGeometry(.45,.62,24,1,0,Math.PI*.9),new T.MeshBasicMaterial({color:0xfff1d0,transparent:true,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending}));
+  mesh.position.copy(position);mesh.position.y=1.1;mesh.quaternion.copy(this.camera.quaternion);this.scene.add(mesh);
+  this.effects.push({age:0,life:.28,mesh,update:t=>{mesh.rotateZ(-.22*(1-t));mesh.scale.setScalar(.7+t*.8);mesh.material.opacity=1-t;}});
  }
  soul(model){
   const mesh=new T.Mesh(new T.OctahedronGeometry(.16),new T.MeshBasicMaterial({color:0xc5e6f4,transparent:true,opacity:.8,depthWrite:false}));
@@ -172,7 +218,16 @@ export class Arena3dScene{
   });
   for(const e of [...this.effects]){if(advance)e.age+=dt;const t=clamp(e.age/e.life,0,1);e.update(t);if(t>=1){this.removeEffect(e);this.effects.splice(this.effects.indexOf(e),1);}}
   this.models.forEach(m=>{const pos=m.root.position.clone();pos.y+=2.1;const p=this.project(pos);m.label.style.transform=`translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;});
+  this.flames?.forEach(({flame,light},i)=>{const f=this.reduced?1:1+Math.sin(this.time*11+i*2)*.12+Math.sin(this.time*23+i)*.07;flame.scale.set(1,f,1);if(light)light.intensity=6*f;});
+  if(this.embers&&advance){
+   const points=this.embers.geometry.attributes.position;
+   for(let i=0;i<points.count;i++){const y=points.getY(i)+dt*(.15+(i%5)*.05);points.setY(i,y>3?0:y);}
+   points.needsUpdate=true;
+  }
+  const shake=this.shake>0?this.shake:0,x=this.camera.position.x;
+  if(shake){this.camera.position.x+=Math.sin(this.time*70)*shake*.35;if(advance)this.shake=shake-dt;}
   this.renderer.render(this.scene,this.camera);
+  if(shake)this.camera.position.x=x;
  }
- dispose(){this.observer.disconnect();this.canvas.removeEventListener('pointerup',this.click);this.renderer.setAnimationLoop(null);this.finishFrame();this.effects.forEach(e=>this.removeEffect(e));this.renderer.dispose();}
+ dispose(){this.observer.disconnect();this.canvas.removeEventListener('pointerup',this.click);this.renderer.setAnimationLoop(null);this.finishFrame();this.effects.forEach(e=>this.removeEffect(e));this.environment?.dispose();this.renderer.dispose();}
 }

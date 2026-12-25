@@ -56,7 +56,7 @@ export function createArenaTeamRenderer({document,loadArt,onDefeated=()=>{}}){
    card.title=unit.name+' · '+rarityLabel+' · '+roleNames[unit.role]+(unit.hp<=0?(document.documentElement?.lang==='en'?' · Defeated':' · Yenildi'):'')+' · Can '+unit.hp+'/'+unit.maxHp;
    portrait.setAttribute('aria-label',unit.name+' · '+rarityLabel+' · '+roleNames[unit.role]+(unit.hp<=0?(document.documentElement?.lang==='en'?' · Defeated':' · Yenildi'):''));bar.setAttribute('aria-label','Can '+unit.hp+' / '+unit.maxHp);
    const health=heroHealthMeter(unit);
-   fill.style.width=health.percent+'%';bar.classList.toggle('low-health',health.low);
+   fill.style.width=health.percent+'%';bar.style.setProperty('--hp-trail',health.percent+'%');bar.classList.toggle('low-health',health.low);
    const shield=arenaShieldMeter(unit);
    shieldFill.style.width=(unit.shieldKnown===false?0:shield.percent)+'%';shieldBar.title=shield.label;
    shieldBar.setAttribute('aria-label',unit.name+' · Kalkan');

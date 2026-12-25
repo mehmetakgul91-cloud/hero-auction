@@ -60,7 +60,7 @@ test('real HTTP room, both seats, lane edits, rematch, blocked no-DB bot, previe
   for(const prefix of ['', '/crazygames'])for(const file of ['ruins-premium.webp','savanna-premium.webp','fjord-premium.webp','savanna-dust.webp','ruins-side-extension-3a5fb26a.webp','savanna-side-extension-88137c78.webp']){
    const path='/images/arena-themes/'+file,response=await fetch(base+prefix+path);
    assert.equal(response.status,200);assert.match(response.headers.get('content-type'),/image\/webp/);
-   assert.equal(response.headers.get('cache-control'),file.includes('-side-extension-')?'public, max-age=31536000, immutable':'no-store');
+   assert.equal(response.headers.get('cache-control'),file.includes('-side-extension-')?'public, max-age=31536000, immutable':'no-cache');
    assert.deepEqual(Buffer.from(await response.arrayBuffer()),readFileSync(new URL('../public'+path,import.meta.url)));
   }
   for(const prefix of ['', '/crazygames'])for(const module of ['arena-weather.js','arena-dust.js','arena-forest-gust.js','arena-portrait-weather.js','arena-viking-layout.js','arena-viking-weather.js','arena-scene-layout.js']){

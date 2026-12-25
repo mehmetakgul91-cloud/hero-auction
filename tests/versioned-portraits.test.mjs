@@ -66,12 +66,12 @@ test('normal and CrazyGames HTTP serve verified images identically while legacy 
   let ready=false;for(let i=0;i<150;i++){if(child.exitCode!==null)throw Error(logs);try{const r=await fetch(base+'/api/info');await r.text();if(r.ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,40));}assert.ok(ready,logs);
   for(const prefix of ['', '/crazygames']){
    for(const a of manifest.assets){
-    for(const [url,cache,mime] of [[a.url,immutable,'image/webp'],[a.source,'no-store','image/png']]){
+    for(const [url,cache,mime] of [[a.url,immutable,'image/webp'],[a.source,'no-cache','image/png']]){
      const r=await fetch(base+prefix+url);assert.equal(r.status,200,url);assert.equal(r.headers.get('cache-control'),cache);assert.equal(r.headers.get('content-type'),mime);assert.deepEqual(Buffer.from(await r.arrayBuffer()),read(url));
     }
    }
    for(const path of ['/','/app.js','/style.css','/index.html?v=0123456789abcdef',manifest.assets[0].source+'?v='+manifest.assets[0].sha256]){
-    const r=await fetch(base+prefix+path);assert.equal(r.status,200,path);assert.equal(r.headers.get('cache-control'),'no-store');await r.arrayBuffer();
+    const r=await fetch(base+prefix+path);assert.equal(r.status,200,path);assert.equal(r.headers.get('cache-control'),'no-cache');await r.arrayBuffer();
    }
    for(const path of ['/images/optimized/hero-01.0000000000000000.webp','/images/optimized/missing.webp?v=1','/images/optimized/%2e%2e%2f%2e%2e%2f%2e%2e%2fserver.js']){
     const r=await fetch(base+prefix+path);assert.equal(r.status,404,path);assert.equal(r.headers.get('cache-control'),'no-store');await r.text();
