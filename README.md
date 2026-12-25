@@ -31,7 +31,7 @@ Açık artırmada edinilen beş kahraman, kendi ön/arka saf tercihine (kahraman
 
 Yeni savaş tam **2 ön + 3 arka** dizilişle başlıyorsa arka safın ortasındaki kahramanın başlangıç savunması **%15 artırılır** ve en yakın tam sayıya yuvarlanır. Bu bonus savaş boyunca sürer; ölümler ve diriltme bonusu kaldırmaz veya tekrar uygulamaz. Kahraman normal saf öncelikleriyle otomatik hedeflenebilir. Av Emri, komutan ve alan hasarı formülleri değişmez. Ayrıntılar: [merkez savunması](docs/center-protection.md).
 
-Yeni savaşta suikastçıların saf, kredi, komutan ve savaş başı pasiflerinden sonra hesaplanan başlangıç saldırısı **%10 artırılır**, sonuç en yakın tam sayıya yuvarlanır. Kart gücü, savunma, can, hız ve diğer roller değişmez. Mevcut savaş görüntüleri yeniden hesaplanmaz; tur geçişi veya diriltme aynı bonusu tekrar uygulamaz. Hazırlık ekranı aynı motoru kullandığı için bu saldırı artışını gösterir.
+Yeni savaşta suikastçıların saf, kredi, komutan ve savaş başı pasiflerinden sonra hesaplanan başlangıç saldırısı **%27 artırılır**, sonuç en yakın tam sayıya yuvarlanır. Yeni savaşta suikastçılar arka saftaki hedefin %15 siper indirimini de yok sayar (`rearStrike`); önceden başlamış savaşlar eski kuralla biter. Kart gücü, savunma, can, hız ve diğer roller değişmez. Mevcut savaş görüntüleri yeniden hesaplanmaz; tur geçişi veya diriltme aynı bonusu tekrar uygulamaz. Hazırlık ekranı aynı motoru kullandığı için bu saldırı artışını gösterir.
 
 Saf tercihleri maç ve oyuncuya özel taslak olarak sunucuda saklanır; yenilemede korunur, rövanşta yeni kadro için yeniden oluşturulur. Henüz sunucuya ulaşmayan değişiklik aynı sekmede maç/kadro anahtarıyla saklanır ve yeniden gönderilir. Web ve CrazyGames tarayıcı kayıtları ayrıdır; hesapta kayıtlı komutan/diziliş verilerine toplu dönüşüm uygulanmaz.
 
@@ -132,7 +132,7 @@ Bot da oyuncuyla aynı canlı savaş motorunu, enerji maliyetlerini ve bekleme s
 - **Orta:** kredi rezervi ve kart değeri, role uygun ön saf ve düzenli beceri kullanımı.
 - **Zor:** takım eksiklerine göre alışveriş, dayanıklı ön saf, duruma göre enerji biriktirme, iyileştirme/kalkan zamanlama ve büyücü hedef seçimi.
 
-Tur enerjisi kolay/orta/zor için 19 / 24 / 32 olur; ek güç veya enerji çarpanı uygulanmaz. Botun geçici komutanı için bir hesap/cüzdan oluşturulmaz. Henüz açılmamış kartlar ve rakibin gizli enerjisi karar girdisi değildir. Zor botun kazanması garanti değildir.
+Tur enerjisi kolay/orta/zor için 16 / 18 / 20 olur; ek güç veya enerji çarpanı uygulanmaz. Botun geçici komutanı için bir hesap/cüzdan oluşturulmaz. Henüz açılmamış kartlar ve rakibin gizli enerjisi karar girdisi değildir. Zor botun kazanması garanti değildir.
 
 Her yeni bot maçı **50 altın**: kolay galibiyet **100 altın**, orta **125 altın + 2 büyü tozu**, zor **175 altın + 5 büyü tozu**. **Elmas yok.** Ödül yalnız galibiyette otomatik sabit sandık makbuzuyla eklenir; yenilgide ödül/iade yok, beraberlik veya doğrulanmış sunucu hatasında 50 altın iade edilir. Lig puanı değişmez. 60 saniyelik eşleştirme sonunda otomatik ücret alınmaz: bot teklifi ayrıca onaylanır. Eski ücretsiz odalar geriye dönük ücretlendirilmez/ödüllendirilmez.
 
@@ -157,9 +157,17 @@ Kabul edilmiş davet iptal edilebilir. Oda dolmuş/kapanmışsa, davet sona ermi
 
 Sosyal oda koordinasyonu mevcut tek sunucu süreci modeliyle çalışır; çoklu uygulama örneğine ölçekleme için dağıtık oda kilidi ayrıca gerekir. Kalıcılık testleri anlık görüntü geri yükleme ve sahte SQL işlem/hata enjeksiyonu içerir; üretim PostgreSQL üzerinde yeniden başlatma testi yerine geçmez.
 
+## Takım bağları
+
+50 kahraman yedi soya ayrılır (`public/team-bonds.js`). Aynı soydan 2 kahraman küçük, 3 veya daha fazlası tam bonus verir; daha fazlası artırmaz. Bağlar yalnız YENİ savaşın hazırlığında, diğer bütün başlangıç bonuslarından sonra sunucuda bir kez uygulanır; canlı ve tekrar motoru aynı işlevi kullanır. Zor bot ve ileri sefer bölümleri kendi bağını tamamlamaya daha çok teklif verir. Oranlar rastgele takımlı simülasyonla ayarlandı; gerçek oyuncu kazanma oranı değildir.
+
+## Arena sahnesi
+
+Maç arenası `public/arena-stage.js` içindeki tek kameralı tuvalde çizilir; 50 kahramanın özel yetenek sahneleri `public/arena-stage-abilities.js` dosyasındadır. Yeni kahraman eklerken `ABILITY_SPECS` tablosuna bir satır ekle. Hasar, sıra ve sonuç yalnız sunucudan gelir. Kartlar ad, can ve hedef seçimi için sahnenin üstünde kalır. Tuval veya görsel yüklenemezse eski kart arenası kullanılır.
+
 ## Arena sesleri
 
-Arenada müzik yoktur. Vuruş sesleri `public/arena-sfx.js` içinde tarayıcıda üretilir; ses dosyası indirilmez. Arena ses düğmesi ve platformun sessiz ayarı geçerlidir.
+Arenada müzik yoktur. Kısa vuruş sesleri `public/audio/sfx/` altındadır (toplam ~250 KB, bu oyun için üretildi) ve `public/arena-sfx.js` ile çalınır. Arena ses düğmesi ve platformun sessiz ayarı geçerlidir.
 
 ## Kahraman beceri dengesi
 
@@ -169,6 +177,17 @@ Kahraman aktifleri/pasifleri nadirlik ve rol bütçeleriyle kayıtlı parametrel
 
 `node tools/verify-ability-parity.mjs` tüm kahramanlarla aynı kritik akışında legacy/canlı durumlarını karşılaştırır. `node tools/compare-ability-balance.mjs` sabit başlangıç commitine karşı kontrollü takım matrisi çalıştırır; sonuçlar gerçek oyuncu kitlesi kazanma oranı tahmini değildir. Görsel tarayıcı QA ortam kısıtı nedeniyle tamamlanamadı; işlevsel DOM/API testleri bu sınırdan ayrıdır.
 
+
+## Komutan dengesi ve zamanlama
+
+- Seviye etkisi: normal becerinin tabanına `yuvarla(seviye × 0,4)`, her 8 seviyede tur enerjisine +1 (temel 15), Son Kale kalkanına seviye başına %1. Oranlar `public/commander-ability-rules.js` içindedir.
+- Normal oranlar: saldırı %20, savunma %17, büyü %7, destek %20.
+- **Doğru an** (`public/commander-timing.js`): saldırı/destek, %35 canın altında rakip/müttefik varken +%25; savunma/büyü, rakip (büyüde hedef) o tur özel yeteneğe hazırlanıyorsa +%100. Kararı sunucu verir.
+- Her komutanın iki normal beceri tarzı vardır; `normalStyle` (0/1) yalnız maç seçimiyle taşınır, hesap profiline yazılmaz.
+- Destek şifasının fazlasının yarısı kalkana dönüşür; yaralı yokken de kullanılabilir.
+- Komutan kendi soy bağını 1,25 ile çarpar: saldırı–Kor, savunma–Çelik, büyü–Gök, destek–Işık.
+- Tur başında en az iki kahraman gerideki taraf iki enerji havuzuna da +5 alır.
+- Canlı anlık görüntüdeki `rivalUltimate` yalnız kaba bir uyarıdır (charging/near/ready/used).
 
 ## Komutan nihai becerileri
 
@@ -207,7 +226,7 @@ TR/EN açıklamaları ile karttaki **+%20 saldırı** göstergesi bu ayrı yük�
 
 ### Son Kale ve büyücü normal becerisi
 Son Kale için oyuncu yaşayan bir müttefik seçer; bot en düşük can oranını açık hedef kimliğiyle seçer. Koruma ilk ölümcül darbeye kadar tur sınırı olmadan bekler. Ölümcül darbede 1 canla kurtarır; tetiklendiği turun kalanı ve sonraki 1 tam tur canı 1’in altına düşmez (3. turda tetiklenirse 4. tur sonuna kadar, 5. tur başında biter). Şifa normal çalışır; süre iyileştirme, tekrar darbe veya sersemlemeyle yenilenmez. Başka kahramana geçmez. Takım kalkanı, 85 ulti dolumu ve savaşta tek kullanım değişmez. Eski kayıtlar yeni kurala dönüştürülmez. Ayrıntı: `docs/commander-defense-immortality.md`.
-Büyücünün normal becerisi yerel kodda uygulanmıştır: 60 normal enerji karşılığında seçilen yaşayan rakibe `yuvarla(komutan seviyesi + 0,05 × savaş başında hazırlanmış enerji kahramanlarının toplam saldırısı)` ana hasar verir. Her yaşayan komşu ayrı ayrı `yuvarla(ana hasar × 0,25)` alan hasarı alır. Ana vuruş önce uygulanır; alan hedefleri vuruştan önce sabit dizilimden belirlenir. Savaş başlangıcı saldırı toplamı sonraki ölümler veya güçlendirmelerle değişmez.
+Büyücünün normal becerisi yerel kodda uygulanmıştır: 60 normal enerji karşılığında seçilen yaşayan rakibe `yuvarla(yuvarla(seviye × 0,4) + 0,07 × savaş başında hazırlanmış enerji kahramanlarının toplam saldırısı)` ana hasar verir. Her yaşayan komşu ayrı ayrı `yuvarla(ana hasar × 0,25)` alan hasarı alır. Ana vuruş önce uygulanır; alan hedefleri vuruştan önce sabit dizilimden belirlenir. Savaş başlangıcı saldırı toplamı sonraki ölümler veya güçlendirmelerle değişmez.
 
 Komşuluk başlangıçtaki görsel saf merkezlerine göre sabittir: aynı safta hemen önceki/sonraki indeks, karşı safta normalize merkez uzaklığı `≤ 1 / max(saf boyutları)`. Sıfır tabanlı `i,j` indeksleri ve `n,m` saf boyutları için tam sayı koşulu `abs((2*i+1)*m - (2*j+1)*n) ≤ 2*min(n,m)` olur. 2 ön + 3 arka diziliminde arka ortanın alanı iki ön kahramanı ve iki arka komşuyu kapsar; 1 ön + 4 arkada ön hedef yalnız arka ortadaki iki yuvayı vurur. Düşen kahraman yuvaları kapatılmaz, komşuluk yeniden dağıtılmaz.
 
@@ -247,4 +266,4 @@ Kahraman kartında sunucunun başlangıç/bitiş turlarına göre kalıcı Aşı
 
 ## Tank kalkanı revizyonu
 
-Tanklar özel eylemlerinde katalog güçlerine göre kendi savunmalarının %25–40'ı kadar tek bir kendi kalkanı üretir. Kendileri hariç yaşayan ön saf müttefiklerine verilen oran öncekinin yarısıdır; ayrı +%20 kendi kalkanı kaldırılmıştır. Bu oran biriken toplam kalkanın tavanı değildir. Diğer kahramanlar, tankların taban güçleri/pasifleri, komutan becerileri, kişisel hareket sayacı ve %70 emilim kuralı değişmez. Oranlar ve doğrulama kapsamı: [tank kalkan dengesi](docs/tank-shield-balance.md).
+Tanklar özel eylemlerinde katalog güçlerine göre kendi savunmalarının %18–28'i kadar tek bir kendi kalkanı üretir. Kendileri hariç yaşayan ön saf müttefiklerine verilen oran öncekinin yarısıdır; ayrı +%20 kendi kalkanı kaldırılmıştır. Bu oran biriken toplam kalkanın tavanı değildir. Diğer kahramanlar, tankların taban güçleri/pasifleri, komutan becerileri, kişisel hareket sayacı ve %70 emilim kuralı değişmez. Oranlar ve doğrulama kapsamı: [tank kalkan dengesi](docs/tank-shield-balance.md).

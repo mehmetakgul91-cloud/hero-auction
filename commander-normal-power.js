@@ -22,11 +22,11 @@ export function commanderNormalPower(team){
  return Object.freeze(power);
 }
 
-export function commanderNormalBudget(power,profile){
+export function commanderNormalBudget(power,profile,multiplier=1){
  const stats=commanderAbilityStats(profile),value=power?.[profile.commanderId];
  if(!['attack','defense','support'].includes(profile.commanderId)||typeof value!=='number'||!Number.isFinite(value)||value<0)throw Error('Invalid commander normal power');
  // Round once, after adding the selected commander's level to the role budget.
- const total=Math.round(stats.normalBase+value*stats.normalRate);
+ const total=Math.round((stats.normalBase+value*stats.normalRate)*multiplier);
  if(!Number.isSafeInteger(total)||total<0)throw Error('Invalid commander normal budget');
  return total;
 }

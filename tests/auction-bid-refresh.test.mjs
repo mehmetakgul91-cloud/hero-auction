@@ -48,7 +48,7 @@ function harness(){
   newPlayerIntro:{sync(){}},firstBotLesson:{update(){}},dailyRewardOverlay:{defer(){}},auctionCommanderDialog:{sync(){}},storefrontUI:{close(){}},roomInvitesUI:{setRoom(){}},friendsUI:{setRoom(){}},
   cancelAwardFlights(){},cancelAuctionReveal(){},animateWonAuctionCard(){},refreshGold(){},commanderVisibility(){},
   loadAuctionTeamPortraits:createAuctionTeamPortraitLoader({fetch:async url=>{artRequests.push(url);return {ok:true,json:async()=>({url:'/images/portrait.webp'})};}}),
-  auctionCommanderMarkup:()=>'',displayPlayerName:p=>p.name,esc:String,specialtyLabel:()=>'',rarityLabel:r=>r,
+  bondChipsMarkup:()=>'',bondOfferMarkup:()=>'',auctionCommanderMarkup:()=>'',displayPlayerName:p=>p.name,esc:String,specialtyLabel:()=>'',rarityLabel:r=>r,
   resetAuctionEntryViewport(){},revealAuctionCard(){},loadHeroInfo(){},auctionDeckMarkup:()=>'',renderChat(){context.chat=context.room?.chat;},
   worldNames:{mixed:'Mixed',original:'Original'},emojis:{original:'Hero'},playAuctionActionSound(){},notify(){},
   setInterval:(callback,ms)=>intervals.push({callback,ms}),Date,

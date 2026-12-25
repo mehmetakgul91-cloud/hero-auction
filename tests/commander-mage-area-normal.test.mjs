@@ -22,17 +22,17 @@ function make({level=15,side=0,enemy=enemies(),own=allies(),energy=100,round=2}=
 const cast=(c,extra={})=>castLiveCommanderCombat(c,{side:0,ability:'normal',targetIds:['b3'],requestId:'mage-area-cast',matchKey:'mage-area',now:1000,...extra});
 const hits=result=>result.events.filter(event=>event.action==='commander-hit');
 const stun=result=>result.events.at(-1).impacts.filter(impact=>impact.kind==='stun');
-for(const side of [0,1])test(`seat ${side}: 25 main plus 6 EACH adjacent/diagonal, one main-only next-action stun`,()=>{
+for(const side of [0,1])test(`seat ${side}: 20 main plus 5 EACH adjacent/diagonal, one main-only next-action stun`,()=>{
  const c=make({side}),result=cast(c,{side});
- assert.deepEqual(hits(result).map(e=>[e.target,e.rawDamage,e.value]),[['b3',25,25],['b0',6,6],['b1',6,6],['b2',6,6],['b4',6,6]]);
+ assert.deepEqual(hits(result).map(e=>[e.target,e.rawDamage,e.value]),[['b3',20,20],['b0',5,5],['b1',5,5],['b2',5,5],['b4',5,5]]);
  assert.deepEqual(stun(result),[{target:'b3',kind:'stun',value:1,nextAction:true,stunVersion:2,blockedRound:2,passiveSilence:true}]);
- assert.equal(result.events.at(-1).value,49);
+ assert.equal(result.events.at(-1).value,40);
  assert.deepEqual(c.teams[1-side].map(u=>u.commanderStunNextAction),[undefined,undefined,undefined,true,undefined]);
  assert.ok(c.teams[1-side].every(u=>u.commanderStunNextAttack===undefined));
  assert.equal(c.abilities.energy[side],40);assert.equal(c.abilities.ultimateEnergy[side],100);
  assert.equal(c.abilities.cooldownUntil[side],6000);assert.equal(c.abilities.effectUntil,2200);
 });
-for(const [level,power,main,area] of [[0,0,0,0],[0,270,14,4],[15,12.4,16,4],[40,200,50,13]])test(`rounding/zero main ${main} gives each neighbor ${area}`,()=>{
+for(const [level,power,main,area] of [[0,0,0,0],[0,270,19,5],[15,12.4,7,2],[40,200,30,8]])test(`rounding/zero main ${main} gives each neighbor ${area}`,()=>{
  const c=make({level,own:[hero('source',{role:'energy',attack:power})]}),out=cast(c);
  assert.deepEqual(hits(out).map(e=>e.rawDamage),[main,area,area,area,area]);
  assert.equal(c.teams[1][3].commanderStunNextAction,true,'even zero damage can stun a living selected target');
@@ -55,7 +55,7 @@ test('revived original neighbor receives area in its existing slot, without a ne
  const enemy=enemies();enemy[2].hp=0;const c=make({enemy});
  c.teams[1][2].hp=550;
  assert.deepEqual(hits(cast(c)).map(e=>e.target),['b3','b0','b1','b2','b4']);
- assert.equal(c.teams[1][2].hp,544);
+ assert.equal(c.teams[1][2].hp,545);
 });
 test('single front with four backs hits only the middle two backs',()=>{
  const enemy=enemies();enemy[1].lane='back';
@@ -68,7 +68,7 @@ test('battle-start power, profile and formation survive deaths/buffs/source muta
   c.teams[side][0].hp=0;c.teams[side][1].hp=0;
   for(const unit of c.teams[side]){unit.attack=999999;unit.role='energy';}
   const out=cast(c,{side,magicPower:999999,commanderMagicNormalPower:[999999,999999],enemyFormation:{b3:['b3']},commanderFormations:[],mainDamage:999999,areaDamage:999999,commanderProfile:profile(40),commanderLevel:40});
-  assert.deepEqual(hits(out).map(e=>e.rawDamage),[25,6,6,6,6]);assert.equal(c.commanderMagicNormalPower[side],200);
+  assert.deepEqual(hits(out).map(e=>e.rawDamage),[20,5,5,5,5]);assert.equal(c.commanderMagicNormalPower[side],200);
   assert.equal(viewLiveCommanderCombat(c).commanderMagicNormalPower,undefined);assert.equal(viewLiveCommanderCombat(c).commanderFormations,undefined);
   assert.ok(Object.isFrozen(c.commanderMagicNormalPower));assert.ok(Object.isFrozen(c.commanderFormations));
  }
@@ -79,7 +79,7 @@ test('power capture includes formation, credits, selected commander and starting
  const c=createLiveCommanderCombat({teams:prepared,commanders,abilities:createLiveCommanderAbilities({matchKey:'mage-area',energy:[100,100],now:0})});
  assert.equal(c.commanderMagicNormalPower[0],captureMagicNormalPower(prepared[0]));
  assert.equal(c.commanderMagicNormalPower[0],Math.round(Math.round(Math.round(80*1.08)*1.03)*1.075*1.06));
- const main=Math.round(15+c.commanderMagicNormalPower[0]*.05);
+ const main=Math.round(6+c.commanderMagicNormalPower[0]*.07);
  assert.equal(hits(cast(c,{targetIds:[prepared[1][3].id]}))[0].rawDamage,main);
 });
 test('60 energy is required; failed cast/invalid targets do not mutate HP, status, resources or request cache',()=>{
@@ -101,18 +101,18 @@ test('registry ignores forged area IDs/amounts and rejects another seat token',(
  const c=make(),registry=createLiveArenaRegistry();registry.register({matchKey:'mage-area',tokens:['left','right'],combat:c});
  const before=structuredClone(c);assert.throws(()=>registry.cast({matchKey:'mage-area',token:'bad',ability:'normal',targetIds:['b3'],requestId:'forged-token',now:1000}),/Unauthorized/);assert.deepEqual(c,before);
  const out=registry.cast({matchKey:'mage-area',token:'left',ability:'normal',targetIds:['b3'],areaTargetIds:['a0'],enemyFormation:{b3:['a0']},magicPower:99999,requestId:'valid-token',now:1000});
- assert.deepEqual(hits(out).map(e=>e.rawDamage),[25,6,6,6,6]);
+ assert.deepEqual(hits(out).map(e=>e.rawDamage),[20,5,5,5,5]);
 });
 test('each target uses existing 70% shield absorption; area derives from raw main, not mitigated HP loss',()=>{
  const c=make();for(const u of c.teams[1])u.shield=100;
  const out=cast(c);
- assert.deepEqual(hits(out).map(e=>[e.rawDamage,e.absorbed,e.value]),[[25,17,8],[6,4,2],[6,4,2],[6,4,2],[6,4,2]]);
- assert.equal(out.events.at(-1).value,16);assert.equal(c.teams[1][3].shield,83);
+ assert.deepEqual(hits(out).map(e=>[e.rawDamage,e.absorbed,e.value]),[[20,14,6],[5,3,2],[5,3,2],[5,3,2],[5,3,2]]);
+ assert.equal(out.events.at(-1).value,14);assert.equal(c.teams[1][3].shield,86);
 });
 test('lethal main is capped and not stunned; captured living areas still settle in original order',()=>{
  const c=make();c.teams[1][3].hp=1;
  const out=cast(c);assert.equal(hits(out)[0].value,1);assert.equal(c.teams[1][3].hp,0);assert.deepEqual(stun(out),[]);
- assert.deepEqual(hits(out).map(e=>e.target),['b3','b0','b1','b2','b4']);assert.equal(out.events.at(-1).value,25);
+ assert.deepEqual(hits(out).map(e=>e.target),['b3','b0','b1','b2','b4']);assert.equal(out.events.at(-1).value,21);
 });
 test('guarded main survives at one, gains stun; area deaths clear their statuses and cannot steal it',()=>{
  const c=make();c.teams[1][3].hp=1;grantLastStand(c.teams[1][3],2);c.teams[1][0].hp=2;c.teams[1][0].commanderStunNextAction=true;
@@ -132,8 +132,8 @@ test('damage events + summary impacts replay once, preserve action-stun, and sum
  const expected=c.teams.map(t=>t.map(u=>u.hp));assert.deepEqual(replay.apply(out.events.at(-1)),expected);
  assert.equal(replay.statusSnapshot()[1][3].commanderStunNextAction,true);
  for(const e of structuredClone(out.events))assert.deepEqual(replay.apply(e),expected);
- const summary=summarizeBattle(c.teams,out.events);assert.equal(summary.commanders[0].dealt,49);assert.equal(summary.commanders[0].casts,1);
- assert.deepEqual(summary.teams[1].map(u=>u.taken),[6,6,6,25,6]);
+ const summary=summarizeBattle(c.teams,out.events);assert.equal(summary.commanders[0].dealt,40);assert.equal(summary.commanders[0].casts,1);
+ assert.deepEqual(summary.teams[1].map(u=>u.taken),[5,5,5,20,5]);
  const sync=createCommanderSnapshotSync(),snapshot=viewLiveCommanderCombat(c);
  assert.equal(acceptCommanderSnapshot(sync,snapshot).accepted,true);assert.equal(sync.teams[1][3].commanderStunNextAction,true);
  assert.equal(acceptCommanderSnapshot(sync,snapshot).accepted,false);assert.deepEqual(sync.teams,c.teams);

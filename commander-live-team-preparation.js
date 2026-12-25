@@ -7,6 +7,7 @@ import {battleCard,battleRoster} from './battle-roster.js';
 import {fighterFromCard} from './battle-engine.js';
 import {initializeCenterDefenseBonus} from './battle-center-defense.js';
 import {applyAssassinStartingAttackBonus} from './battle-assassin-attack.js';
+import {applyTeamBonds} from './public/team-bonds.js';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const roles=['tank','fighter','energy','assassin','support'];
 export function prepareLiveArenaTeams(cardsA,cardsB,{remainingCredits=[0,0],commanders=[null,null],cardAdapter='original'}={}){
@@ -41,5 +42,6 @@ export function prepareLiveArenaTeams(cardsA,cardsB,{remainingCredits=[0,0],comm
  for(let side=0;side<2;side++)applyCommanderSupport(teams[side],commanders[side]);
  const prepared=applyLegacyStartPassives(teams);
  for(const team of prepared){applyAssassinStartingAttackBonus(team);initializeCenterDefenseBonus(team);}
+ applyTeamBonds(prepared,commanders);
  return prepared;
 }

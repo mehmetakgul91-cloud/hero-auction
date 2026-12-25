@@ -149,8 +149,8 @@ test('round-trip selected profiles drive live attack versus healing abilities, n
   assert.equal(combat.abilities.commanderIds[0],selected.commanderId);
   const stats=commanderAbilityStats(selected);
   assert.equal(stats.level,selected.commanderId==='support'?40:12);
-  assert.equal(stats.normalRate,selected.commanderId==='support'?.05:.10);
-  assert.equal(stats.normalBase,stats.level);
+  assert.equal(stats.normalRate,selected.commanderId==='support'?.20:.20);
+  assert.equal(stats.normalBase,Math.round(stats.level*.4));
   const result=castLiveCommanderCombat(combat,{side:0,ability:'normal',requestId:'retention-normal',matchKey:'retained-levels',now:0});
   const event=result.events.at(-1);
   assert.equal(event.action,`commander-${selected.commanderId}-normal`);
@@ -158,7 +158,7 @@ test('round-trip selected profiles drive live attack versus healing abilities, n
   if(selected.commanderId==='support'){
    assert.ok(result.teams[0][0].hp>teams[0][0].hp);
    assert.deepEqual(result.teams[1],startingTeams[1]);
-   assert.ok(event.impacts.length>0&&event.impacts.every(impact=>impact.kind==='heal'));
+   assert.ok(event.impacts.length>0&&event.impacts.every(impact=>['heal','shield'].includes(impact.kind)));
   }else{
    assert.deepEqual(result.teams[0],startingTeams[0]);
    assert.ok(result.teams[1].some((hero,index)=>hero.hp<teams[1][index].hp));

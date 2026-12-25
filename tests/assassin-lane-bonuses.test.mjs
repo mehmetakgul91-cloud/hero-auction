@@ -6,6 +6,7 @@ import {battleRoster} from '../battle-roster.js';
 import {commanderOriginalRoster} from '../commander-original-roster.js';
 import {prepareLiveArenaTeams} from '../commander-live-team-preparation.js';
 import {preferredLane,buildDefaultFormation,validateFormation} from '../public/preparation-formation.js';
+import {heroBond} from '../public/team-bonds.js';
 import {selectBattleTarget} from '../battle-target-selection.js';
 import portraits from '../image-asset-manifest.json' with {type:'json'};
 
@@ -49,6 +50,9 @@ for(const [file,hash] of Object.entries(baselineHashes))test(`${file}: approved 
   assert.equal(hero.portrait,asset.url,id+' must use its own optimized portrait');
   hero.portrait=source;
  }
+ // Undo the December 2026 shield reduction, pinned per tank, before the older one.
+ const formerShields={'original:01':[.39,.09],'original:02':[.25,.07],'original:03':[.32,.08],'original:04':[.34,.08],'original:06':[.39,.10],'original:10':[.29,.08],'original:11':[.40,.09],'original:expansion-06':[.30,.08],'original:expansion-10':[.30,.08],'original:expansion-25':[.33,.08]};
+ for(const hero of roster.characters)if(hero.role==='tank')[hero.active.shieldRate,hero.active.frontShieldRate]=formerShields[hero.id];
  // Reverse the separately tested tank balance change to keep the historical baseline.
  for(const hero of roster.characters)if(hero.role==='tank'){
   hero.active.shieldRate={legendary:.45,rare:.42,advanced:.40}[hero.rarity];
@@ -74,7 +78,7 @@ test('both roster adapters expose identical assassin metadata and all ten prefer
 
 for(const hero of battleRoster.filter(hero=>hero.role==='assassin')){
  test(`${hero.name}: actual live preparation applies the exact front/back stats in both adapters`,()=>{
-  const teammates=['tank','fighter','energy','support'].map(role=>battleRoster.find(h=>h.role===role));
+  const teammates=['original:06','original:expansion-03','original:expansion-13',heroBond(hero.id)==='frost'?'original:expansion-15':'original:15'].map(id=>battleRoster.find(h=>h.id===id)); // no shared lineage, no team bond
   for(const cardAdapter of ['auction','original'])for(const lane of ['front','back']){
    const cards=[hero,...teammates].map(h=>({id:h.id,power:100,lane:h.id===hero.id?lane:preferredLane(h)}));
    const before=structuredClone(cards);
@@ -86,7 +90,7 @@ for(const hero of battleRoster.filter(hero=>hero.role==='assassin')){
     assert.equal(actual.lane,lane);
     assert.equal(actual.role,'assassin');
     assert.equal(actual.compositionMultiplier,multiplier);
-    assert.equal(actual.attack,Math.round(stat*11/10),'new-battle assassin attack bonus is applied after the lane calculation');
+    assert.equal(actual.attack,Math.round(stat*1.27),'new-battle assassin attack bonus is applied after the lane calculation');
     assert.equal(actual.defense,stat);
     assert.equal(actual.maxHp,Math.round(200*multiplier));
     assert.equal(actual.hp,actual.maxHp);

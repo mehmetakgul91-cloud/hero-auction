@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {applyAssassinStartingAttackBonus} from '../battle-assassin-attack.js';
+import {ASSASSIN_ATTACK,applyAssassinStartingAttackBonus} from '../battle-assassin-attack.js';
 import {battleRoster,battleCard} from '../battle-roster.js';
 import {fighterFromCard,simulateBattle} from '../battle-engine.js';
 import {prepareLiveArenaTeams} from '../commander-live-team-preparation.js';
@@ -10,12 +10,15 @@ import {applyHeroDamage} from '../battle-hp-damage.js';
 import {reviveCommanderAlly} from '../commander-ultimate-status.js';
 import {stepParityBasicAttack} from '../commander-parity-basic-attack.js';
 import {commanderSelectionPreview} from '../commander-selection-preview.js';
+import {heroBond} from '../public/team-bonds.js';
 import {swapSameLaneHeroes,preparationCenterSlot} from '../public/preparation-formation.js';
 
 const assassins=battleRoster.filter(hero=>hero.role==='assassin');
-const otherRoles=['tank','fighter','energy','support'].map(role=>battleRoster.find(hero=>hero.role===role));
+// Every fixture hero has a different lineage, so no team bond changes the oracle.
+const byId=id=>battleRoster.find(hero=>hero.id===id);
+const rolesFor=assassin=>['original:06','original:expansion-03','original:expansion-13',heroBond(assassin.id)==='frost'?'original:expansion-15':'original:15'].map(byId);
 const levels={attack:31,defense:14,magic:23,support:17};
-const cards=(assassin,lane='back')=>[assassin,...otherRoles].map((hero,i)=>({id:hero.id,power:73,lane:i===0?lane:i===1?'front':'back'}));
+const cards=(assassin,lane='back')=>[assassin,...rolesFor(assassin)].map((hero,i)=>({id:hero.id,power:73,lane:i===0?lane:i===1?'front':'back'}));
 
 // Independent oracle for the existing start sequence. This test intentionally
 // does not call fighterFromCard, commander support, or the new bonus helper.
@@ -34,15 +37,15 @@ function expectedStart(hero,lane,credit,commander){
  if(passive?.effect==='guard'||passive?.effect==='resist')out.defense=Math.round(out.defense*(1+passive.value));
  if(passive?.effect==='focus')out.attack=Math.round(out.attack*(1+passive.value));
  if(passive?.effect==='evasion'||passive?.effect==='momentum')out.speed=Math.round(out.speed*(1+passive.value));
- if(hero.role==='assassin')out.attack=Math.round(out.attack*11/10);
+ if(hero.role==='assassin')out.attack=Math.round(out.attack*1.27);
  out.hp=out.maxHp;return out;
 }
 
-test('ten percent changes only assassin attack, with whole-point rounding and no per-hit multiplier',()=>{
+test('the opening bonus changes only assassin attack and rear strike, with whole-point rounding and no per-hit multiplier',()=>{
  for(const attack of [0,1,5,10,25,73,105,137]){
   const units=['assassin','fighter','tank','energy','support'].map(role=>({id:role,role,attack,power:73,defense:81,maxHp:146,hp:146,speed:95,active:{effect:'burst',power:1.2}}));
   const before=structuredClone(units);assert.equal(applyAssassinStartingAttackBonus(units),units);
-  for(let i=0;i<units.length;i++)assert.deepEqual(units[i],{...before[i],attack:i===0?Math.round(attack*11/10):attack});
+  for(let i=0;i<units.length;i++)assert.deepEqual(units[i],{...before[i],attack:i===0?Math.round(attack*ASSASSIN_ATTACK):attack,...(i===0?{rearStrike:true}:{})});
  }
 });
 
@@ -100,7 +103,7 @@ test('raw old snapshots retain their prior attack through load, rounds, death an
 });
 
 test('same-lane swap selects an assassin center; boosted attackers can hit the center and its defense persists through casualties',()=>{
- const roster=[...otherRoles.slice(0,2),assassins[0],otherRoles[2],otherRoles[3]].map(hero=>({...hero,power:73}));
+ const roster=[...rolesFor(assassins[0]).slice(0,2),assassins[0],...rolesFor(assassins[0]).slice(2)].map(hero=>({...hero,power:73}));
  const formation={positions:[0,1,2,3,4],lanes:['front','front','back','back','back'],roles:roster.map(h=>h.role)};
  const swapped=swapSameLaneHeroes(formation,roster,2,3);assert.equal(preparationCenterSlot(swapped),3);
  const ordered=swapped.positions.map((index,slot)=>({...roster[index],role:swapped.roles[slot],lane:swapped.lanes[slot]}));

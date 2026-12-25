@@ -3,6 +3,7 @@ const english=()=>document.documentElement?.lang==='en';
 const text=(tr,en)=>english()?en:tr;
 const names={attack:['Saldırı','Attack'],defense:['Savunma','Defense'],magic:['Büyü','Magic'],support:['Destek','Support']};
 const skills={attack:['Vuruş','Strike'],defense:['Kalkan','Shield'],magic:['Sersemletme','Stun'],support:['Şifa','Healing']};
+const focusedSkills={attack:['Keskin Vuruş','Precise Strike'],defense:['Kale Duvarı','Bulwark'],magic:['Arkane Patlama','Arcane Blast'],support:['Can Suyu','Lifeline']};
 const ultimateSkills={attack:['Av Emri','Hunt Order'],defense:['Son Kale','Last Bastion'],magic:['Aşırı Yük','Arcane Surge'],support:['Diriliş','Revival']};
 const symbols={attack:'⚔',defense:'◇',magic:'✦',support:'✧'};
 const EFFECT_MS=1200;
@@ -84,7 +85,7 @@ function playNext(){
  const label=document.createElement('strong');label.textContent=(entry.side===0?text('Senin','Your'):text('Rakibin','Opponent’s'))+' '+text(...names[kind])+text(entry.side===0?' komutanın':' komutanı',' commander');
  const skill=document.createElement('span');
  // Current support restores HP; if a future committed support buff arrives, never call it healing.
- const skillName=ability==='ultimate'?text(...ultimateSkills[kind]):kind==='magic'&&entry.impacts?.some(impact=>impact.kind==='weaken')&&!entry.impacts?.some(impact=>impact.kind==='stun')?text('Saldırı azaltma','Attack reduction'):kind==='support'&&entry.impacts?.some(impact=>impact.kind==='buff')?text('Güçlendirme','Empower'):text(...skills[kind]);
+ const skillName=ability==='ultimate'?text(...ultimateSkills[kind]):entry.normalStyle===1?text(...focusedSkills[kind]):kind==='magic'&&entry.impacts?.some(impact=>impact.kind==='weaken')&&!entry.impacts?.some(impact=>impact.kind==='stun')?text('Saldırı azaltma','Attack reduction'):kind==='support'&&entry.impacts?.some(impact=>impact.kind==='buff')?text('Güçlendirme','Empower'):text(...skills[kind]);
  skill.textContent=symbols[kind]+' '+(ability==='ultimate'?text('Nihai · ','Ultimate · '):'')+skillName;
  overlay.append(label,skill);
  const team=document.getElementById(entry.side===0?'team-a':'team-b');

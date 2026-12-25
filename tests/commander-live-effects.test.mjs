@@ -45,28 +45,27 @@ test('rejects invalid commands and completed battles',()=>{
 test('impact records report actual shield absorption and capped health loss',()=>{
  const input=teams();input[1][0].shield=50;input[1][1].hp=2;
  const out=applyLiveCommanderEffect(input,{side:0,ability:'normal',commanderId:'attack'}),impacts=out.log.at(-1).impacts;
- assert.deepEqual(impacts[0],{target:'0',kind:'damage',value:1,absorbed:1});
+ assert.deepEqual(impacts[0],{target:'0',kind:'damage',value:2,absorbed:3});
  assert.deepEqual(impacts[1],{target:'1',kind:'damage',value:2,absorbed:0});
  for(const effect of impacts)assert.equal(effect.value,input[1][Number(effect.target)].hp-out.teams[1][Number(effect.target)].hp);
 });
 test('healing impact records only the injured recipients actually healed',()=>{
  const input=teams();input[0][0].hp=20;input[0][1].hp=50;
  const out=applyLiveCommanderEffect(input,{side:0,ability:'normal',commanderId:'support'});
- assert.deepEqual(out.log.at(-1).impacts,[{target:'0',kind:'heal',value:1}]);
- assert.throws(()=>applyLiveCommanderEffect(teams(),{side:0,ability:'normal',commanderId:'support'}),/yaralı kahraman yok/);
+ assert.deepEqual(out.log.at(-1).impacts,[{target:'0',kind:'heal',value:7},{target:'1',kind:'heal',value:3},{target:'2',kind:'shield',value:1},{target:'3',kind:'shield',value:1},{target:'4',kind:'shield',value:1}],'20% below the rescue line: +25%; overheal gives half as shield');
 });
 test('shield impact records exclude dead heroes and report gained shield, not total shield',()=>{
  const input=teams();input[1][0].hp=0;input[1][1].shield=100;
  const out=applyLiveCommanderEffect(input,{side:1,ability:'ultimate',commanderId:'defense',targetIds:['1']});
  const shields=out.log.at(-1).impacts.filter(e=>e.kind==='shield'),guards=out.log.at(-1).impacts.filter(e=>e.kind==='guard');
  assert.equal(shields.length,4);assert.deepEqual(guards,[{target:'1',kind:'guard',value:1,immortalRounds:1}]);
- for(const impact of shields){assert.equal(impact.kind,'shield');assert.equal(impact.value,20);assert.notEqual(impact.target,'0');}
- assert.equal(out.teams[1][1].shield,120);
+ for(const impact of shields){assert.equal(impact.kind,'shield');assert.equal(impact.value,11);assert.notEqual(impact.target,'0');}
+ assert.equal(out.teams[1][1].shield,111);
 });
 test('magic stun records only the chosen target without applying another weakening',()=>{
  const input=teams();input[1][2].commanderWeaken=.4;input[1][2].commanderWeakenNextAttack=true;
  const out=applyLiveCommanderEffect(input,{side:0,ability:'normal',commanderId:'magic',targetIds:['2']});
- assert.deepEqual(out.log.at(-1).impacts,[{target:'2',kind:'damage',value:3,absorbed:0},{target:'1',kind:'damage',value:1,absorbed:0},{target:'3',kind:'damage',value:1,absorbed:0},{target:'2',kind:'stun',value:1,nextAction:true,stunVersion:2,blockedRound:1,passiveSilence:true}]);
+ assert.deepEqual(out.log.at(-1).impacts,[{target:'2',kind:'damage',value:4,absorbed:0},{target:'1',kind:'damage',value:1,absorbed:0},{target:'3',kind:'damage',value:1,absorbed:0},{target:'2',kind:'stun',value:1,nextAction:true,stunVersion:2,blockedRound:1,passiveSilence:true}]);
  assert.equal(out.teams[1][2].commanderStunNextAction,true);
  assert.equal(out.teams[1][2].commanderWeaken,.4,'pre-existing legacy weakening is not amplified');
  assert.equal(out.teams[1].filter(u=>u.commanderStunNextAction).length,1);

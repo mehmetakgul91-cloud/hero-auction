@@ -1,4 +1,6 @@
 import {buildDefaultFormation,validateFormation,swapSameLaneHeroes,preparationCenterSlot} from './preparation-formation.js';
+import {activeBonds,bondText,bondName,TEAM_BONDS,COMMANDER_BONDS} from './team-bonds.js';
+import {COMMANDER_NORMAL_STYLES,commanderTimingText} from './commander-timing.js';
 import {renderCommanderSkills} from './commander-profile-view.js';
 
 const copy=value=>structuredClone(value);
@@ -10,7 +12,7 @@ const portraits={attack:'/images/optimized/commander-attack.bad033e5f738a797.web
 // from the server's live preparation engine for this exact local formation.
 export function createCombinedPreparationState({matchKey,team,preparation,request,saveDraft=()=>{},beforeConfirm=()=>{},onLocked=()=>{},onChange=()=>{},onStarted=()=>{}}){
  if(!validateFormation(preparation,team))throw Error('Invalid preparation');
- let state={formation:copy(preparation),formationLocked:!!preparation.ready,options:[],baseline:null,selected:null,selectedHeroSlot:null,locked:null,ready:[],busy:false,previewPending:true,error:null,uncertain:false,required:false};
+ let state={formation:copy(preparation),formationLocked:!!preparation.ready,options:[],baseline:null,selected:null,normalStyle:0,selectedHeroSlot:null,locked:null,ready:[],busy:false,previewPending:true,error:null,uncertain:false,required:false};
  let disposed=false,started=false,revision=0,loading=false,refreshAgain=false;
  const publish=()=>{if(!disposed)onChange({...state})};
  const blocked=()=>disposed||state.busy||!!state.locked||state.uncertain||state.error==='MATCH_CHANGED';
@@ -23,7 +25,7 @@ export function createCombinedPreparationState({matchKey,team,preparation,reques
    state.formation=copy(data.preparation);state.formationLocked=!!data.preparation.ready;state.selectedHeroSlot=null;
   }
   if(data.options){state.options=data.options;state.baseline=data.baseline;}
-  state.locked=locked;state.selected=locked?.commanderId??state.selected;
+  state.locked=locked;state.selected=locked?.commanderId??state.selected;if(locked)state.normalStyle=locked.normalStyle===1?1:0;
   state.ready=data.commanderSelection?.ready??data.ready??[];
   state.error=null;state.uncertain=false;state.previewPending=false;
   if(locked)onLocked(copy(state.formation));
@@ -43,8 +45,8 @@ export function createCombinedPreparationState({matchKey,team,preparation,reques
   if(!state.selected){state.required=true;publish();return;}
   if(state.previewPending||state.error||!state.options.some(o=>o.commanderId===state.selected))return;
   revision++;state.busy=true;state.selectedHeroSlot=null;publish();
-  const formation=copy(state.formation),commanderId=state.selected;
-  try{await beforeConfirm();if(disposed)return;apply(await request('confirm',{formation,commanderId}));}
+  const formation=copy(state.formation),commanderId=state.selected,normalStyle=state.normalStyle;
+  try{await beforeConfirm();if(disposed)return;apply(await request('confirm',{formation,commanderId,...(normalStyle?{normalStyle}:{})}));}
   catch(error){
    if(disposed)return;
    const original=error.message;
@@ -60,7 +62,8 @@ export function createCombinedPreparationState({matchKey,team,preparation,reques
   void Promise.resolve(saveDraft(copy(state.formation))).catch(()=>{});void refresh();
  }
  return {refresh,confirm,snapshot:()=>copy(state),
-  select(id){if(blocked()||!state.options.some(o=>o.commanderId===id))return;state.selected=id;state.required=false;publish();},
+  select(id){if(blocked()||!state.options.some(o=>o.commanderId===id))return;if(state.selected!==id)state.normalStyle=0;state.selected=id;state.required=false;publish();},
+  selectStyle(style){if(blocked()||!state.selected||![0,1].includes(style))return;state.normalStyle=style;publish();},
   move(slot,lane){
    if(blocked()||state.formationLocked||!Number.isInteger(slot)||slot<0||slot>=5||!['front','back'].includes(lane)||state.formation.lanes[slot]===lane)return;
    const formation={...state.formation,lanes:[...state.formation.lanes]};formation.lanes[slot]=lane;editFormation(formation);
@@ -83,6 +86,16 @@ export function mountCombinedPreparation({root,code,token,matchKey,team,preparat
  const roleNames={tank:pick('Tank','Tank'),fighter:pick('Savaşçı','Fighter'),assassin:pick('Suikastçı','Assassin'),energy:pick('Büyücü','Mage'),support:pick('Şifacı','Healer')};
  const labels={attack:pick('Saldırı','Attack'),defense:pick('Savunma','Defense'),maxHp:pick('Can','HP'),speed:pick('Hız','Speed'),healingRate:pick('Şifa oranı (%)','Healing rate (%)'),healingPower:pick('Şifa gücü','Healing power')};
  root.hidden=false;root.className='combined-preparation';root.setAttribute('aria-labelledby','combined-preparation-title');
+ // The drafted five never change here, so their bonds are drawn once.
+ let bondList=null,boostable=[],lastStyles='';
+ function bondSection(){
+  const section=el('section',undefined,'bond-panel'),language=english?'en':'tr',active=activeBonds(team);
+  section.append(el('h2',pick('Takım bağları','Team bonds')));
+  bondList=section;boostable=active;
+  if(!active.length)section.append(el('p',pick('Aktif bağ yok. Aynı soydan 3 kahraman toplarsan güçlü bir takım bonusu alırsın.','No active bond. Draft three heroes of one lineage for a strong team bonus.')));
+  else{const list=el('ul');for(const {id,tier,count} of active){const item=el('li',TEAM_BONDS[id].icon+' '+bondName(id,language)+' '+Math.min(count,3)+'/3 · '+bondText(id,tier,language));item.dataset.bond=id;list.append(item);}section.append(list);}
+  return section;
+ }
  const header=el('header',undefined,'combined-header'),heading=el('div');heading.append(el('small','HERO AUCTION'));
  const title=el('h1',pick('Savaş dizilişi','Battle formation'));title.id='combined-preparation-title';title.tabIndex=-1;heading.append(title);const reset=el('button',pick('↺ Sıfırla','↺ Reset'),'combined-reset');reset.type='button';header.append(heading,reset);
  const panel=el('section',undefined,'combined-panel'),content=el('div',undefined,'combined-content'),formationSection=el('section');
@@ -95,7 +108,7 @@ export function mountCombinedPreparation({root,code,token,matchKey,team,preparat
  const positionHelp=el('details',undefined,'combined-position-help'),positionHelpSummary=el('summary',pick('Yerleşim ve merkez savunması','Positioning and center defense')),centerHelp=el('p',pick('Yer değiştirmek için aynı saftaki iki kahramana sırayla dokun. Yalnızca 2 ön + 3 arka dizilişinde arka safın ortasındaki kahraman savaş başında kalıcı %15 savunma kazanır. Normal şekilde hedef alınabilir; diğer kahramanların ölümü bonusu kaldırmaz.','Tap two heroes in the same row to swap them. Only a 2-front + 3-back formation grants its rear-center hero a permanent 15% starting defense bonus. It can be targeted normally; allied deaths do not remove the bonus.'));centerHelp.id='combined-center-help';positionHelp.append(positionHelpSummary,centerHelp);
  const commanderSection=el('section',undefined,'combined-commanders'),commanderHeading=el('div',undefined,'combined-section-title');commanderHeading.append(el('h2',pick('Komutanını seç','Choose commander')),el('span',undefined,'combined-level'));
  const choices=el('div',undefined,'combined-choices');choices.setAttribute('role','group');choices.setAttribute('aria-label',pick('Komutan seçenekleri','Commander options'));
- const note=el('p',undefined,'combined-commander-note');note.setAttribute('role','status');commanderSection.append(commanderHeading,choices,note);content.append(commanderSection,formationSection,selection,positionHelp);
+ const note=el('p',undefined,'combined-commander-note');note.setAttribute('role','status');const styles=el('div',undefined,'combined-styles');styles.setAttribute('role','group');styles.setAttribute('aria-label',pick('Normal beceri seçimi','Normal ability choice'));commanderSection.append(commanderHeading,choices,styles,note);content.append(commanderSection,bondSection(),formationSection,selection,positionHelp);
  const summary=el('section',undefined,'combined-summary');summary.setAttribute('aria-live','polite');
  const details=el('details',undefined,'combined-details'),disclosure=el('summary',pick('Güç ayrıntıları','Stat details')),detailContent=el('div');details.append(disclosure,detailContent);
  commanderSection.append(summary);panel.append(content,details);
@@ -156,6 +169,19 @@ export function mountCombinedPreparation({root,code,token,matchKey,team,preparat
   if(s.options.length&&choiceKey!==lastChoices){lastChoices=choiceKey;choices.replaceChildren();buttons=new Map();for(const option of s.options){const id=option.commanderId,button=el('button',undefined,'combined-choice'),img=el('img');button.type='button';img.src=portraits[id];img.alt='';img.onerror=()=>{img.hidden=true;};button.append(img,el('strong',names[id]));button.setAttribute('aria-label',names[id]+' · '+pick('Seviye ','Level ')+(option.profile.levels[id]??0));button.onclick=()=>{controller.select(id);buttons.get(id)?.focus({preventScroll:true});};choices.append(button);buttons.set(id,button);}}
   for(const [id,button]of buttons){button.setAttribute('aria-pressed',String(s.selected===id));button.disabled=frozen||unavailable;}
   commanderHeading.querySelector('.combined-level').textContent=option?pick('Seviye ','Level ')+option.profile.levels[s.selected]:'';
+  const language=english?'en':'tr',styleKey=JSON.stringify([s.selected,s.normalStyle,frozen]);
+  if(styleKey!==lastStyles){lastStyles=styleKey;const refocus=styles.contains(doc.activeElement);styles.replaceChildren();styles.hidden=!s.selected;
+   if(s.selected){
+    styles.append(el('small',pick('Normal becerini seç','Pick your normal ability')));
+    COMMANDER_NORMAL_STYLES[s.selected].forEach((style,index)=>{const button=el('button',undefined,'combined-style');button.type='button';button.setAttribute('aria-pressed',String(s.normalStyle===index));button.disabled=frozen;button.append(el('strong',style[language]),el('span',style[language+'Text']));button.onclick=()=>controller.selectStyle(index);styles.append(button);});
+    const own=COMMANDER_BONDS[s.selected];
+    styles.append(el('p',commanderTimingText(s.selected,{english})),el('p',TEAM_BONDS[own].icon+' '+pick(bondName(own,language)+' bağın varsa bu komutanla %25 güçlenir.','This commander makes your '+bondName(own,language)+' bond 25% stronger.')));
+    const matching=team.some(hero=>roleBranch[hero.role]===s.selected);
+    if(!matching){const warning=el('p',{attack:pick('⚠ Takımında savaşçı veya suikastçı yok: normal beceri çok zayıf kalır.','⚠ No fighter or assassin on your team: the normal ability will be very weak.'),defense:pick('⚠ Takımında tank yok: normal beceri çok zayıf kalır.','⚠ No tank on your team: the normal ability will be very weak.'),magic:pick('⚠ Takımında büyücü yok: normal beceri çok az hasar verir. Sersemletme yine çalışır.','⚠ No mage on your team: the normal ability deals very little damage. The stun still works.'),support:pick('⚠ Takımında destek yok: normal beceri çok zayıf kalır.','⚠ No support on your team: the normal ability will be very weak.')}[s.selected],'combined-style-warning');styles.append(warning);}
+    if(refocus)styles.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+   }
+   for(const {id,tier,count} of boostable){const item=bondList?.querySelector('[data-bond="'+id+'"]'),boosted=COMMANDER_BONDS[s.selected]===id;if(item){item.textContent=TEAM_BONDS[id].icon+' '+bondName(id,language)+' '+Math.min(count,3)+'/3 · '+bondText(id,tier,language,boosted)+(boosted?pick(' · komutan etkisi',' · commander boost'):'');item.classList.toggle('is-boosted',boosted);}}
+  }
   note.textContent=!s.selected?pick('Komutan seçilmeden devam edilemez.','Choose a commander before continuing.'):'';
   note.hidden=!note.textContent;
   const summaryKey=JSON.stringify([option,s.baseline,unavailable,s.error]);

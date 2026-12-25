@@ -124,14 +124,14 @@ test('replay reconstructs focus from its new cast event only, ends on execute/de
 });
 test('legacy/training simulation keeps the chosen target beyond one attack/next round without extra actions',()=>{
  const cards=prefix=>Array.from({length:5},(_,i)=>({id:prefix+i,power:100,role:'tank',lane:i<2?'front':'back',passive:{effect:'regen',value:1}}));
- const result=simulateBattle(cards('a'),cards('b'),{maxRounds:10,seed:'hunt-stable',remainingCredits:[1000,1000],commanders:[{commanderId:'attack',levels:{attack:40,defense:0,magic:0,support:0}},{commanderId:'defense',levels:{attack:0,defense:0,magic:0,support:0}}],commanderActions:[{round:3,side:0,ability:'ultimate',targetIds:['b4']}]});
- const cast=result.log.find(e=>e.action==='commander-attack-ultimate');assert.equal(cast.focusUntilDeath,true);const hits=result.log.filter(e=>e.side===0&&e.rawDamage!==undefined&&e.round>=3);assert.equal(hits.length,40);assert.ok(hits.every(e=>e.target==='b4'));assert.ok(hits.some(e=>e.round===10));assert.ok(result.teams.flat().every(u=>u.commanderFocusUntilDeath===undefined));
+ const result=simulateBattle(cards('a'),cards('b'),{maxRounds:10,seed:'hunt-stable',remainingCredits:[1000,1000],commanders:[{commanderId:'attack',levels:{attack:40,defense:0,magic:0,support:0}},{commanderId:'defense',levels:{attack:0,defense:0,magic:0,support:0}}],commanderActions:[{round:4,side:0,ability:'ultimate',targetIds:['b4']}]});
+ const cast=result.log.find(e=>e.action==='commander-attack-ultimate');assert.equal(cast.focusUntilDeath,true);const hits=result.log.filter(e=>e.side===0&&e.rawDamage!==undefined&&e.round>=4);assert.equal(hits.length,35);assert.ok(hits.every(e=>e.target==='b4'));assert.ok(hits.some(e=>e.round===10));assert.ok(result.teams.flat().every(u=>u.commanderFocusUntilDeath===undefined));
 });
 
 test('interim transcript and round snapshot retain focus; terminal transcript clears it',()=>{
  const cards=p=>Array.from({length:5},(_,i)=>({id:p+i,power:100,role:'tank',passive:{effect:'regen',value:1}}));
  const commanders=['attack','defense'].map(commanderId=>({commanderId,levels:{attack:40,defense:0,magic:0,support:0}}));commanders[1].levels.attack=0;
- const turns=Array.from({length:6},(_,i)=>[{command:i===2?'ultimate':'pass',...(i===2?{targetIds:['b4']}:{})},{command:'pass'}]);
+ const turns=Array.from({length:6},(_,i)=>[{command:i===3?'ultimate':'pass',...(i===3?{targetIds:['b4']}:{})},{command:'pass'}]);
  const result=replayCommanderTranscript(cards('a'),cards('b'),{commanders,turns,remainingCredits:[1000,1000]});assert.equal(result.teams[1][4].commanderFocusUntilDeath,true);
  const room={code:'123',created:1,players:[{token:'left'},{token:'right'}]},bound={code:'123',matchKey:'1:1',session:{commanders,result,round:7,turns,pending:[undefined,undefined],finished:false}};
  assert.equal(viewRoomCommanderSession(room,bound,'left').roundTeams[1][4].commanderFocusUntilDeath,true);

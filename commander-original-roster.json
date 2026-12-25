@@ -27,8 +27,8 @@
         "name": "obsidyen-kalkan",
         "effect": "shield",
         "power": 1.14,
-        "shieldRate": 0.39,
-        "frontShieldRate": 0.09,
+        "shieldRate": 0.27,
+        "frontShieldRate": 0.06,
         "singleSelfShield": true
       },
       "passive": {
@@ -66,8 +66,8 @@
         "name": "celik-siper",
         "effect": "shield",
         "power": 1.1,
-        "shieldRate": 0.25,
-        "frontShieldRate": 0.07,
+        "shieldRate": 0.18,
+        "frontShieldRate": 0.05,
         "singleSelfShield": true
       },
       "passive": {
@@ -105,8 +105,8 @@
         "name": "yer-sarsintisi",
         "effect": "shield",
         "power": 1.12,
-        "shieldRate": 0.32,
-        "frontShieldRate": 0.08,
+        "shieldRate": 0.22,
+        "frontShieldRate": 0.06,
         "singleSelfShield": true
       },
       "passive": {
@@ -144,8 +144,8 @@
         "name": "donma",
         "effect": "shield",
         "power": 1.12,
-        "shieldRate": 0.34,
-        "frontShieldRate": 0.08,
+        "shieldRate": 0.24,
+        "frontShieldRate": 0.06,
         "singleSelfShield": true
       },
       "passive": {
@@ -220,8 +220,8 @@
         "name": "kutsal-kalkan",
         "effect": "shield",
         "power": 1.14,
-        "shieldRate": 0.39,
-        "frontShieldRate": 0.1,
+        "shieldRate": 0.27,
+        "frontShieldRate": 0.07,
         "singleSelfShield": true
       },
       "passive": {
@@ -370,8 +370,8 @@
         "name": "Taret Siperi",
         "effect": "shield",
         "power": 1.12,
-        "shieldRate": 0.29,
-        "frontShieldRate": 0.08,
+        "shieldRate": 0.2,
+        "frontShieldRate": 0.06,
         "singleSelfShield": true
       },
       "passive": {
@@ -409,8 +409,8 @@
         "name": "buz-alan-hasari",
         "effect": "shield",
         "power": 1.14,
-        "shieldRate": 0.4,
-        "frontShieldRate": 0.09,
+        "shieldRate": 0.28,
+        "frontShieldRate": 0.06,
         "singleSelfShield": true
       },
       "passive": {
@@ -759,8 +759,8 @@
         "name": "Kutsal Çan",
         "effect": "shield",
         "power": 1.12,
-        "shieldRate": 0.3,
-        "frontShieldRate": 0.08,
+        "shieldRate": 0.21,
+        "frontShieldRate": 0.06,
         "singleSelfShield": true
       },
       "passive": {
@@ -860,8 +860,8 @@
         "name": "Kara Kalkan",
         "effect": "shield",
         "power": 1.12,
-        "shieldRate": 0.3,
-        "frontShieldRate": 0.08,
+        "shieldRate": 0.21,
+        "frontShieldRate": 0.06,
         "singleSelfShield": true
       },
       "passive": {
@@ -1357,8 +1357,8 @@
         "name": "Kadim Kabuk",
         "effect": "shield",
         "power": 1.12,
-        "shieldRate": 0.33,
-        "frontShieldRate": 0.08,
+        "shieldRate": 0.23,
+        "frontShieldRate": 0.06,
         "singleSelfShield": true
       },
       "passive": {

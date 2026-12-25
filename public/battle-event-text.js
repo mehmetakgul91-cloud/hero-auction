@@ -37,6 +37,7 @@ export function describeBattleEvent(event, {english=false, names=new Map()}={}) 
  else if(action.startsWith('commander-attack-'))effect=t('Komutan saldırısı','Commander attack')+' · '+amount+' '+t('toplam hasar','total damage');
  else effect=t('Yetenek etkisi','Ability effect');
  if(action==='commander-attack-ultimate'&&e.impacts?.some(impact=>impact.kind==='hunt-buff'&&impact.nextAttack===true&&impact.value===20))effect+=' · '+t('Kullanım anında yaşayan her müttefike sonraki tek saldırı için +%20 saldırı','Every ally alive when cast gains +20% attack for its next attack only');
+ if(e.timing===true)effect+=' · '+t('Doğru an!','Right moment!');
  if(guardedAlly)effect+=' → '+name(guardedAlly.target);
  if(action.startsWith('commander-')&&action!=='commander-hit')effect=t(action.endsWith('-ultimate')?'Nihai beceri':'Normal beceri',action.endsWith('-ultimate')?'Ultimate ability':'Normal ability')+' · '+effect;
  if(e.arcaneTransfer?.targetId)effect+=' · '+t('Aşırı Yük aktarımı','Arcane Surge transfer')+' → '+name(e.arcaneTransfer.targetId)+' · +'+e.arcaneTransfer.bonusAttack+' '+t('vuruş gücü; süre yenilenmez','hit power; duration is not reset');

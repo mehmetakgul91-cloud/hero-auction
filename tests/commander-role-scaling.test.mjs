@@ -19,11 +19,11 @@ for(const kind of ['defense','support','magic'])test(kind+' normal preserves its
   const result=cast(c,'normal',side,kind==='magic'?[target]:undefined),summary=result.events.at(-1);
   assert.equal(c.abilities.energy[side],kind==='magic'?40:60);assert.deepEqual(c.teams[side].filter(u=>u.hp===0),before[side].filter(u=>u.hp===0));
   if(kind==='magic'){
-   assert.deepEqual(c.teams[side],before[side]);const main=level+5,area=Math.round(main*.25);assert.equal(summary.value,main+(survivors>1?area:0));
+   assert.deepEqual(c.teams[side],before[side]);const main=Math.round((Math.round(level*.4)+7)*(target===(1-side)+'-0'?1:1)),area=Math.round(main*.25);assert.equal(summary.value,main+(survivors>1?area:0));
    for(const u of c.teams[1-side]){assert.equal(u.commanderStunNextAction,u.id===target?true:undefined);assert.equal(u.commanderWeaken,undefined);}
    assert.deepEqual(summary.impacts.filter(i=>i.kind==='stun'),[{target,kind:'stun',value:1,nextAction:true,stunVersion:2,blockedRound:1,passiveSilence:true,heroActionClockVersion:1}]);assert.deepEqual(result.events.filter(e=>e.action==='commander-hit').map(e=>e.rawDamage),survivors>1?[main,area]:[main]);
   }else{
-   assert.deepEqual(c.teams[1-side],before[1-side]);const expected=Math.round(level+(kind==='defense'?100*.2:100*.52*.05));
+   assert.deepEqual(c.teams[1-side],before[1-side]);const expected=Math.round(Math.round(level*.4)+(kind==='defense'?100*.17:100*.52*.2));
    const distributed=kind==='support'?expected+(survivors-1)*Math.floor(expected/2):expected;
    assert.equal(summary.value,distributed);assert.equal(summary.impacts.reduce((sum,u)=>sum+u.value,0),distributed);for(const u of c.teams[side])assert.ok(u.hp<=u.maxHp);
   }
@@ -31,7 +31,7 @@ for(const kind of ['defense','support','magic'])test(kind+' normal preserves its
 });
 test('defense ultimate preserves shield scaling plus one guard at every level and survivor count',()=>{
  for(const level of [0,1,10,20,40])for(const side of [0,1])for(const survivors of [5,2,1]){
-  const c=combat('defense',level);for(let i=survivors;i<5;i++)c.teams[side][i].hp=0;const before=structuredClone(c.teams),rate=Number((.2*(1+level*.01)).toFixed(4));const result=cast(c,'ultimate',side,[side+'-0']),summary=result.events.at(-1),expected=Math.round(survivors*1000*rate);
+  const c=combat('defense',level);for(let i=survivors;i<5;i++)c.teams[side][i].hp=0;const before=structuredClone(c.teams),rate=Number((.11*(1+level*.01)).toFixed(4));const result=cast(c,'ultimate',side,[side+'-0']),summary=result.events.at(-1),expected=Math.round(survivors*1000*rate);
   assert.equal(c.abilities.ultimateEnergy[side],15);assert.equal(summary.value,expected);assert.equal(summary.impacts.filter(u=>u.kind==='shield').reduce((sum,u)=>sum+u.value,0),expected);assert.equal(summary.impacts.filter(u=>u.kind==='guard').length,1);assert.deepEqual(c.teams[side].filter(u=>u.hp===0),before[side].filter(u=>u.hp===0));assert.deepEqual(c.teams[1-side],before[1-side]);assert.equal(c.teams[side][0].lastStandPersistent,true);assert.equal(c.teams[side][0].lastStandUntilRound,undefined);
  }
 });
@@ -48,13 +48,13 @@ test('support ultimate revives one chosen casualty at fixed55 percent without le
  }
 });
 test('level-one defense ultimate keeps its extra shield points instead of dropping the remainder',()=>{
- const c=combat('defense',1);for(const u of c.teams[0]){u.maxHp=100;u.hp=50;u.shield=7;}const result=cast(c,'ultimate',0,['0-0']);assert.equal(result.events.at(-1).value,101);assert.deepEqual(c.teams[0].map(u=>u.shield),[28,27,27,27,27]);
+ const c=combat('defense',1);for(const u of c.teams[0]){u.maxHp=100;u.hp=50;u.shield=7;}const result=cast(c,'ultimate',0,['0-0']);assert.equal(result.events.at(-1).value,56);assert.deepEqual(c.teams[0].map(u=>u.shield),[19,18,18,18,18]);
 });
-test('support normal heals a one-point wound, but rejects healthy/fallen-only targets without charging',()=>{
+test('support normal heals a one-point wound and shields a healthy team; the fallen get nothing',()=>{
  for(const level of [0,1,10,20,40]){
   const c=combat('support',level);for(const u of c.teams[0])u.hp=u.maxHp;c.teams[0][0].hp--;c.teams[0][4].hp=0;
   assert.equal(cast(c,'normal').events.at(-1).value,1);assert.equal(c.teams[0][0].hp,1000);assert.equal(c.teams[0][4].hp,0);
-  const healthy=combat('support',level);for(const u of healthy.teams[0])u.hp=u.maxHp;healthy.teams[0][4].hp=0;const before=structuredClone(healthy);assert.throws(()=>cast(healthy,'normal'),/yaralı kahraman yok/);assert.deepEqual(healthy,before);
+  const healthy=combat('support',level);for(const u of healthy.teams[0])u.hp=u.maxHp;healthy.teams[0][4].hp=0;const effect=cast(healthy,'normal').events.at(-1);assert.equal(effect.value,0);assert.ok(effect.impacts.every(i=>i.kind==='shield'));assert.equal(healthy.teams[0][4].shield,0);
  }
 });
 test('magic normal skips one attack at every level, without stacking level-based weakening',()=>{
@@ -79,5 +79,5 @@ test('magic ultimate doubles selected ally damage for three rounds at all levels
 test('legacy defense preserves the full shield budget too',()=>{
  const team=prefix=>Array.from({length:5},(_,i)=>({id:prefix+i,power:100,role:'tank',lane:'front',passive:{effect:'regen',value:1}}));
  const result=simulateBattle(team('a'),team('b'),{seed:'shield-scaling',maxRounds:7,commanders:[profile('defense',1),profile('defense')],commanderActions:[{side:0,round:7,ability:'ultimate',targetIds:['a0']}]});
- assert.equal(result.log.find(e=>e.action==='commander-defense-ultimate').value,182);
+ assert.equal(result.log.find(e=>e.action==='commander-defense-ultimate').value,100);
 });

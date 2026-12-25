@@ -1299,7 +1299,7 @@ if(url==='/api/state'){const{r,seat}=authorize(b,{allowClosed:true});if(!r.idleC
 if(url==='/api/bid'){const{r,seat}=authorize(b);if(r.phase!=='auction')error('İhale aktif değil.');if(r.turn!==seat)error('Teklif sırası sende değil.');const amount=Number(b.amount);if(!Number.isInteger(amount)||amount<=r.topBid||amount>r.players[seat].credits)error('Teklif tutarı geçersiz.');if(r.players[seat].team.length>=5)error('Takımın tamamlandı.');recordRoomAction(r,{action:'bid',seat});r.topBid=amount;r.topSeat=seat;r.openingPassSeat=null;log(r,`${r.players[seat].name} ${amount} kredi teklif etti.`);const other=1-seat;if(r.players[other].credits<=amount||r.players[other].team.length>=5){finishAuction(r);}else{r.turn=other;r.deadline=Date.now()+20000;}publish(r);return{room:publicRoom(r,seat)}}
 if(url==='/api/pass'){const{r,seat}=authorize(b);if(r.phase!=='auction'||r.turn!==seat)error('Şu an çekilemezsin.');recordRoomAction(r,{action:'pass',seat});if(r.topSeat===null){if(r.openingPassSeat===1-seat){finishUnbidCard(r);}else{r.openingPassSeat=seat;r.turn=1-seat;r.deadline=Date.now()+20000;log(r,r.players[seat].name+' pas geçti.');}}else finishAuction(r);publish(r);return{room:publicRoom(r,seat)}}
 error('Bilinmeyen işlem.',404)}
-const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.ico':'image/vnd.microsoft.icon','.txt':'text/plain; charset=utf-8','.xml':'application/xml; charset=utf-8'};
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.mp3':'audio/mpeg','.ico':'image/vnd.microsoft.icon','.txt':'text/plain; charset=utf-8','.xml':'application/xml; charset=utf-8'};
 // Only locally hosted artwork belonging to the active original roster is served.
 async function lookupCharacterInfo(universe,name){
  const hero=battleRoster.find(h=>h.universe===universe&&h.name.toLocaleLowerCase('tr-TR')===name.toLocaleLowerCase('tr-TR'));
@@ -1398,7 +1398,7 @@ function startSelectedCommanderBattle(room,sync,teams,state){
   const live=liveArenaLifecycle.snapshot({matchKey:liveArenaMatchKeys.get(room.code),token:room.players[0].token});
   result={winner:null,rounds:live.round,teams:live.teams,log:[]};
  }else result=simulateRosterBattle(ordered[0],ordered[1],{seed:'auction-battle-'+room.code+'-'+matchKey,remainingCredits:[state.remainingCreditsA,state.remainingCreditsB],commanders:commanderProfiles});
- sync.result={winner:result.winner,rounds:result.rounds,commanderEnergy:result.commanderEnergy,commanderUltimateEnergy:result.commanderUltimateEnergy,ultimateUsed:result.ultimateUsed,revivalUsed:result.revivalUsed,teams:result.teams,initialShields:result.initialShields,log:result.log,live:liveArenaMatchKeys.get(room.code)===room.code+':'+matchKey,commanders:commanderProfiles.map(profile=>profile?{commanderId:profile.commanderId,levels:{...profile.levels}}:null)};
+ sync.result={winner:result.winner,rounds:result.rounds,commanderEnergy:result.commanderEnergy,commanderUltimateEnergy:result.commanderUltimateEnergy,ultimateUsed:result.ultimateUsed,revivalUsed:result.revivalUsed,teams:result.teams,initialShields:result.initialShields,log:result.log,live:liveArenaMatchKeys.get(room.code)===room.code+':'+matchKey,commanders:commanderProfiles.map(profile=>profile?{commanderId:profile.commanderId,levels:{...profile.levels},...(profile.normalStyle===1?{normalStyle:1}:{})}:null)};
  if(!sync.result.live&&room.battleSettlementPending&&!room.matchSettled){settleFinishedMatch(room,result.winner);room.battleSettlementPending=false;}
 
  markRoom(room);
@@ -1675,7 +1675,7 @@ if(url.pathname==='/api/battle-auction-commander'&&req.method==='POST'){
    requireBattleNotCancelled(room);
    if(rooms.get(room.code)!==room||room.players[seat]!==player||room.battleSync!==sync||cancellationMatchId(room)!==preparationId)error('Maç değişti.',409);
    if(!profile)error('Komutan profili okunamadı. Tekrar dene.',503);
-   const choice={commanderId:body.commanderId,levels:{...profile.levels}};
+   const choice={commanderId:body.commanderId,levels:{...profile.levels},...(body.normalStyle===1?{normalStyle:1}:{})};
    // Commit both gates only after profile resolution succeeds. No await between
    // these writes: failed or uncertain account reads leave formation editable.
    if(combined&&!sync.ready[seat]){sync.ready[seat]=copyPreparationFormation(body.formation);sync.drafts[seat]=sync.ready[seat];}

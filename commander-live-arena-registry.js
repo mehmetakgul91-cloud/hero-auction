@@ -1,7 +1,7 @@
 import {createUltimateTargetWindow} from './commander-ultimate-target-window.js';
 import {applyLiveCommanderEffect} from './commander-live-effects.js';
 import {commanderTargetMode,isCommanderTargetEligible} from './public/commander-magic-target-picker.js';
-import {commanderAbilityStats} from './public/commander-ability-rules.js';
+import {commanderAbilityStats,getCommanderAbilityCost} from './public/commander-ability-rules.js';
 // Experimental server-owned arena registry. Never exposes direct hero-action inputs.
 // Route activation must wait until all hero mechanics reach legacy parity.
 import {createLiveArenaSession,castDuringLiveArena,stepLiveArenaHero,advanceLiveArenaRound,viewLiveArenaSession} from './commander-live-arena-session.js';
@@ -43,7 +43,10 @@ export function createLiveArenaRegistry({ultimateTargetWindows=false}={}){
     own.canUseUltimate=own.canUseUltimate&&!window&&!own.ultimateTargetLocked&&!own.ultimateTargetRetryMs;
    }
    const ultimateTargeting=window?{side:window.side,deadline:window.deadline,...(window.side===side?{id:window.id}:{})}:null;
-   return {...viewLiveArenaSession(entry.session,{sinceVersion}),...(entry.targeting?{ultimateTargeting,activeWallTime:activeWall}:{}),...(entry.timeline?{combatTime:combatNow,presentationDurationMs:entry.timeline.duration}:{}),side,commanderId:entry.session.combat.commanders[side].commanderId,abilityStats:commanderAbilityStats(entry.session.combat.commanders[side]),abilities:[0,1].map(i=>i===side?own:{energy:null,ultimateEnergy:null,normalCooldownMs:null,normalCooldownUntil:null,cooldownMs:null,cooldownUntil:null,finished:entry.session.combat.finished})};
+   const rivalCost=getCommanderAbilityCost(entry.session.combat.commanders[1-side].commanderId,'ultimate'),rivalCharge=abilities.ultimateEnergy[1-side];
+   // A coarse warning only: exact rival energy is never added here.
+   const rivalUltimate=abilities.ultimateUsed?.[1-side]?'used':rivalCharge>=rivalCost?'ready':rivalCharge>=rivalCost*.75?'near':'charging';
+   return {rivalUltimate,...viewLiveArenaSession(entry.session,{sinceVersion}),...(entry.targeting?{ultimateTargeting,activeWallTime:activeWall}:{}),...(entry.timeline?{combatTime:combatNow,presentationDurationMs:entry.timeline.duration}:{}),side,commanderId:entry.session.combat.commanders[side].commanderId,abilityStats:commanderAbilityStats(entry.session.combat.commanders[side]),abilities:[0,1].map(i=>i===side?own:{energy:null,ultimateEnergy:null,normalCooldownMs:null,normalCooldownUntil:null,cooldownMs:null,cooldownUntil:null,finished:entry.session.combat.finished})};
   },
   openUltimate({matchKey,token,requestId,now=Date.now()}){
    const {entry,side}=requireMatch(matchKey,token);

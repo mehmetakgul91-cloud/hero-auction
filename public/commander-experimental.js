@@ -1,6 +1,7 @@
 import {getCommanderAbilityCost} from './commander-ability-rules.js';
 import {createMagicCastControls} from './commander-magic-cast-controls.js?v=ultimate-target-window-20261211';
 import {commanderTargetMode,requiredMagicTargets} from './commander-magic-target-picker.js';
+import {commanderTimingReady,commanderTimingText,COMMANDER_TIMING_BONUS} from './commander-timing.js';
 import {commanderUltimateName,commanderUltimateDescription} from './commander-ultimate-presentation.js';
 
 // Authenticated two-seat controls for the server-owned live arena.
@@ -15,6 +16,8 @@ function initializeCommanderControls(){
  let state=null,busy=false,refreshing=false,stopped=false,lastVersion=0,effectLockUntil=0,interval=null,magicControls=null;
  let requestSequence=0,appliedSequence=0,targetEndsAt=0,targetDeadline=null,targetTicker=null;
  let countdown=null,clockPaused=false;
+ const rivalAlert=typeof status.after==='function'?document.createElement('p'):null;
+ if(rivalAlert){rivalAlert.className='commander-rival-alert';rivalAlert.hidden=true;rivalAlert.setAttribute('role','status');status.after(rivalAlert);}
  const hasTargetWindows=()=>!!state&&Object.hasOwn(state,'ultimateTargeting');
  const myTargetWindow=()=>state?.ultimateTargeting?.side===state?.side&&state?.ultimateTargeting?.id?state.ultimateTargeting:null;
  const remaining=()=>Math.max(0,targetEndsAt-Date.now());
@@ -67,10 +70,13 @@ function initializeCommanderControls(){
   normal.hidden=ultimate.hidden=selecting;
   normal.disabled=!canCast('normal');ultimate.disabled=!!state?.ultimateTargeting||!canCast('ultimate');
   const ready=!selecting&&!ultimate.disabled;ultimate.classList?.toggle('commander-ultimate-ready',ready);
-  if(state){normal.textContent='Normal · '+getCommanderAbilityCost(state.commanderId,'normal');ultimate.textContent=commanderUltimateName(state.commanderId)+' · '+(state.abilities?.[state.side]?.ultimateTargetLocked?'Bu maçta kilitli':ultimateUsed()?'Kullanıldı':getCommanderAbilityCost(state.commanderId,'ultimate')+(ready?' · Hazır':''));ultimate.title=commanderUltimateDescription(state.commanderId);}
+  const perfect=!!state&&!state.finished&&commanderTimingReady({commanderId:state.commanderId,teams:state.teams,side:state.side,round:state.round});
+  normal.classList?.toggle('commander-right-moment',perfect&&!normal.disabled);
+  if(rivalAlert){const level=state&&!state.finished?state.rivalUltimate:null;rivalAlert.hidden=!['near','ready'].includes(level);rivalAlert.dataset.level=level||'';const text=level==='ready'?'⚠ Rakibin ultisi hazır':level==='near'?'Rakibin ultisi dolmak üzere':'';if(rivalAlert.textContent!==text)rivalAlert.textContent=text;}
+  if(state){normal.title=commanderTimingText(state.commanderId);normal.textContent='Normal · '+getCommanderAbilityCost(state.commanderId,'normal')+(perfect&&!normal.disabled?' · Doğru an +%'+Math.round(COMMANDER_TIMING_BONUS[state.commanderId]*100):'');ultimate.textContent=commanderUltimateName(state.commanderId)+' · '+(state.abilities?.[state.side]?.ultimateTargetLocked?'Bu maçta kilitli':ultimateUsed()?'Kullanıldı':getCommanderAbilityCost(state.commanderId,'ultimate')+(ready?' · Hazır':''));ultimate.title=commanderUltimateDescription(state.commanderId);}
   if(!selecting&&state){
    const own=state.abilities?.[state.side]||{},noTarget=commanderTargetMode(state.commanderId,'ultimate')&&!requiredMagicTargets('ultimate',targetHeroes('ultimate'),targetContext('ultimate'));
-   status.textContent=state.finished?'Savaş tamamlandı':own.ultimateTargetLocked?'Üç hedef seçimi doldu · Ulti kapalı':own.ultimateTargetRetryMs>0?'Ultiyi tekrar açmak için '+Math.ceil(own.ultimateTargetRetryMs/1000)+' sn':!ultimateUsed()&&Number(own.ultimateEnergy)>=getCommanderAbilityCost(state.commanderId,'ultimate')&&noTarget?'Ulti dolu · uygun hedef yok':`Tur ${state.round} · Sv. ${state.abilityStats?.level||0} · Beceri +%${state.abilityStats?.bonusPercent||0} · +${state.abilityStats?.energyPerRound||12} / tur (${ultimateUsed()?'normal':'normal + ulti'})`;
+   status.textContent=state.finished?'Savaş tamamlandı':own.ultimateTargetLocked?'Üç hedef seçimi doldu · Ulti kapalı':own.ultimateTargetRetryMs>0?'Ultiyi tekrar açmak için '+Math.ceil(own.ultimateTargetRetryMs/1000)+' sn':!ultimateUsed()&&Number(own.ultimateEnergy)>=getCommanderAbilityCost(state.commanderId,'ultimate')&&noTarget?'Ulti dolu · uygun hedef yok':`Tur ${state.round} · Sv. ${state.abilityStats?.level||0} · Beceri tabanı +${state.abilityStats?.normalBase??0} · +${state.abilityStats?.energyPerRound||12} / tur (${ultimateUsed()?'normal':'normal + ulti'})`;
   }
  }
  function finish(){

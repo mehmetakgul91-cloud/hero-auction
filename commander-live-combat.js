@@ -8,7 +8,7 @@ import {consumeCommanderWeaken,expireCommanderWeaken} from './commander-weaken-s
 import {expireCommanderFocus} from './battle-commander-focus.js';
 import {expireCommanderUltimateStatuses} from './commander-ultimate-status.js';
 import {applyHeroDamage,expireLastStandGuards} from './battle-hp-damage.js';
-import {commanderEnergyPerRound} from './public/commander-ability-rules.js';
+import {commanderEnergyPerRound,commanderComebackEnergy} from './public/commander-ability-rules.js';
 // Server-owned atomic commander cast and snapshot update.
 // Keep this adapter isolated until hero attacks are driven by the same live session.
 import {grantLiveCommanderEnergy,castLiveCommanderAbility} from './commander-live-abilities.js';
@@ -123,7 +123,7 @@ export function beginServerCombatRound(combat,round){
  expireCommanderFocus(combat.teams,round);expireCommanderHunt(combat.teams);
  expireCommanderWeaken(combat.teams,round);
  expireCommanderStun(combat.teams,round);
- for(let side=0;side<2;side++)grantLiveCommanderEnergy(combat.abilities,side,commanderEnergyPerRound(combat.commanders[side]));
+ for(let side=0;side<2;side++)grantLiveCommanderEnergy(combat.abilities,side,commanderEnergyPerRound(combat.commanders[side])+commanderComebackEnergy(combat.teams,side));
  combat.version++;
  const event={round,action:'round-start',energy:[...combat.abilities.energy],ultimateEnergy:[...combat.abilities.ultimateEnergy],version:combat.version};
  combat.events.push(event);

@@ -6,7 +6,7 @@ import {abilityValue} from './public/hero-ability-rules.js';
 export function calculateHeroRawDamage({unit,target,skill=null,special=false,critical=false,guarded=false,weakened=0,round=null}){
  const multiplier=skill?.power??(special?1.15:1);
  const defense=skill?.effect==='pierce'?Math.floor(target.defense*(1-abilityValue(skill,'pierceRate'))):target.defense;
- const roleMultiplier=(guarded?0.85:1)*(unit.role==='energy'?0.97:unit.role==='support'?1.03:1);
+ const roleMultiplier=(guarded&&unit.rearStrike!==true?0.85:1)*(unit.role==='energy'?0.97:unit.role==='support'?1.03:1);
  return skill?.effect==='headshot'?target.hp+target.shield:
   // Hunt adds 20% of current computed attack once, before defense/crit/skill
   // scaling. Arcane Surge's fixed snapshot bonus is not itself multiplied.

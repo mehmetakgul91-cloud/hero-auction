@@ -31,7 +31,7 @@ test('new round grants energy without requiring commander choice',()=>{
  const c=make();
  advanceBasicCombatRound(c);
  assert.equal(c.round,2);
- assert.deepEqual(c.abilities.energy,[52,52]);
+ assert.deepEqual(c.abilities.energy,[55,55]);
  assert.equal(c.abilities.casts.length,0);
 });
 test('special heroes are rejected rather than silently losing abilities',()=>{

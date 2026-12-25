@@ -71,7 +71,7 @@ test('actual registry snapshot preserves level metadata but casts fixed stun on 
   const combat=createLiveCommanderCombat({round:3,teams,commanders:profiles,abilities:createLiveCommanderAbilities({matchKey:'rate-registry',energy:[100,100],ultimateEnergy:[0,0],now:0})});
   const registry=createLiveArenaRegistry();registry.register({matchKey:'rate-registry',tokens:['left-token','right-token'],combat});
   const s=registry.snapshot({matchKey:'rate-registry',token:side?'right-token':'left-token',now:10000});
-  assert.equal(s.commanders,undefined);assert.equal(s.abilityStats.normalRate,.05);
+  assert.equal(s.commanders,undefined);assert.equal(s.abilityStats.normalRate,.07);
   const choice=chooseBotCast(s,'magic','hard',{...options,side});assert.deepEqual(choice,{ability:'normal',targetIds:[side?'left':'right']});
   registry.cast({matchKey:'rate-registry',token:side?'right-token':'left-token',requestId:'apply-rate',now:10000,...choice});
   assert.equal(combat.teams[1-side][0].commanderStunNextAction,true);assert.equal(combat.teams[1-side][0].commanderWeaken,.385,'legacy snapshot weakening is not amplified or replaced');

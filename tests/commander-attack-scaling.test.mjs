@@ -20,7 +20,7 @@ test('focus ultimate marks surviving allies without immediate damage or an extra
  assert.ok(late.teams[0].slice(2).every(u=>u.commanderFocusTargetId===undefined));
 });
 test('normal damage still scales with initial power after casualties on both sides',()=>{
- for(const [level,expected] of [[0,25],[1,26],[10,35],[20,45],[40,65]]){
+ for(const [level,expected] of [[0,50],[1,50],[10,54],[20,58],[40,66]]){
   for(const survivors of [5,2,1])for(const side of [0,1]){
    const state=combat(level);for(let i=survivors;i<5;i++)state.teams[side][i].hp=0;
    const result=cast(state,'normal',side);assert.equal(total(result),expected);
@@ -31,20 +31,20 @@ test('normal damage still scales with initial power after casualties on both sid
 test('attack basis is fixed at battle start, not read from later buffs or cast payloads',()=>{
  const state=combat(10);state.teams[0][0].attack=5000;
  const result=castLiveCommanderCombat(state,{side:0,ability:'normal',requestId:'untrusted_base',matchKey:'scaling',now:1000,attackBasis:99999,commanderProfile:profile(40)});
- assert.equal(total(result),35);
+ assert.equal(total(result),54);
 });
 
 test('normal commander damage retains shield and dead-target accounting',()=>{
  const state=combat(1);state.teams[1][0].shield=100;state.teams[1][1].hp=2;state.teams[1][4].hp=0;
  const result=cast(state,'normal'),hits=result.events.filter(e=>e.action==='commander-hit');
- assert.equal(total(result),26);assert.equal(hits.length,4);
- assert.equal(state.teams[1][0].hp,997);assert.equal(state.teams[1][0].shield,96);
+ assert.equal(total(result),63,'an almost defeated enemy is the right moment: +25%');assert.equal(hits.length,4);
+ assert.equal(state.teams[1][0].hp,995);assert.equal(state.teams[1][0].shield,89);
  assert.equal(state.teams[1][1].hp,0);assert.equal(state.teams[1][4].hp,0);
- assert.equal(result.events.at(-1).value,17);
+ assert.equal(result.events.at(-1).value,38);
 });
 test('legacy normal preserves damage budget while ultimate only grants focus',()=>{
  const durable=prefix=>Array.from({length:5},(_,i)=>({id:prefix+i,power:100,role:'tank',lane:'front',passive:{effect:'regen',value:1}}));
- for(const [ability,expected] of [['normal',10],['ultimate',0]]){
+ for(const [ability,expected] of [['normal',4],['ultimate',0]]){
   const result=simulateBattle(durable('a'),durable('b'),{seed:'attack-level-scaling',maxRounds:7,commanders:[profile(10),profile(0)],commanderActions:[{side:0,round:7,ability,...(ability==='ultimate'?{targetIds:['b0']}:{})}]});
   assert.equal(result.log.filter(e=>e.action==='commander-hit').reduce((n,e)=>n+e.rawDamage,0),expected);
   if(ability==='ultimate')assert.ok(result.log.some(e=>e.action==='commander-attack-ultimate'&&e.value>0));

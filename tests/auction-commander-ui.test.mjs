@@ -88,9 +88,9 @@ test('integrated heading remains full-width accessible and compact without a sep
 });
 
 for(const english of [false,true])test(`auction normal formulas use public class rules, never saved levels (${english?'EN':'TR'})`,()=>{
- for(const [commanderId,rate] of [['attack',10],['defense',20],['support',5]]){
+ for(const [commanderId,rate] of [['attack',20],['defense',17],['support',20]]){
   const view=auctionCommanderView({commanderId},{english});
-  assert.match(view.normal,english?/commander level \+/:/komutan seviyesi \+/);
+  assert.match(view.normal,english?/level base \+/:/seviye tabanı \+/);
   assert.ok(view.normal.includes(english?`${rate}%`:`%${rate}`));
   assert.match(view.normal,english?/at battle start/:/savaş başındaki/);
   assert.match(view.normal,english?/Later deaths and buffs do not change/:/sonraki ölümler ve güçlendirmelerle değişmez/);

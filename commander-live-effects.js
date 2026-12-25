@@ -5,6 +5,7 @@ import {COMMANDER_HUNT_ATTACK_RATE,grantCommanderHunt,expireCommanderHunt} from 
 import {applyHeroDamage,grantLastStand,isLastStandActive} from './battle-hp-damage.js';
 import {commanderAbilityStats} from './public/commander-ability-rules.js';
 import {commanderNormalPower,commanderNormalBudget,splitCommanderNormalBudget} from './commander-normal-power.js';
+import {commanderNormalStyle,commanderTimingReady,COMMANDER_TIMING_BONUS} from './public/commander-timing.js';
 import {commanderShieldAmounts} from './commander-protection-budget.js';
 import {grantCommanderFocus,expireCommanderFocus} from './battle-commander-focus.js';
 import {grantArcaneSurge,reviveCommanderAlly} from './commander-ultimate-status.js';
@@ -13,6 +14,11 @@ function selectedFriendly(allies,targetIds,{dead=false}={}){
  const target=allies.find(u=>u.id===targetIds[0]&&(dead?u.hp===0:u.hp>0));
  if(!target)throw Error(dead?'Select a fallen friendly hero':'Select a living friendly hero');return target;
 }
+// Focused styles put the whole budget on one hero; the multipliers keep both
+// styles of a commander equally strong (measured with tools/commander-balance.mjs).
+const FOCUSED=Object.freeze({attack:.95,defense:1,support:2});
+const OVERHEAL_SHIELD=.5;
+const weakest=units=>[...units].sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp||a.hp-b.hp||String(a.id).localeCompare(String(b.id)))[0];
 // Pure transaction preparation: no energy, battle flags or input teams mutate.
 export function applyLiveCommanderEffect(teams,{side,ability,commanderId,commanderProfile={commanderId},normalBasis,magicPower,enemyFormation,round=1,targetIds,revivalUsed=false,stunVersion=2}){
  if(!Array.isArray(teams)||teams.length!==2||teams.some(t=>!Array.isArray(t))||![0,1].includes(side)||!Number.isInteger(round)||round<1)throw Error('Invalid battle snapshot');
@@ -22,6 +28,9 @@ export function applyLiveCommanderEffect(teams,{side,ability,commanderId,command
  if(!allies.length||!enemies.length)throw Error('Battle already finished');
  const stats=commanderAbilityStats(commanderProfile);if(commanderProfile.commanderId!==commanderId)throw Error('Invalid commander profile');
  const strong=ability==='ultimate',rate=strong?stats.ultimateRate:stats.normalRate,log=[],impacts=[];let value=0,nextRevivalUsed=revivalUsed;
+ const focused=!strong&&commanderNormalStyle(commanderProfile)===1;
+ const timing=!strong&&commanderTimingReady({commanderId,teams:next,side,round,targetId:targetIds?.[0]});
+ const boost=timing?1+COMMANDER_TIMING_BONUS[commanderId]:1;
  if(commanderId==='attack'&&strong){
   if(!Array.isArray(targetIds)||targetIds.length!==1||typeof targetIds[0]!=='string')throw Error('Select one living enemy hero');
   const selected=enemies.find(unit=>unit.id===targetIds[0]);if(!selected)throw Error('Selected enemy is no longer alive or is invalid');
@@ -29,8 +38,9 @@ export function applyLiveCommanderEffect(teams,{side,ability,commanderId,command
   impacts.push({target:focused.targetId,kind:'focus',value:focused.allyIds.length,untilDeath:true});
   for(const ally of allies){grantCommanderHunt(ally);impacts.push({target:ally.id,kind:'hunt-buff',value:COMMANDER_HUNT_ATTACK_RATE*100,nextAttack:true});}
  }else if(commanderId==='attack'){
-  const budget=splitCommanderNormalBudget(commanderNormalBudget(normalBasis??commanderNormalPower(next[side]),commanderProfile),enemies.length);
-  for(const[index,u]of enemies.entries()){
+  const total=commanderNormalBudget(normalBasis??commanderNormalPower(next[side]),commanderProfile,boost*(focused?FOCUSED.attack:1));
+  const victims=focused?[weakest(enemies)]:enemies,budget=splitCommanderNormalBudget(total,victims.length);
+  for(const[index,u]of victims.entries()){
    const hit=applyHeroDamage(u,budget[index],{round,allies:next[1-side]});value+=hit.damage;
    impacts.push({target:u.id,kind:'damage',value:hit.damage,absorbed:hit.absorbed,...(hit.guardTriggered?{guardTriggered:true}:{}),...(hit.lastStandImmortalUntilRound?{lastStandTriggeredRound:hit.lastStandTriggeredRound,lastStandImmortalUntilRound:hit.lastStandImmortalUntilRound}:{}),...(hit.arcaneTransfer?{arcaneTransfer:hit.arcaneTransfer}:{})});
    log.push({round,side,actor:'commander:'+side,action:'commander-hit',target:u.id,value:hit.damage,absorbed:hit.absorbed,rawDamage:budget[index],damageType:'commander',...(hit.guardTriggered?{guardTriggered:true}:{}),...(hit.lastStandImmortalUntilRound?{lastStandTriggeredRound:hit.lastStandTriggeredRound,lastStandImmortalUntilRound:hit.lastStandImmortalUntilRound}:{}),...(hit.arcaneTransfer?{arcaneTransfer:hit.arcaneTransfer}:{})});
@@ -38,8 +48,8 @@ export function applyLiveCommanderEffect(teams,{side,ability,commanderId,command
  }else if(commanderId==='defense'){
   // Validate the chosen own living ally before preparing any shield effects.
   const selected=strong?selectedFriendly(next[side],targetIds):null;
-  const amounts=strong?commanderShieldAmounts(allies,rate):splitCommanderNormalBudget(commanderNormalBudget(normalBasis??commanderNormalPower(next[side]),commanderProfile),allies.length);
-  for(const[index,u]of allies.entries()){const each=amounts[index];u.shield=(u.shield||0)+each;value+=each;if(each>0)impacts.push({target:u.id,kind:'shield',value:each});}
+  const amounts=strong?commanderShieldAmounts(allies,rate):splitCommanderNormalBudget(commanderNormalBudget(normalBasis??commanderNormalPower(next[side]),commanderProfile,boost*(focused?FOCUSED.defense:1)),focused?1:allies.length);
+  for(const[index,u]of (focused?[weakest(allies)]:allies).entries()){const each=amounts[index];u.shield=(u.shield||0)+each;value+=each;if(each>0)impacts.push({target:u.id,kind:'shield',value:each});}
   if(strong){
    // Never accumulate several simultaneous death guards or refresh a live one.
    const already=allies.some(u=>isLastStandActive(u,round));
@@ -51,15 +61,14 @@ export function applyLiveCommanderEffect(teams,{side,ability,commanderId,command
   impacts.push({target:target.id,kind:'revive',value});
   log.push({round,side,actor:'commander:'+side,action:'commander-revive',target:target.id,value,canActFromRound:target.canActFromRound});
  }else if(commanderId==='support'){
-  const missing=allies.reduce((sum,u)=>sum+Math.max(0,u.maxHp-u.hp),0);
-  if(missing<=0)throw Error('İyileştirilebilecek yaralı kahraman yok.');
-  const dose=commanderNormalBudget(normalBasis??commanderNormalPower(next[side]),commanderProfile);
+  const dose=commanderNormalBudget(normalBasis??commanderNormalPower(next[side]),commanderProfile,boost*(focused?FOCUSED.support:1));
   const recipients=[...allies].sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp||(b.maxHp-b.hp)-(a.maxHp-a.hp));
-  for(const [index,u] of recipients.entries()){
-   const healed=Math.max(0,Math.min(index===0?dose:Math.floor(dose/2),u.maxHp-u.hp));
-   if(!healed)continue;
-   u.hp+=healed;value+=healed;
-   impacts.push({target:u.id,kind:'heal',value:healed});
+  for(const [index,u] of (focused?recipients.slice(0,1):recipients).entries()){
+   const amount=index===0?dose:Math.floor(dose/2),healed=Math.max(0,Math.min(amount,u.maxHp-u.hp));
+   // Healing beyond full health is not wasted: half of it becomes a shield.
+   const shield=Math.floor((amount-healed)*OVERHEAL_SHIELD);
+   if(healed){u.hp+=healed;value+=healed;impacts.push({target:u.id,kind:'heal',value:healed});}
+   if(shield){u.shield=(u.shield||0)+shield;impacts.push({target:u.id,kind:'shield',value:shield});}
   }
  }else if(strong){
   const target=selectedFriendly(next[side],targetIds);
@@ -70,7 +79,7 @@ export function applyLiveCommanderEffect(teams,{side,ability,commanderId,command
   const target=enemies.find(u=>u.id===targetIds[0]);
   // Live and legacy engines supply immutable battle-start values. Defaults are
   // only for this pure helper's standalone fixtures, never HTTP cast inputs.
-  const budget=commanderMagicNormalBudget(magicPower??captureMagicNormalPower(next[side]),{...commanderProfile,levels:{attack:0,defense:0,magic:0,support:0,...commanderProfile.levels}});
+  const budget=commanderMagicNormalBudget(magicPower??captureMagicNormalPower(next[side]),{...commanderProfile,levels:{attack:0,defense:0,magic:0,support:0,...commanderProfile.levels}},boost);
   const formation=enemyFormation??captureCommanderFormation(next[1-side]);
   const neighborIds=formation[target.id];
   if(!Array.isArray(neighborIds))throw Error('Invalid commander formation');
@@ -84,10 +93,10 @@ export function applyLiveCommanderEffect(teams,{side,ability,commanderId,command
    impacts.push({target:victim.id,kind:'damage',value:hit.damage,absorbed:hit.absorbed,...metadata});
    log.push({round,side,actor:'commander:'+side,action:'commander-hit',target:victim.id,value:hit.damage,absorbed:hit.absorbed,rawDamage,damageType:'commander',...metadata});
   }
-  if(target.hp>0){grantCommanderActionStun(target,stunVersion===2?round:undefined);impacts.push({target:target.id,kind:'stun',value:1,nextAction:true,...(stunVersion===2?{stunVersion:2,blockedRound:target.commanderStunBlockedRound,passiveSilence:true}:{}),...(target.heroActionClockVersion===1?{heroActionClockVersion:1}:{})});}
+  if(target.hp>0&&!focused){grantCommanderActionStun(target,stunVersion===2?round:undefined);impacts.push({target:target.id,kind:'stun',value:1,nextAction:true,...(stunVersion===2?{stunVersion:2,blockedRound:target.commanderStunBlockedRound,passiveSilence:true}:{}),...(target.heroActionClockVersion===1?{heroActionClockVersion:1}:{})});}
  }
  expireCommanderFocus(next,round);
  expireCommanderHunt(next);expireCommanderStun(next,round);
- log.push({round,side,actor:'commander:'+side,action:'commander-'+commanderId+'-'+ability,value,impacts,...(commanderId==='attack'&&strong?{focusUntilDeath:true}:{}),commanderLevel:stats.level,abilityBonusPercent:stats.bonusPercent});
+ log.push({round,side,actor:'commander:'+side,action:'commander-'+commanderId+'-'+ability,value,impacts,...(commanderId==='attack'&&strong?{focusUntilDeath:true}:{}),...(timing?{timing:true}:{}),...(focused?{normalStyle:1}:{}),commanderLevel:stats.level,abilityBonusPercent:stats.bonusPercent});
  return {teams:next,log,revivalUsed:nextRevivalUsed,finished:next.some(team=>team.every(u=>u.hp<=0))};
 }

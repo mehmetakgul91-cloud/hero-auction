@@ -1,3 +1,4 @@
+import {heroBond,TEAM_BONDS,bondName,bondText} from './team-bonds.js';
 import {heroStoryOverview} from '/hero-stories-en.js';
 import {heroStoryParagraphs} from '/hero-stories.js?v=connected-lore-20261021';
 import {abilityImpact} from '/hero-ability-text.js?v=short-effects-20261021';
@@ -9,6 +10,7 @@ const rarityNames=Object.fromEntries(rarities),rarityAliases={efsanevi:'legendar
 const rarityKey=hero=>rarityAliases[hero.rarity]||hero.rarity||'common';
 const normalize=value=>String(value||'').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
 let heroes=[],selectedRarity='all',loaded=false;
+function bondChip(hero){const id=heroBond(hero.id);if(!id)return [];const chip=el('span','bond-chip',TEAM_BONDS[id].icon+' '+bondName(id,document.documentElement.lang)),text=bondText(id,2,document.documentElement.lang);chip.style.setProperty('--bond',TEAM_BONDS[id].color);chip.title=text;return [chip]}
 function el(tag,className,text){const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node}
 function makePortrait(hero){
  const art=el('div','gallery-art'),fallback=el('span','gallery-fallback','✦');fallback.setAttribute('aria-hidden','true');art.append(fallback);
@@ -24,7 +26,7 @@ function makeCard(hero){
  card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label',hero.name+' detaylarını gör');card.setAttribute('aria-haspopup','dialog');
  card.addEventListener('click',()=>openHeroStory(hero));card.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openHeroStory(hero)}});
  const art=makePortrait(hero),power=el('div','gallery-power');power.setAttribute('aria-label','Güç '+hero.power+' / 100');power.append(el('small','','GÜÇ'),el('strong','',hero.power));art.append(power);
- const body=el('div','gallery-card-body');body.append(el('span','gallery-rarity',rarityNames[rarity]),el('h2','',hero.name),el('span','gallery-role',roleNames[hero.role]||hero.role));
+ const body=el('div','gallery-card-body');body.append(el('span','gallery-rarity',rarityNames[rarity]),el('h2','',hero.name),el('span','gallery-role',roleNames[hero.role]||hero.role),...bondChip(hero));
  const skills=el('div','gallery-skills');
  for(const [label,ability] of [['Aktif',hero.active],['Pasif',hero.passive]]){const row=el('div','gallery-skill'),effect=abilityImpact(ability);row.append(el('small','',label),el('strong','',effect));row.title=label+': '+effect;skills.append(row)}
  const link=el('div','gallery-card-link','İncele');link.append(el('span','','↗'));link.setAttribute('aria-hidden','true');

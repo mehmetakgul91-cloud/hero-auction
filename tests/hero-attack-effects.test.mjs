@@ -102,7 +102,7 @@ test('route/background/reduced-motion cleanup and victory deadline cancel hero-o
  const h=playerSetup();h.play({special:true});assert.equal(h.player.remaining,1980);
  h.advance(1000);assert.equal(h.player.remaining,980);h.player.clear();assert.equal(h.player.remaining,0);
  const js=readFileSync(new URL('../public/battle-preview.js',import.meta.url),'utf8');
- assert.match(js,/function clearCombatPresentation\(\)\{combatEffects.clear\(\);heroAttacks.clear\(\);\}/);
+ assert.match(js,/function clearCombatPresentation\(\)\{combatEffects.clear\(\);heroAttacks.clear\(\);if\(!arenaStage.busy\)arenaStage.clear\(\);\}/);
  assert.doesNotMatch(js,/Date.now\(\)\+heroAttacks.remaining/);
  assert.match(js,/victoryRevealDone=true;\s*clearCombatPresentation\(\)/);
  assert.ok(heroAttackTiming(1500,{special:true}).total+80<2400);

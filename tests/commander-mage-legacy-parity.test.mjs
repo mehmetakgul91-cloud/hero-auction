@@ -26,17 +26,17 @@ function expectedMagicPower(roster,level,credits){
   return sum+Math.round(commanderAttack*(1+card.passive.value));
  },0);
 }
-for(const [round,level] of [[2,40],[3,15]])test('legacy and live mage normal match prepared auction cards at round '+round,()=>{
+for(const [round,level] of [[3,40],[3,15]])test('legacy and live mage normal match prepared auction cards at round '+round+', level '+level,()=>{
  const a=cards(casterIds),b=cards(defenderIds),opts=options(level);
  const expandedA=a.map(battleCard),expandedB=b.map(battleCard);
  const prepared=prepareLiveArenaTeams(a,b,{...opts,cardAdapter:'auction'});
  const expectedPower=expectedMagicPower(expandedA,level,opts.remainingCredits[0]);
  assert.equal(prepared[0].filter(h=>h.role==='energy').reduce((sum,h)=>sum+h.attack,0),expectedPower);
- const main=Math.round(level+expectedPower*.05),area=Math.round(main*.25);
+ const main=Math.round((Math.round(level*.4)+expectedPower*.07)*2),area=Math.round(main*.25);
  const targetId=defenderIds[3]; // Rear center: both fronts and both rear neighbors.
  const before=simulateBattle(expandedA,expandedB,{...opts,maxRounds:round-1});
  assert.ok(before.teams.flat().every(h=>h.hp>0),'fixture keeps all ten slots alive');
- const energy=Math.min(100,before.commanderEnergy[0]+12+Math.floor(level/2));
+ const energy=Math.min(100,before.commanderEnergy[0]+15+Math.floor(level/8));
  assert.ok(energy>=60,'scripted cast has enough natural round energy');
  const live=createLiveCommanderCombat({
   teams:prepared,commanders:opts.commanders,round,
@@ -69,7 +69,7 @@ test('live magic power stays at post-bonus prepared values after attack, role an
  energies[0].attack=1;energies[0].hp=0;energies[1].attack=999999;energies[1].role='fighter';
  const output=castLiveCommanderCombat(live,{side:0,ability:'normal',targetIds:[defenderIds[3]],requestId:'fixed-mage-normal',matchKey:'fixed-mage',now:10000});
  assert.equal(live.commanderMagicNormalPower[0],expectedPower);
- assert.equal(output.events.find(e=>e.action==='commander-hit').rawDamage,Math.round(40+expectedPower*.05));
+ assert.equal(output.events.find(e=>e.action==='commander-hit').rawDamage,Math.round(16+expectedPower*.07));
 });
 
 for(const [name,active] of [
@@ -99,6 +99,6 @@ test('legacy captures magic power after start focus but before later weakening',
  assert.ok(before.teams[0].some(h=>h.attack<initialAttack),'enemy specials actually weakened the casting team');
  const result=simulateBattle(a,b,{...opts,maxRounds:4,commanderActions:[{round:4,side:0,ability:'normal',targetIds:['weakener3']}]});
  const hits=result.log.filter(e=>e.action==='commander-hit');
- assert.equal(hits[0].rawDamage,Math.round(40+5*initialAttack*.05));
+ assert.equal(hits[0].rawDamage,Math.round(16+5*initialAttack*.07));
  assert.ok(hits.slice(1).every(e=>e.rawDamage===Math.round(hits[0].rawDamage*.25)));
 });

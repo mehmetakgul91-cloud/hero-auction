@@ -36,7 +36,7 @@ test('legacy simulation records per-side usage, rejects second ultimate and rese
  const team=prefix=>Array.from({length:5},(_,i)=>({id:prefix+i,power:100,role:'tank',lane:'front',passive:{effect:'regen',value:1}}));
  for(const kind of ['attack','defense','magic']){
   const opts={seed:'ultimate-once',maxRounds:15,commanders:[{commanderId:kind,levels:{attack:40,defense:40,magic:40,support:40}},{commanderId:'defense',levels:{attack:0,defense:0,magic:0,support:0}}]};
-  const first={side:0,round:4,ability:'ultimate',...(['magic','defense'].includes(kind)?{targetIds:['a0']}:kind==='attack'?{targetIds:['b0']}:{})};
+  const first={side:0,round:5,ability:'ultimate',...(['magic','defense'].includes(kind)?{targetIds:['a0']}:kind==='attack'?{targetIds:['b0']}:{})};
   const one=simulateBattle(team('a'),team('b'),{...opts,commanderActions:[first]});assert.deepEqual(one.ultimateUsed,[true,false]);
   assert.throws(()=>simulateBattle(team('a'),team('b'),{...opts,commanderActions:[first,{...first,round:9}]}),/already used/);
   assert.deepEqual(simulateBattle(team('a'),team('b'),{...opts,commanderActions:[]}).ultimateUsed,[false,false]);

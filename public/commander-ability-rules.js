@@ -1,3 +1,4 @@
+import {commanderTimingText} from './commander-timing.js';
 import {commanderMagicNormalDescription} from './commander-magic-presentation.js';
 import {commanderUltimateName,commanderUltimateDescription} from './commander-ultimate-presentation.js';
 // Shared presentation and server rules. The server supplies the saved profile.
@@ -17,16 +18,26 @@ export function getCommanderAbilityCost(commanderId,ability){
  throw Error('Invalid commander ability');
 }
 export const COMMANDER_START_ENERGY=30;
-export const COMMANDER_ROUND_ENERGY=12;
+export const COMMANDER_ROUND_ENERGY=15;
 export const COMMANDER_LEVEL_EFFECT_BONUS=.01;
-// Normal abilities add commander level to a fixed battle-start role share.
-const rates={attack:[.10,.30],defense:[.20,.20],magic:[.05,.40],support:[.05,.30]};
+// Normal abilities add a small level base to a fixed battle-start role share.
+const rates={attack:[.20,.30],defense:[.17,.11],magic:[.07,.40],support:[.20,.30]};
+// Levels help, but must never decide a match on their own.
+export const COMMANDER_LEVEL_FLAT=.4;
+export const COMMANDER_LEVELS_PER_ENERGY=8;
+// Extra energy per round for a side that is at least two living heroes behind.
+export const COMMANDER_COMEBACK_ENERGY=5;
+export const COMMANDER_COMEBACK_GAP=2;
+export function commanderComebackEnergy(teams,side){
+ const alive=i=>teams?.[i]?.filter(u=>u.hp>0).length??0;
+ return alive(1-side)-alive(side)>=COMMANDER_COMEBACK_GAP?COMMANDER_COMEBACK_ENERGY:0;
+}
 export function commanderAbilityStats(profile){
  const base=rates[profile?.commanderId];if(!base)throw Error('Invalid commander');
  const level=profile.levels?.[profile.commanderId]??0;
  if(!Number.isInteger(level)||level<0||level>40)throw Error('Invalid commander ability level');
  const multiplier=1+level*COMMANDER_LEVEL_EFFECT_BONUS;
- return {level,bonusPercent:level,energyPerRound:COMMANDER_ROUND_ENERGY+Math.floor(level/2),normalBase:level,normalRate:base[0],ultimateRate:Number((base[1]*multiplier).toFixed(4))};
+ return {level,bonusPercent:level,energyPerRound:COMMANDER_ROUND_ENERGY+Math.floor(level/COMMANDER_LEVELS_PER_ENERGY),normalBase:Math.round(level*COMMANDER_LEVEL_FLAT),normalRate:base[0],ultimateRate:Number((base[1]*multiplier).toFixed(4))};
 }
 export function commanderEnergyPerRound(profile){return profile?commanderAbilityStats(profile).energyPerRound:COMMANDER_ROUND_ENERGY;}
 export function commanderRoundEnergy(previous,round,profile){return round===1?COMMANDER_START_ENERGY:Math.min(100,previous+commanderEnergyPerRound(profile));}
@@ -36,8 +47,8 @@ export function commanderAbilityDescription(profile){
  const text={
   attack:`Normal: ${stats.normalBase} + (%${normal} × savaş başındaki savaşçı ve suikastçıların toplam saldırısı) kadar toplam hasar yaşayan düşmanlara bölünür. ${fixed}`,
   defense:`Normal: ${stats.normalBase} + (%${normal} × savaş başındaki tankların toplam savunması) kadar toplam kalkan yaşayan müttefiklere paylaştırılır. ${fixed}`,
-  support:`Normal: ${stats.normalBase} + (%${normal} × savaş başındaki desteklerin toplam ham şifa gücü) kadar şifayı can oranı en düşük yaşayan müttefike, yarısını diğer yaşayan müttefiklerin her birine verir. Ham şifa gücü = saldırı × temel şifa oranı; komutan şifa bonusu dahil değildir. ${fixed}`,
+  support:`Normal: ${stats.normalBase} + (%${normal} × savaş başındaki desteklerin toplam ham şifa gücü) kadar şifayı can oranı en düşük yaşayan müttefike, yarısını diğer yaşayan müttefiklerin her birine verir; canı dolan kahramana fazla gelen şifanın yarısı kalkana dönüşür. Ham şifa gücü = saldırı × temel şifa oranı; komutan şifa bonusu dahil değildir. ${fixed}`,
   magic:'Normal: '+commanderMagicNormalDescription()+' '+fixed
  };
- return text[profile.commanderId]+' Normal beceri '+getCommanderAbilityCost(profile.commanderId,'normal')+' normal enerji harcar; ulti dolumu azalmaz. Nihai ('+getUltimateEnergyCost(profile.commanderId)+' ulti dolumu): '+commanderUltimateName(profile.commanderId)+'. '+commanderUltimateDescription(profile.commanderId);
+ return text[profile.commanderId]+' Normal beceri '+getCommanderAbilityCost(profile.commanderId,'normal')+' normal enerji harcar; ulti dolumu azalmaz. Nihai ('+getUltimateEnergyCost(profile.commanderId)+' ulti dolumu): '+commanderUltimateName(profile.commanderId)+'. '+commanderUltimateDescription(profile.commanderId)+' '+commanderTimingText(profile.commanderId);
 }

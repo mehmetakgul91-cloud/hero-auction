@@ -6,7 +6,7 @@ import {consumeCommanderStun,consumeCommanderActionStun,expireCommanderStun,clea
 import {commanderWeakenRate,consumeCommanderWeaken,expireCommanderWeaken} from './commander-weaken-status.js';
 import {applyHeroDamage,expireLastStandGuards} from './battle-hp-damage.js';
 import {expireCommanderUltimateStatuses} from './commander-ultimate-status.js';
-import {commanderRoundEnergy,getCommanderAbilityCost} from './public/commander-ability-rules.js';
+import {commanderRoundEnergy,commanderComebackEnergy,getCommanderAbilityCost} from './public/commander-ability-rules.js';
 import {commanderNormalPower} from './commander-normal-power.js';
 import {applyLiveCommanderEffect} from './commander-live-effects.js';
 import {consumeCommanderFocus,expireCommanderFocus,clearCommanderFocus} from './battle-commander-focus.js';
@@ -17,6 +17,7 @@ import {orderHeroActions} from './battle-action-scheduler.js';
 import {selectBattleTarget} from './battle-target-selection.js';
 import {initializeCenterDefenseBonus} from './battle-center-defense.js';
 import {applyAssassinStartingAttackBonus} from './battle-assassin-attack.js';
+import {applyTeamBonds} from './public/team-bonds.js';
 import {calculateHeroRawDamage} from './battle-damage-formula.js';
 import {calculateSplashRawDamage,resolveSpecialHealing} from './battle-special-formulas.js';
 import {abilityValue} from './public/hero-ability-rules.js';
@@ -45,7 +46,7 @@ export function fighterFromCard(card,position=0){
 function isFront(unit){return unit.lane==='front'}
 
 // Manual commander commands are validated against actual round energy; no command means no active ability.
-export function simulateBattle(cardsA,cardsB,{seed='hero-auction',maxRounds=15,remainingCredits=[0,0],commanders=[null,null],commanderActions=[],partial=false,heroActionClockVersion=1,commanderStunVersion=2}={}){
+export function simulateBattle(cardsA,cardsB,{seed='hero-auction',maxRounds=15,remainingCredits=[0,0],commanders=[null,null],commanderActions=[],partial=false,heroActionClockVersion=1,commanderStunVersion=2,teamBonds=true}={}){
   if(!Array.isArray(remainingCredits)||remainingCredits.length!==2||remainingCredits.some(v=>!Number.isSafeInteger(v)||v< -10000||v>10000))throw Error('Invalid auction remaining credits');
   if(!Array.isArray(cardsA)||!Array.isArray(cardsB)||cardsA.length!==5||cardsB.length!==5)throw Error('Each team must contain exactly five cards.');
   if(!Number.isInteger(maxRounds)||maxRounds<1||maxRounds>100)throw Error('Invalid round limit.');
@@ -93,6 +94,7 @@ export function simulateBattle(cardsA,cardsB,{seed='hero-auction',maxRounds=15,r
     if(p.effect==='evasion'||p.effect==='momentum')u.speed=Math.round(u.speed*(1+p.value));
   }
   for(const team of teams){applyAssassinStartingAttackBonus(team);initializeCenterDefenseBonus(team);}
+  if(teamBonds)applyTeamBonds(teams,Array.isArray(commanders)?commanders:[null,null]);
   const initialShields=shieldSnapshot();
   const commanderNormalBasis=teams.map(commanderNormalPower);
   const commanderMagicPower=teams.map(captureMagicNormalPower);
@@ -129,8 +131,8 @@ export function simulateBattle(cardsA,cardsB,{seed='hero-auction',maxRounds=15,r
     expireLastStandGuards(teams,round);expireCommanderUltimateStatuses(teams,round);expireCommanderFocus(teams,round);expireCommanderHunt(teams);
     expireCommanderWeaken(teams,round);expireCommanderStun(teams,round);
     for(let side=0;side<2;side++){
-      commanderEnergy[side]=commanderRoundEnergy(commanderEnergy[side],round,commanders?.[side]);
-      if(!ultimateUsed[side])commanderUltimateEnergy[side]=commanderRoundEnergy(commanderUltimateEnergy[side],round,commanders?.[side]);
+      commanderEnergy[side]=commanderRoundEnergy(commanderEnergy[side]+(round===1?0:commanderComebackEnergy(teams,side)),round,commanders?.[side]);
+      if(!ultimateUsed[side])commanderUltimateEnergy[side]=commanderRoundEnergy(commanderUltimateEnergy[side]+(round===1?0:commanderComebackEnergy(teams,side)),round,commanders?.[side]);
     }
     for(const team of teams)for(const u of team){
       if(u.hp<=0||!u.passive||commanderPassivesSuppressed(u,round))continue;

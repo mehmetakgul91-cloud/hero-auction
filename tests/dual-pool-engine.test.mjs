@@ -14,10 +14,10 @@ test('normal-spending legacy transcript retains charge and ultimate leaves norma
  const r=replayCommanderTranscript(cards('a'),cards('b'),{...opts,turns});
  const normal=r.log.find(e=>e.action==='commander-attack-normal');
  const ult=r.log.find(e=>e.action==='commander-attack-ultimate');
- assert.equal(normal.energy,2);assert.equal(normal.ultimateEnergy,42);
- assert.equal(ult.energy,38);assert.equal(ult.ultimateEnergy,3);assert.equal(ult.ultimateUsed,true);
- assert.equal(r.commanderUltimateEnergy[0],3,'used charge freezes through subsequent rounds');
- assert.equal(r.commanderEnergy[0],34);assert.equal(r.commanderUltimateEnergy[1],100);
+ assert.equal(normal.energy,5);assert.equal(normal.ultimateEnergy,45);
+ assert.equal(ult.energy,50);assert.equal(ult.ultimateEnergy,15);assert.equal(ult.ultimateUsed,true);
+ assert.equal(r.commanderUltimateEnergy[0],15,'used charge freezes through subsequent rounds');
+ assert.equal(r.commanderEnergy[0],55);assert.equal(r.commanderUltimateEnergy[1],100);
  assert.deepEqual(r.ultimateUsed,[true,false]);
 });
 test('each side gets independent capped round charge without changing normal energy',()=>{
@@ -34,9 +34,9 @@ test('ultimate turn validation uses explicit authoritative charge, not high norm
 });
 test('next-turn helpers keep spending separate, cap grants, and freeze used charge',()=>{
  const profile={commanderId:'attack',levels:{attack:0,defense:0,magic:0,support:0}};
- assert.equal(calculateNextTurnEnergy(0,{ability:'ultimate'},{commanderProfile:profile}),12);
+ assert.equal(calculateNextTurnEnergy(0,{ability:'ultimate'},{commanderProfile:profile}),15);
  assert.equal(calculateNextTurnUltimateEnergy(75,{ability:'ultimate'},{commanderProfile:profile,lostHeroes:2}),0);
- assert.equal(calculateNextTurnUltimateEnergy(30,{ability:'normal'},{commanderProfile:profile,lostHeroes:2}),62);
+ assert.equal(calculateNextTurnUltimateEnergy(30,{ability:'normal'},{commanderProfile:profile,lostHeroes:2}),65);
  assert.equal(calculateNextTurnUltimateEnergy(95,null,{commanderProfile:profile,lostHeroes:2}),100);
  assert.equal(calculateNextTurnUltimateEnergy(3,{ability:'normal'},{commanderProfile:profile,ultimateUsed:true,lostHeroes:5}),3);
 });
@@ -48,8 +48,8 @@ test('room views expose both pools for the authenticated seat and fresh matches 
   submitRoomCommanderTurn(room,bound,{token:'b',round,command:'pass'});
  }
  const a=viewRoomCommanderSession(room,bound,'a'),b=viewRoomCommanderSession(room,bound,'b');
- assert.equal(a.energy,50);assert.equal(a.ultimateEnergy,3);assert.equal(a.ultimateUsed,true);assert.equal(a.canUseUltimate,false);
- assert.equal(b.energy,90);assert.equal(b.ultimateEnergy,90);assert.equal(b.ultimateUsed,false);assert.equal(b.canUseUltimate,true);
+ assert.equal(a.energy,65);assert.equal(a.ultimateEnergy,15);assert.equal(a.ultimateUsed,true);assert.equal(a.canUseUltimate,false);
+ assert.equal(b.energy,100);assert.equal(b.ultimateEnergy,100);assert.equal(b.ultimateUsed,false);assert.equal(b.canUseUltimate,true);
  room.matchNumber=2;const fresh=createRoomCommanderSession(room,{cardsA:cards('a'),cardsB:cards('b'),commanders});
  assert.equal(viewRoomCommanderSession(room,fresh,'a').ultimateEnergy,30);
  assert.equal(viewRoomCommanderSession(room,fresh,'a').ultimateUsed,false);
@@ -110,12 +110,12 @@ test('selected target helper rejects a dead mage recipient and living revive rec
 test('round resource snapshots capture post-command balances with independent arrays',()=>{
  const r=simulateBattle(cards('a'),cards('b'),{...opts,commanderActions:[{round:2,side:0,ability:'normal'},{round:5,side:0,ability:'ultimate',targetIds:['b0']}]});
  assert.deepEqual(resourcePools(r.commanderResourcesByRound[0]),{round:1,energy:[30,30],ultimateEnergy:[30,30],ultimateUsed:[false,false]});
- assert.deepEqual(resourcePools(r.commanderResourcesByRound[1]),{round:2,energy:[2,42],ultimateEnergy:[42,42],ultimateUsed:[false,false]});
- assert.deepEqual(resourcePools(r.commanderResourcesByRound[4]),{round:5,energy:[38,78],ultimateEnergy:[3,78],ultimateUsed:[true,false]});
- assert.equal(r.commanderResourcesByRound[7].ultimateEnergy[0],3);
+ assert.deepEqual(resourcePools(r.commanderResourcesByRound[1]),{round:2,energy:[5,45],ultimateEnergy:[45,45],ultimateUsed:[false,false]});
+ assert.deepEqual(resourcePools(r.commanderResourcesByRound[4]),{round:5,energy:[50,90],ultimateEnergy:[15,90],ultimateUsed:[true,false]});
+ assert.equal(r.commanderResourcesByRound[7].ultimateEnergy[0],15);
  r.commanderResourcesByRound[4].energy[0]=999;r.commanderResourcesByRound[4].ultimateEnergy[0]=999;r.commanderResourcesByRound[4].ultimateUsed[0]=false;
- assert.equal(r.commanderResourcesByRound[5].energy[0],50);assert.equal(r.commanderResourcesByRound[5].ultimateEnergy[0],3);assert.equal(r.commanderResourcesByRound[5].ultimateUsed[0],true);
- assert.equal(r.commanderUltimateEnergy[0],3);assert.equal(r.ultimateUsed[0],true);
+ assert.equal(r.commanderResourcesByRound[5].energy[0],65);assert.equal(r.commanderResourcesByRound[5].ultimateEnergy[0],15);assert.equal(r.commanderResourcesByRound[5].ultimateUsed[0],true);
+ assert.equal(r.commanderUltimateEnergy[0],15);assert.equal(r.ultimateUsed[0],true);
 });
 test('round snapshots include prior-round casualty charge but not later same-round deaths',()=>{
  const weak=cards('a');weak[0]={id:'a0',power:1,role:'fighter',lane:'front'};
@@ -123,6 +123,6 @@ test('round snapshots include prior-round casualty charge but not later same-rou
  assert.equal(r.teams[0][0].hp,0);
  assert.deepEqual(r.commanderResourcesByRound[0].energy,[30,30]);
  assert.deepEqual(r.commanderResourcesByRound[0].ultimateEnergy,[30,30]);
- assert.deepEqual(r.commanderResourcesByRound[1].energy,[52,42]);
- assert.deepEqual(r.commanderResourcesByRound[1].ultimateEnergy,[52,42]);
+ assert.deepEqual(r.commanderResourcesByRound[1].energy,[55,45]);
+ assert.deepEqual(r.commanderResourcesByRound[1].ultimateEnergy,[55,45]);
 });

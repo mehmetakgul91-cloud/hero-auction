@@ -38,4 +38,4 @@ test('invalid and prototype-key IDs or abilities never bypass costs',()=>{
  }
 });
 test('training uses dynamic prices and capacity labels remain100',()=>{const training=fs.readFileSync(new URL('../public/commander-training.html',import.meta.url),'utf8');assert.match(training,/getCommanderAbilityCost/);assert.match(training,/Normal enerji: — \/ 100/);});
-test('level-zero natural energy reaches attack75 onround5, defense85/support90 onround6 and magic100 onround7',()=>{let energy=0;const values=[];for(let r=1;r<=7;r++)values.push(energy=commanderRoundEnergy(energy,r));assert.deepEqual(values,[30,42,54,66,78,90,100]);for(const [kind,cost]of Object.entries(costs))assert.equal(values.findIndex(e=>e>=cost)+1,{attack:5,defense:6,magic:7,support:6}[kind]);});
+test('level-zero natural energy reaches attack75 onround4, defense85/support90 onround5 and magic100 onround6',()=>{let energy=0;const values=[];for(let r=1;r<=7;r++)values.push(energy=commanderRoundEnergy(energy,r));assert.deepEqual(values,[30,45,60,75,90,100,100]);for(const [kind,cost]of Object.entries(costs))assert.equal(values.findIndex(e=>e>=cost)+1,{attack:4,defense:5,magic:6,support:5}[kind]);});

@@ -34,8 +34,8 @@ test('turn cannot resolve until both players submit',()=>{
  assert.deepEqual(resolveTurnSubmissions(state),[{side:1,round:4,ability:'normal'}]);
 });
 test('next turn energy accounts for skill cost and hero losses',()=>{
- assert.equal(calculateNextTurnEnergy(48,{ability:'normal'}),20);
- assert.equal(calculateNextTurnEnergy(90,{ability:'normal'},{lostHeroes:2}),82);
+ assert.equal(calculateNextTurnEnergy(48,{ability:'normal'}),23);
+ assert.equal(calculateNextTurnEnergy(90,{ability:'normal'},{lostHeroes:2}),85);
  assert.equal(calculateNextTurnEnergy(100,null,{lostHeroes:5}),100);
 });
 test('invalid energy calculations are rejected',()=>{
