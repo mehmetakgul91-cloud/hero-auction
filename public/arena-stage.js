@@ -6,6 +6,7 @@ import {heroSpriteProfile} from './hero-melee-sprites.js';
 import {heroAttackSignature,heroAttackTiming} from './hero-attack-effects.js';
 import {abilitySpec,playAbility,playStrike} from './arena-stage-abilities.js';
 import {COMMANDERS,playCommander} from './arena-stage-commander.js';
+import {GROUND_DETAIL,bakeArenaGround} from './arena-ground-detail.js';
 
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const ease=t=>{t=clamp(t);return t*t*(3-2*t);};
@@ -64,7 +65,7 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
  const actors=new Map(),byCard=new WeakMap(),casts=new Map(),timers=new Set();
  const effects=[],particles=[],glows=new Map(),worlds=new Map();
  const camera={x:0,y:0,z:1,fx:0,fy:0,fz:1,shake:0},shots=[];
- let active=false,failed=!g||!a,frame=0,last=0,clock=0,width=0,height=0,dpr=1,quality=2,slow=1,dim=0,dimTarget=0,finale=null,cheering=null,reduced=false,slowFrames=0,frames=0,lockedAt=0,locked=false,observer=null;
+ let sun=null,active=false,failed=!g||!a,frame=0,last=0,clock=0,width=0,height=0,dpr=1,quality=2,slow=1,dim=0,dimTarget=0,finale=null,cheering=null,reduced=false,slowFrames=0,frames=0,lockedAt=0,locked=false,observer=null;
 
  /* ---------- assets ---------- */
  function loadImage(src){return new Promise((resolve,reject)=>{const image=new view.Image();image.decoding='async';image.onload=()=>resolve(image);image.onerror=()=>reject(Error('art '+src));image.src=src;});}
@@ -97,7 +98,12 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
  function fail(error){if(!failed)view.console?.warn('Arena scene unavailable, using cards:',error?.message);failed=true;deactivate();}
  function world(){
   const theme=WORLDS[root.dataset.arenaTheme]?root.dataset.arenaTheme:'ruins';
-  if(!worlds.has(theme)){worlds.set(theme,null);loadImage(WORLDS[theme].src).then(image=>{worlds.set(theme,image);activate();}).catch(fail);}
+  if(!worlds.has(theme)){
+   worlds.set(theme,null);const spec=GROUND_DETAIL[theme];
+   // The painting decides when the scene can start; its photo detail is optional.
+   Promise.all([loadImage(WORLDS[theme].src),spec?.src?loadImage(spec.src).catch(()=>null):null])
+    .then(([image,detail])=>{let ground=image;try{ground=bakeArenaGround({doc,image,detail,spec});}catch{}worlds.set(theme,ground);activate();}).catch(fail);
+  }
   return {theme,image:worlds.get(theme),...WORLDS[theme]};
  }
 
@@ -339,6 +345,8 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
  function drawFooting(ctx,t,o){
   const S=t.size,w=S*.36*(1-clamp(o.lift/S)*.6);
   ctx.save();ctx.translate(o.x,o.y);
+  // A long soft shadow away from the painting's sun, under the round contact shadow.
+  if(sun&&quality>0){const k=1-clamp(o.lift/S);ctx.save();ctx.translate(-sun[0]*S*.17,-sun[1]*S*.05);ctx.rotate(-sun[0]*.14);ctx.scale(1,.3);const c=ctx.createRadialGradient(0,0,0,0,0,w*1.75);c.addColorStop(0,`rgba(0,0,0,${(.32*k).toFixed(3)})`);c.addColorStop(.55,`rgba(0,0,0,${(.14*k).toFixed(3)})`);c.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=c;ctx.fillRect(-w*1.8,-w*1.8,w*3.6,w*3.6);ctx.restore();}
   ctx.save();ctx.scale(1,.34);const s=ctx.createRadialGradient(0,0,0,0,0,w*1.15);s.addColorStop(0,'rgba(0,0,0,.62)');s.addColorStop(.6,'rgba(0,0,0,.34)');s.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=s;ctx.fillRect(-w*1.2,-w*1.2,w*2.4,w*2.4);ctx.restore();
   if(!t.dead){
    const acting=t.actingUntil>clock,aimed=t.aimedUntil>clock,colour=acting?'#ffd76e':aimed?(t.aimedKind==='ally'?'#79f0ae':'#ff545c'):t.side?'#ff7d92':'#63c8ff',pulse=acting||aimed?1+.07*Math.sin(clock*14):1;
@@ -361,7 +369,7 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
  // camera can centre a fighter at the edge without ever finding the border.
  function drawWorld(ctx,w,m){
   const {image}=w;if(!image)return;
-  const iw=image.naturalWidth,ih=image.naturalHeight,scale=Math.max(Math.min(width/iw,height/ih*1.25),height/ih,Math.min(width,height*1.2)/iw),tw=iw*scale,th=ih*scale;
+  const iw=image.naturalWidth||image.width,ih=image.naturalHeight||image.height,scale=Math.max(Math.min(width/iw,height/ih*1.25),height/ih,Math.min(width,height*1.2)/iw),tw=iw*scale,th=ih*scale;
   const ox=(width-tw)/2,oy=(height-th)/2,left=-m.tx/m.z,top=-m.ty/m.z,right=left+width/m.z,bottom=top+height/m.z;
   for(let i=Math.floor((left-ox)/tw);ox+i*tw<right;i++)for(let j=Math.floor((top-oy)/th);oy+j*th<bottom;j++){
    const fx=i%2!==0,fy=j%2!==0;ctx.save();ctx.translate(ox+i*tw+(fx?tw:0),oy+j*th+(fy?th:0));ctx.scale(fx?-1:1,fy?-1:1);ctx.drawImage(image,0,0,tw+.6,th+.6);ctx.restore();
@@ -429,7 +437,7 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
   }
   for(let i=effects.length-1;i>=0;i--)if(effects[i].run&&effects[i].at<=clock)effects.splice(i,1)[0].run();
   aim(dt);dim+=((finale?.dim??dimTarget)-dim)*(1-Math.exp(-9*dt));
-  const s=camera.shake?{x:Math.sin(clock*83)*camera.shake,y:Math.cos(clock*71)*camera.shake*.7}:{x:0,y:0},m=cameraMatrix(camera,{width,height},s),w=world();
+  const s=camera.shake?{x:Math.sin(clock*83)*camera.shake,y:Math.cos(clock*71)*camera.shake*.7}:{x:0,y:0},m=cameraMatrix(camera,{width,height},s),w=world();sun=GROUND_DETAIL[w.theme]?.light||null;
   const poses=separate([...actors.values()].map(t=>[t,pose(t)]),dt).sort((p,q)=>p[0].y-q[0].y||(p[0].cast?1:-1));
   const raised=t=>!t.dead&&(!!t.cast||(t.spotUntil>clock))||finale?.who===t;
   for(const ctx of [g,a]){ctx.setTransform(1,0,0,1,0,0);if(ctx===a)ctx.clearRect(0,0,air.width,air.height);ctx.setTransform(dpr*m.z,0,0,dpr*m.z,dpr*m.tx,dpr*m.ty);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';}
