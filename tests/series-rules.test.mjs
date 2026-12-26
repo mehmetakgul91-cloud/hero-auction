@@ -38,6 +38,7 @@ test('rewards scale with length and keep the existing one-battle amounts',()=>{
  assert.deepEqual(rollSeriesChance(7,always),{magicDust:5,diamonds:1});
  assert.deepEqual(rollSeriesChance(7,never),{magicDust:0,diamonds:0});
  // Over every dust roll value, 30% / 50% / 75% hit.
+ for(const [length,rate] of [[5,.1],[7,.2],[3,0]]){let hits=0;for(let i=0;i<10000;i++){let k=0;const r=rollSeriesChance(length,max=>[9999,0,i][k++]);if(r.diamonds)hits++;}assert.equal(hits/10000,rate,'diamond chance '+length);}
  for(const [length,rate] of [[3,.3],[5,.5],[7,.75]]){let hits=0;for(let i=0;i<10000;i++){let k=0;const r=rollSeriesChance(length,max=>[i,0,9999][k++]);if(r.magicDust)hits++;}assert.equal(hits/10000,rate);}
 });
 

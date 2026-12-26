@@ -18,7 +18,7 @@ export const SERIES_GOLD_FACTOR=Object.freeze({easy:1,medium:1.25,hard:1.75,onli
 // Chances per 10,000.
 export const SERIES_DUST_CHANCE=Object.freeze({1:0,3:3000,5:5000,7:7500});
 export const SERIES_DUST_RANGE=Object.freeze([5,15]);
-export const SERIES_DIAMOND_CHANCE=Object.freeze({1:0,3:0,5:500,7:1000});
+export const SERIES_DIAMOND_CHANCE=Object.freeze({1:0,3:0,5:1000,7:2000});
 
 export const isSeriesLength=value=>SERIES_LENGTHS.includes(value);
 export function normalizeSeriesLength(value,fallback=DEFAULT_SERIES_LENGTH){
