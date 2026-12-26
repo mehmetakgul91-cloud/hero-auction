@@ -518,6 +518,8 @@ for(const gesture of ['pointerup','keydown'])window.addEventListener(gesture,()=
 document.addEventListener('visibilitychange',()=>{if(document.hidden)arenaSfx.silence();else arenaSfx.unlock();});
 window.addEventListener('pagehide',()=>{arenaSfx.silence();arenaFinale.clear();});
 const arenaStage=createArenaStage({root:$('battle-arena')});
+// Read-only view for browser tests: canvas damage numbers are not DOM nodes.
+window.heroArenaStage=Object.freeze({get active(){return arenaStage.active;},inspect:()=>arenaStage.inspect()});
 const arenaFinale=createArenaFinale({arena:$('battle-arena')});
 function playArenaFinale(){
  if(!motion())return;

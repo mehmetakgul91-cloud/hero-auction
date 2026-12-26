@@ -48,13 +48,14 @@ try{
   await page.goto(base+'/battle-preview.html?room=arena');await page.waitForSelector('#team-a .hero');
   await page.waitForFunction(()=>[...document.querySelectorAll('.arena-portrait')].every(p=>p.querySelector('.arena-silhouette-body')||p.querySelector('img.arena-portrait-image')?.naturalWidth>0));
   await page.clock.pauseAt(new Date('2026-11-09T12:01:00Z'));
+  const shownLabels=()=>page.evaluate(()=>window.heroArenaStage?.active?window.heroArenaStage.inspect().labels.filter(l=>l.kind==='damage').map(l=>l.text):[...document.querySelectorAll('.arena-floating-damage')].map(n=>n.textContent));
   const emit=frame=>page.evaluate(frame=>window.dispatchEvent(new CustomEvent('heroarena:experimental-round-end',{detail:{...frame,presentation:{}}})),frame);
   await emit({...sample.before,events:[]});
   const beforeMeters=await page.locator('.hero').evaluateAll(nodes=>nodes.map(n=>({id:n.dataset.heroId,shield:Number(n.querySelector('.arena-shield').getAttribute('aria-valuenow'))})));
   await emit(sample.current);
-  assert.equal(await page.locator('.arena-floating-damage').count(),0,'damage should wait for projectile contact');
+  assert.equal((await shownLabels()).length,0,'damage should wait for projectile contact');
   await page.clock.runFor(900);
-  const labels=await page.locator('.arena-floating-damage').allTextContents();
+  const labels=await shownLabels();
   const expected=sample.current.events.filter(e=>e.value>0&&['special','splash'].includes(e.damageType)).map(e=>'−'+e.value+(e.critical?'!':''));
   assert.deepEqual(labels.sort(),expected.sort());
   const meters=await page.locator('.hero').evaluateAll(nodes=>nodes.map(n=>({id:n.dataset.heroId,shield:Number(n.querySelector('.arena-shield').getAttribute('aria-valuenow')),hp:n.querySelector('.hp')?.getAttribute('aria-label')})));
@@ -67,14 +68,14 @@ try{
   console.log(JSON.stringify({sample:sample.name,width,labels,beforeMeters,meters}));
   // A route reset and same cast number in the next game must not suppress hits.
   await page.evaluate(teams=>window.dispatchEvent(new CustomEvent('heroarena:ready',{detail:{teams}})),sample.before.teams);await emit({...sample.before,events:[]});await emit(sample.current);await page.clock.runFor(900);
-  assert.deepEqual((await page.locator('.arena-floating-damage').allTextContents()).sort(),expected.sort());
+  assert.deepEqual((await shownLabels()).sort(),expected.sort());
   await context.close();
  }
  console.log('PASS: real arena DOM, projectile damage labels, shield meters, both seats, mobile/desktop and next-game reset. No production requests or state changes.');
 }catch(error){
  if(browser)for(const [index,page] of browser.contexts().flatMap(c=>c.pages()).entries()){
   await page.screenshot({path:shots+'/failure-'+index+'.png',fullPage:true}).catch(()=>{});
-  console.error('Mage splash browser diagnostic',await page.evaluate(()=>({message:document.getElementById('message')?.textContent,labels:[...document.querySelectorAll('.arena-floating-damage')].map(n=>n.textContent),hidden:document.hidden,motion:document.getElementById('motion')?.checked})).catch(()=>null));
+  console.error('Mage splash browser diagnostic',await page.evaluate(()=>({message:document.getElementById('message')?.textContent,labels:window.heroArenaStage?.active?window.heroArenaStage.inspect().labels.map(l=>l.text):[...document.querySelectorAll('.arena-floating-damage')].map(n=>n.textContent),stage:!!window.heroArenaStage?.active,hidden:document.hidden,motion:document.getElementById('motion')?.checked})).catch(()=>null));
  }
  throw error;
 }finally{await browser?.close();server.kill('SIGTERM');}

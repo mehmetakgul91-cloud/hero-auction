@@ -41,6 +41,8 @@ export function castTiming(time,{special=false,splash=false,self=false,reducedMo
 }
 
 export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeout}){
+ // Read-only record of painted numbers: canvas text has no DOM node for tests to find.
+ const painted=[];
  const doc=root.ownerDocument,view=doc.defaultView;
  const ground=doc.createElement('canvas'),air=doc.createElement('canvas');
  ground.className='arena-canvas arena-canvas-ground';air.className='arena-canvas arena-canvas-air';
@@ -220,6 +222,7 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
  }
  function number(t,text,{kind='damage',critical=false,small=false}={}){
   if(!text||finale)return;
+  painted.push({id:t.id,side:t.side,text,kind});if(painted.length>40)painted.shift();
   const colour={damage:critical?'#ff6b5e':'#ffe9a3',heal:'#7dffb8',shield:'#93e6ff',note:'#fff'}[kind]||'#fff';
   const px=(kind==='note'?.2:small?.2:critical?.4:.32)*Math.max(84,t.size),side=kind==='shield'?-t.size*.34:kind==='heal'?0:((t.numbers=(t.numbers||0)+1)%3-1)*t.size*.16;
   api.effect(kind==='note'?1.3:1.05,'text',(c,p)=>{
@@ -407,6 +410,7 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
   }
  }
  function clear(){
+  painted.length=0;
   for(const id of timers)clearTimer(id);timers.clear();casts.clear();effects.length=0;particles.length=0;shots.length=0;dimTarget=0;
   for(const t of actors.values()){t.cast=null;t.hit=null;t.actingUntil=t.aimedUntil=t.spotUntil=t.incoming=0;}
  }
@@ -424,5 +428,5 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
  function reset(){clear();slow=1;finale=null;cheering=null;dim=0;for(const actor of actors.values())actor.card.style.translate='';actors.clear();}
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden)stop();else start();});
  return {sync,cast,commander,preloadCommanders,clear,reset,finale:playFinale,note:(card,text)=>{const t=byCard.get(card);if(t)number(t,text,{kind:'note'});},
-  get active(){return active;},get busy(){return !!finale;},inspect:()=>({camera:{...camera},quality,effects:effects.length,particles:particles.length,actors:[...actors.values()].map(t=>({id:t.id,side:t.side,x:t.x,y:t.y,dead:t.dead}))}),destroy(){clear();deactivate();}};
+  get active(){return active;},get busy(){return !!finale;},inspect:()=>({camera:{...camera},quality,effects:effects.length,particles:particles.length,actors:[...actors.values()].map(t=>({id:t.id,side:t.side,x:t.x,y:t.y,dead:t.dead})),labels:painted.map(x=>({...x}))}),destroy(){clear();deactivate();}};
 }
