@@ -11,15 +11,17 @@ const members={
  wild:['original:08','original:13',e+'14',e+'15',e+'20',e+'25'],
  steel:['original:02','original:10',e+'03',e+'04',e+'10',e+'22',e+'27']
 };
-// rates: [two members, three or more members]
+// size: heroes needed for the full bonus. Light bonds (size 2) give their full
+// bonus with two heroes. Strong bonds (size 3) give a small bonus with two and
+// the full bonus with three. rates: [small bonus, full bonus]
 export const TEAM_BONDS=Object.freeze({
- frost:{icon:'❄️',color:'#5cb8e8',tr:'Buz',en:'Frost',effect:'enemyAttack',rates:[.02,.08],text:{tr:'Rakip saldırısı −%{0}',en:'Enemy attack −{0}%'}},
- ember:{icon:'🔥',color:'#e8743a',tr:'Kor',en:'Ember',effect:'attack',rates:[.02,.08],text:{tr:'Takım saldırısı +%{0}',en:'Team attack +{0}%'}},
- light:{icon:'☀️',color:'#d9a72c',tr:'Işık',en:'Light',effect:'maxHp',rates:[.03,.11],text:{tr:'Takım canı +%{0}',en:'Team health +{0}%'}},
- shadow:{icon:'🌙',color:'#8d62d9',tr:'Gölge',en:'Shadow',effect:'members',rates:[.02,.06],text:{tr:'Gölge kahramanlarının saldırısı ve hızı +%{0}',en:'Shadow heroes: attack and speed +{0}%'}},
- sky:{icon:'⚡',color:'#4f7fe0',tr:'Gök',en:'Sky',effect:'enemyDefense',rates:[.04,.16],text:{tr:'Rakip savunması −%{0}',en:'Enemy defense −{0}%'}},
- wild:{icon:'🌿',color:'#4fa04a',tr:'Doğa',en:'Wild',effect:'shield',rates:[.03,.13],text:{tr:'Takım, canının %{0} kadarı kalkanla başlar',en:'Team starts with a shield worth {0}% of health'}},
- steel:{icon:'⚔️',color:'#7d8a9c',tr:'Çelik',en:'Steel',effect:'defense',rates:[.04,.16],text:{tr:'Takım savunması +%{0}',en:'Team defense +{0}%'}}
+ frost:{size:2,icon:'❄️',color:'#5cb8e8',tr:'Buz',en:'Frost',effect:'enemyAttack',rates:[.02,.08],text:{tr:'Rakip saldırısı −%{0}',en:'Enemy attack −{0}%'}},
+ ember:{size:2,icon:'🔥',color:'#e8743a',tr:'Kor',en:'Ember',effect:'attack',rates:[.02,.08],text:{tr:'Takım saldırısı +%{0}',en:'Team attack +{0}%'}},
+ light:{size:2,icon:'☀️',color:'#d9a72c',tr:'Işık',en:'Light',effect:'maxHp',rates:[.03,.11],text:{tr:'Takım canı +%{0}',en:'Team health +{0}%'}},
+ shadow:{size:2,icon:'🌙',color:'#8d62d9',tr:'Gölge',en:'Shadow',effect:'members',rates:[.02,.06],text:{tr:'Gölge kahramanlarının saldırısı ve hızı +%{0}',en:'Shadow heroes: attack and speed +{0}%'}},
+ sky:{size:3,icon:'⚡',color:'#4f7fe0',tr:'Gök',en:'Sky',effect:'enemyDefense',rates:[.04,.16],text:{tr:'Rakip savunması −%{0}',en:'Enemy defense −{0}%'}},
+ wild:{size:3,icon:'🌿',color:'#4fa04a',tr:'Doğa',en:'Wild',effect:'shield',rates:[.03,.13],text:{tr:'Takım, canının %{0} kadarı kalkanla başlar',en:'Team starts with a shield worth {0}% of health'}},
+ steel:{size:3,icon:'⚔️',color:'#7d8a9c',tr:'Çelik',en:'Steel',effect:'defense',rates:[.04,.16],text:{tr:'Takım savunması +%{0}',en:'Team defense +{0}%'}}
 });
 // A commander strengthens the bond of its own lineage.
 export const COMMANDER_BONDS=Object.freeze({attack:'ember',defense:'steel',magic:'sky',support:'light'});
@@ -33,9 +35,14 @@ const bondOf=hero=>heroBond(hero?.id)||heroBond(idByName.get(hero?.name));
 export function countBonds(team=[]){
  const counts={};for(const hero of team){const bond=bondOf(hero);if(bond)counts[bond]=(counts[bond]||0)+1;}return counts;
 }
+export const bondSize=id=>TEAM_BONDS[id]?.size||3;
+// 0: no bonus, 1: small bonus (strong bonds only), 2: full bonus.
+export function bondTier(id,count=0){
+ return count>=bondSize(id)?2:count>=2?1:0;
+}
 export function activeBonds(team=[]){
  const counts=countBonds(team);
- return BOND_IDS.filter(id=>counts[id]>=2).map(id=>({id,count:counts[id],tier:counts[id]>=3?2:1,rate:TEAM_BONDS[id].rates[counts[id]>=3?1:0]}));
+ return BOND_IDS.filter(id=>bondTier(id,counts[id])).map(id=>{const tier=bondTier(id,counts[id]);return {id,count:counts[id],tier,rate:TEAM_BONDS[id].rates[tier-1]};});
 }
 export function bondText(id,tier,language='tr',boosted=false){
  const bond=TEAM_BONDS[id],lang=language==='en'?'en':'tr';
@@ -69,14 +76,38 @@ export const bondName=(id,language='tr')=>TEAM_BONDS[id]?.[language==='en'?'en':
 // Markup is built only from the constants above and integer counts.
 export function bondChipsMarkup(team=[],{language='tr',minimum=1}={}){
  const counts=countBonds(team),chips=BOND_IDS.filter(id=>counts[id]>=minimum).sort((a,b)=>counts[b]-counts[a]).map(id=>{
-  const n=counts[id],tier=n>=3?2:n===2?1:0,b=TEAM_BONDS[id];
-  return `<span class="bond-chip" data-tier="${tier}" style="--bond:${b.color}" title="${tier?bondText(id,tier,language):bondName(id,language)}">${b.icon} ${bondName(id,language)} <b>${n}/3</b></span>`;
+  const n=counts[id],tier=bondTier(id,n),b=TEAM_BONDS[id];
+  return `<span class="bond-chip" data-tier="${tier}" style="--bond:${b.color}" title="${tier?bondText(id,tier,language):bondName(id,language)}">${b.icon} ${bondName(id,language)} <b>${n}/${b.size}</b></span>`;
  });
  return chips.length?`<div class="bond-chips">${chips.join('')}</div>`:'';
 }
 export function bondOfferMarkup(card,own=[],rival=[],{language='tr'}={}){
  const id=bondOf(card);if(!id)return '';
- const b=TEAM_BONDS[id],en=language==='en',mine=countBonds(own)[id]||0,theirs=countBonds(rival)[id]||0,next=mine+1;
- const news=next===3?(en?'Completes your bond!':'Bağını tamamlar!'):next===2?(en?'Your 2nd hero of this bond':'Bu bağdan 2. kahramanın olur'):theirs===2?(en?'Would complete the rival’s bond!':'Rakibin bağını tamamlar!'):'';
- return `<div class="bond-offer" style="--bond:${b.color}"><strong>${b.icon} ${en?bondName(id,language)+' bond':bondName(id,language)+' bağı'}</strong><span>${en?'3 heroes':'3 kahraman'}: ${bondText(id,2,language)}</span><small>${en?'You':'Sende'} ${mine} · ${en?'Rival':'Rakipte'} ${theirs}</small>${news?`<em${next===3||theirs===2&&next<2?' class="is-key"':''}>${news}</em>`:''}</div>`;
+ const b=TEAM_BONDS[id],en=language==='en',mine=countBonds(own)[id]||0,theirs=countBonds(rival)[id]||0,next=mine+1,completes=next===b.size,rivalCompletes=theirs===b.size-1;
+ const news=completes?(en?'Completes your bond!':'Bağını tamamlar!'):next===2&&b.size===3?(en?'Your 2nd hero of this bond':'Bu bağdan 2. kahramanın olur'):rivalCompletes?(en?'Would complete the rival’s bond!':'Rakibin bağını tamamlar!'):'';
+ return `<div class="bond-offer" style="--bond:${b.color}"><strong>${b.icon} ${en?bondName(id,language)+' bond':bondName(id,language)+' bağı'}</strong><span>${b.size} ${en?'heroes':'kahraman'}: ${bondText(id,2,language)}</span><small>${en?'You':'Sende'} ${mine} · ${en?'Rival':'Rakipte'} ${theirs}</small>${news?`<em${completes||rivalCompletes&&!(next===2&&b.size===3)?' class="is-key"':''}>${news}</em>`:''}</div>`;
 }
+// Hero names per lineage, in roster order, for the bond table.
+const nameById=new Map([...idByName].map(([name,id])=>[id,name]));
+export const bondHeroNames=id=>(members[id]||[]).map(hero=>nameById.get(hero)).filter(Boolean);
+const escapeText=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+// One row per bond: its heroes, how many it needs and what it does. Heroes the
+// player or the rival already owns are marked; the offered card's bond is lit.
+export function bondMatrixMarkup(own=[],rival=[],{language='tr',card=null}={}){
+ const en=language==='en',mine=countBonds(own),theirs=countBonds(rival),focus=card?bondOf(card):null;
+ const owned=team=>new Set(team.map(hero=>hero?.name||nameById.get(String(hero?.id||'').toLowerCase())).filter(Boolean));
+ const ownNames=owned(own),rivalNames=owned(rival);
+ const rows=BOND_IDS.map(id=>{
+  const b=TEAM_BONDS[id],need=b.size===3?(en?'2: small · 3: full':'2: küçük · 3: tam'):(en?'2 heroes':'2 kahraman');
+  const effect=b.size===3?`${bondText(id,2,language)}<small>${en?'With 2':'2 kahramanla'}: ${bondText(id,1,language)}</small>`:bondText(id,2,language);
+  const heroes=bondHeroNames(id).map(name=>`<li${ownNames.has(name)?' class="is-mine"':rivalNames.has(name)?' class="is-rival"':''}>${escapeText(name)}</li>`).join('');
+  return `<tr data-bond="${id}" data-tier="${bondTier(id,mine[id])}"${id===focus?' class="is-offered"':''} style="--bond:${b.color}"><th scope="row">${b.icon} ${bondName(id,language)}${b.size===3?`<span class="bond-strong">${en?'Strong':'Güçlü'}</span>`:''}<small>${en?'You':'Sen'} ${mine[id]||0}/${b.size} · ${en?'Rival':'Rakip'} ${theirs[id]||0}/${b.size}</small></th><td data-label="${en?'Needs':'Şart'}">${need}</td><td data-label="${en?'Effect':'Etki'}">${effect}</td><td data-label="${en?'Heroes':'Kahramanlar'}"><ul class="bond-heroes">${heroes}</ul></td></tr>`;
+ }).join('');
+ return `<table class="bond-matrix"><thead><tr><th scope="col">${en?'Bond':'Bağ'}</th><th scope="col">${en?'Needs':'Şart'}</th><th scope="col">${en?'Effect':'Etki'}</th><th scope="col">${en?'Heroes':'Kahramanlar'}</th></tr></thead><tbody>${rows}</tbody></table><p class="bond-matrix-legend"><span class="is-mine">${en?'Yours':'Sende'}</span> <span class="is-rival">${en?'Rival’s':'Rakipte'}</span></p>`;
+}
+// The small button that replaces the bond details on the auction card.
+export function bondInfoButtonMarkup(card,{language='tr'}={}){
+ const id=bondOf(card),b=id?TEAM_BONDS[id]:null,en=language==='en';
+ return `<button type="button" class="bond-info-button" data-bond-info${b?` style="--bond:${b.color}"`:''}>${b?`${b.icon} ${bondName(id,language)} · `:''}${en?'Bonds':'Bağlar'}</button>`;
+}
+

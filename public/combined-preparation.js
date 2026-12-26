@@ -1,5 +1,5 @@
 import {buildDefaultFormation,validateFormation,swapSameLaneHeroes,preparationCenterSlot} from './preparation-formation.js';
-import {activeBonds,bondText,bondName,TEAM_BONDS,COMMANDER_BONDS} from './team-bonds.js';
+import {activeBonds,bondText,bondName,bondSize,TEAM_BONDS,COMMANDER_BONDS} from './team-bonds.js';
 import {COMMANDER_NORMAL_STYLES,commanderStyleRule,commanderTimingText} from './commander-timing.js';
 import {renderCommanderSkills} from './commander-profile-view.js';
 
@@ -92,8 +92,8 @@ export function mountCombinedPreparation({root,code,token,matchKey,team,preparat
   const section=el('section',undefined,'bond-panel'),language=english?'en':'tr',active=activeBonds(team);
   section.append(el('h2',pick('Takım bağları','Team bonds')));
   bondList=section;boostable=active;
-  if(!active.length)section.append(el('p',pick('Aktif bağ yok. Aynı soydan 3 kahraman toplarsan güçlü bir takım bonusu alırsın.','No active bond. Draft three heroes of one lineage for a strong team bonus.')));
-  else{const list=el('ul');for(const {id,tier,count} of active){const item=el('li',TEAM_BONDS[id].icon+' '+bondName(id,language)+' '+Math.min(count,3)+'/3 · '+bondText(id,tier,language));item.dataset.bond=id;list.append(item);}section.append(list);}
+  if(!active.length)section.append(el('p',pick('Aktif bağ yok. Aynı soydan 2 kahraman (güçlü bağlarda 3) toplarsan takım bonusu alırsın.','No active bond. Draft two heroes of one lineage (three for strong bonds) for a team bonus.')));
+  else{const list=el('ul');for(const {id,tier,count} of active){const item=el('li',TEAM_BONDS[id].icon+' '+bondName(id,language)+' '+Math.min(count,bondSize(id))+'/'+bondSize(id)+' · '+bondText(id,tier,language));item.dataset.bond=id;list.append(item);}section.append(list);}
   return section;
  }
  const header=el('header',undefined,'combined-header'),heading=el('div');heading.append(el('small','HERO AUCTION'));
@@ -180,7 +180,7 @@ export function mountCombinedPreparation({root,code,token,matchKey,team,preparat
     if(!matching){const warning=el('p',{attack:pick('⚠ Takımında savaşçı veya suikastçı yok: normal beceri çok zayıf kalır.','⚠ No fighter or assassin on your team: the normal ability will be very weak.'),defense:pick('⚠ Takımında tank yok: normal beceri çok zayıf kalır.','⚠ No tank on your team: the normal ability will be very weak.'),magic:pick('⚠ Takımında büyücü yok: normal beceri çok az hasar verir. Sersemletme yine çalışır.','⚠ No mage on your team: the normal ability deals very little damage. The stun still works.'),support:pick('⚠ Takımında destek yok: normal beceri çok zayıf kalır.','⚠ No support on your team: the normal ability will be very weak.')}[s.selected],'combined-style-warning');styles.append(warning);}
     if(refocus)styles.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
    }
-   for(const {id,tier,count} of boostable){const item=bondList?.querySelector('[data-bond="'+id+'"]'),boosted=COMMANDER_BONDS[s.selected]===id;if(item){item.textContent=TEAM_BONDS[id].icon+' '+bondName(id,language)+' '+Math.min(count,3)+'/3 · '+bondText(id,tier,language,boosted)+(boosted?pick(' · komutan etkisi',' · commander boost'):'');item.classList.toggle('is-boosted',boosted);}}
+   for(const {id,tier,count} of boostable){const item=bondList?.querySelector('[data-bond="'+id+'"]'),boosted=COMMANDER_BONDS[s.selected]===id;if(item){item.textContent=TEAM_BONDS[id].icon+' '+bondName(id,language)+' '+Math.min(count,bondSize(id))+'/'+bondSize(id)+' · '+bondText(id,tier,language,boosted)+(boosted?pick(' · komutan etkisi',' · commander boost'):'');item.classList.toggle('is-boosted',boosted);}}
   }
   note.textContent=!s.selected?pick('Komutan seçilmeden devam edilemez.','Choose a commander before continuing.'):'';
   note.hidden=!note.textContent;

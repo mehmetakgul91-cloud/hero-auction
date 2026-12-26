@@ -1,16 +1,25 @@
-import {heroBond,TEAM_BONDS,bondName,bondText} from './team-bonds.js';
+import {heroBond,TEAM_BONDS,BOND_IDS,bondName,bondText,bondHeroNames} from './team-bonds.js';
 import {heroStoryOverview} from '/hero-stories-en.js';
 import {heroStoryParagraphs} from '/hero-stories.js?v=connected-lore-20261021';
 import {abilityImpact} from '/hero-ability-text.js?v=short-effects-20261021';
 const $=id=>document.getElementById(id);
-const root=$('hero-gallery'),status=$('gallery-status'),filters=$('hero-filters'),search=$('hero-search'),roleFilter=$('hero-role'),reset=$('gallery-reset');
+const root=$('hero-gallery'),status=$('gallery-status'),filters=$('hero-filters'),search=$('hero-search'),roleFilter=$('hero-role'),bondFilter=$('hero-bond'),reset=$('gallery-reset');
+for(const id of BOND_IDS){const option=document.createElement('option');option.value=id;option.textContent=TEAM_BONDS[id].icon+' '+bondName(id,document.documentElement.lang==='en'?'en':'tr');bondFilter.append(option)}
 const roleNames={tank:'Tank',fighter:'Savaşçı',assassin:'Suikastçı',energy:'Büyücü',support:'Destek'};
 const rarities=[['all','Hepsi'],['legendary','Efsanevi'],['rare','Nadir'],['advanced','Gelişmiş'],['common','Sıradan']];
 const rarityNames=Object.fromEntries(rarities),rarityAliases={efsanevi:'legendary',nadir:'rare',gelismis:'advanced',siradan:'common'};
 const rarityKey=hero=>rarityAliases[hero.rarity]||hero.rarity||'common';
 const normalize=value=>String(value||'').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
 let heroes=[],selectedRarity='all',loaded=false;
-function bondChip(hero){const id=heroBond(hero.id);if(!id)return [];const chip=el('span','bond-chip',TEAM_BONDS[id].icon+' '+bondName(id,document.documentElement.lang)),text=bondText(id,2,document.documentElement.lang);chip.style.setProperty('--bond',TEAM_BONDS[id].color);chip.title=text;return [chip]}
+const english=()=>document.documentElement.lang==='en';
+const bondNeed=id=>TEAM_BONDS[id].size===3?(english()?'Strong bond: 2 heroes small, 3 heroes full bonus':'Güçlü bağ: 2 kahraman küçük, 3 kahraman tam bonus'):(english()?'2 heroes complete it':'2 kahramanla tamamlanır');
+function bondChip(hero){const id=heroBond(hero.id);if(!id)return [];const language=english()?'en':'tr',chip=el('span','bond-chip',TEAM_BONDS[id].icon+' '+bondName(id,language)+(english()?' bond':' bağı')),text=bondText(id,2,language);chip.style.setProperty('--bond',TEAM_BONDS[id].color);chip.title=bondNeed(id)+' · '+text;return [chip,el('span','gallery-bond-line',(TEAM_BONDS[id].size===3?(english()?'3 heroes':'3 kahraman'):(english()?'2 heroes':'2 kahraman'))+': '+text)]}
+function bondBox(hero){
+ const id=heroBond(hero.id);if(!id)return null;const language=english()?'en':'tr',b=TEAM_BONDS[id],box=el('div','hero-bond-box');box.style.setProperty('--bond',b.color);
+ box.append(el('h3','',b.icon+' '+(english()?'Team bond: ':'Takım bağı: ')+bondName(id,language)),el('p','',bondNeed(id)),el('p','',(english()?'Effect: ':'Etki: ')+bondText(id,2,language)+(b.size===3?(english()?' (with 2: ':' (2 kahramanla: ')+bondText(id,1,language)+')':'')));
+ const mates=bondHeroNames(id).filter(name=>name!==hero.name);if(mates.length)box.append(el('p','',(english()?'Same bond: ':'Aynı bağdaki kahramanlar: ')+mates.join(', ')));
+ return box;
+}
 function el(tag,className,text){const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node}
 function makePortrait(hero){
  const art=el('div','gallery-art'),fallback=el('span','gallery-fallback','✦');fallback.setAttribute('aria-hidden','true');art.append(fallback);
@@ -39,14 +48,14 @@ for(const [id,label] of rarities){
 function render(){
  for(const button of filters.children)button.setAttribute('aria-pressed',String(button.dataset.rarity===selectedRarity));
  const query=normalize(search.value.trim());
- const visible=heroes.filter(hero=>(roleFilter.value==='all'||hero.role===roleFilter.value)&&(selectedRarity==='all'||rarityKey(hero)===selectedRarity)&&normalize(hero.name).includes(query));
+ const visible=heroes.filter(hero=>(roleFilter.value==='all'||hero.role===roleFilter.value)&&(bondFilter.value==='all'||heroBond(hero.id)===bondFilter.value)&&(selectedRarity==='all'||rarityKey(hero)===selectedRarity)&&normalize(hero.name).includes(query));
  root.replaceChildren();const fragment=document.createDocumentFragment();for(const hero of visible)fragment.append(makeCard(hero));root.append(fragment);
- reset.hidden=!(query||selectedRarity!=='all'||roleFilter.value!=='all');
+ reset.hidden=!(query||selectedRarity!=='all'||roleFilter.value!=='all'||bondFilter.value!=='all');
  $('gallery-empty').hidden=!loaded||visible.length>0;
  if(loaded)status.textContent=visible.length===heroes.length?heroes.length+' kahraman · Detaylar için karta dokun.':visible.length+' / '+heroes.length+' kahraman';
 }
-search.addEventListener('input',render);roleFilter.addEventListener('change',render);
-reset.addEventListener('click',()=>{selectedRarity='all';roleFilter.value='all';search.value='';render();search.focus()});
+search.addEventListener('input',render);roleFilter.addEventListener('change',render);bondFilter.addEventListener('change',render);
+reset.addEventListener('click',()=>{selectedRarity='all';roleFilter.value='all';bondFilter.value='all';search.value='';render();search.focus()});
 async function loadHeroes(){
  loaded=false;root.setAttribute('aria-busy','true');$('gallery-retry').hidden=true;$('gallery-empty').hidden=true;status.textContent='Kahramanlar yükleniyor…';
  try{
@@ -78,6 +87,7 @@ function openHeroStory(hero){
   const body=el('div');body.append(el('small','',label),el('h3','',abilityImpact(ability)));
   box.append(symbol,body);skills.append(box);
  }
+ const bond=bondBox(hero);if(bond)skills.append(bond);
  if(hero.laneModifiers){
   skills.append(el('h3','hero-detail-section-title','Saf bonusları'));
   const lanes=el('div','hero-lanes');

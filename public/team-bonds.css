@@ -21,3 +21,44 @@
 .combined-preparation .bond-panel{border:0;border-radius:0;background:none;color:#e9ece6;padding:8px 16px;margin:0}
 .combined-preparation .bond-panel h2{color:#f0dcae}.combined-preparation .bond-panel p{color:#c9d0cc}
 .gallery-card-body .bond-chip{margin-left:6px}
+/* Auction: one small button replaces the bond details; the table opens on tap. */
+.bond-info-button{display:inline-flex;align-items:center;gap:4px;margin:4px auto;padding:3px 10px;min-height:28px;border:1px solid var(--bond,#8a96a3);border-radius:99px;background:color-mix(in srgb,var(--bond,#8a96a3) 22%,#141d22);color:#f3f0e6;font:inherit;font-size:12px;font-weight:700;line-height:1.2;cursor:pointer;white-space:nowrap}
+.bond-info-button:hover,.bond-info-button:focus-visible{background:color-mix(in srgb,var(--bond,#8a96a3) 40%,#141d22)}
+.bond-matrix-dialog{width:min(720px,calc(100vw - 16px));max-height:calc(100dvh - 24px);padding:0;border:1px solid #3c4a52;border-radius:14px;background:#141d22;color:#eef1ec;overflow:hidden}
+.bond-matrix-dialog[open]{display:flex;flex-direction:column}
+.bond-matrix-dialog::backdrop{background:rgba(4,8,12,.62)}
+.bond-matrix-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px 4px}
+.bond-matrix-head h2{margin:0;font-size:17px;color:#f0dcae}
+.bond-matrix-close{min-width:36px;min-height:36px;border:1px solid #3c4a52;border-radius:10px;background:#1d2930;color:#eef1ec;font-size:16px;cursor:pointer}
+.bond-matrix-intro{margin:0;padding:0 12px 8px;font-size:12.5px;line-height:1.45;color:#c9d0cc}
+.bond-matrix-scroll{overflow:auto;padding:0 12px 12px;-webkit-overflow-scrolling:touch}
+.bond-matrix{width:100%;border-collapse:separate;border-spacing:0 6px;font-size:13px;line-height:1.4}
+.bond-matrix thead th{text-align:left;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#9fb0b4;padding:0 8px}
+.bond-matrix tbody th,.bond-matrix tbody td{padding:7px 8px;vertical-align:top;text-align:left;background:color-mix(in srgb,var(--bond) 12%,#18232a);border-top:1px solid color-mix(in srgb,var(--bond) 35%,transparent);border-bottom:1px solid color-mix(in srgb,var(--bond) 35%,transparent)}
+.bond-matrix tbody th{border-left:4px solid var(--bond);border-radius:9px 0 0 9px;white-space:nowrap;font-weight:800}
+.bond-matrix tbody td:last-child{border-right:1px solid color-mix(in srgb,var(--bond) 35%,transparent);border-radius:0 9px 9px 0}
+.bond-matrix tbody th small,.bond-matrix td small{display:block;font-weight:500;font-size:11.5px;color:#b8c3c0}
+.bond-matrix tr[data-tier="1"] th small,.bond-matrix tr[data-tier="2"] th small{color:#fff;font-weight:700}
+.bond-matrix tr.is-offered th,.bond-matrix tr.is-offered td{background:color-mix(in srgb,var(--bond) 30%,#18232a)}
+.bond-strong{display:inline-block;margin-left:6px;padding:0 6px;border-radius:99px;background:#f0dcae;color:#2a2112;font-size:10px;font-weight:800;vertical-align:1px}
+.bond-heroes{display:flex;flex-wrap:wrap;gap:4px;margin:0;padding:0;list-style:none}
+.bond-heroes li,.bond-matrix-legend span{padding:1px 7px;border:1px solid #3c4a52;border-radius:99px;background:#1d2930;font-size:12px;white-space:nowrap}
+.bond-heroes li.is-mine,.bond-matrix-legend .is-mine{border-color:#7fd88a;background:#1f4a2a;color:#fff;font-weight:700}
+.bond-heroes li.is-rival,.bond-matrix-legend .is-rival{border-color:#e08a7a;background:#4a2420;color:#fff}
+.bond-matrix-legend{display:flex;gap:6px;margin:4px 0 0;font-size:12px}
+/* Phones: each bond becomes one stacked card instead of a wide table row. */
+@media (max-width:560px){
+ .bond-matrix thead{display:none}
+ .bond-matrix,.bond-matrix tbody,.bond-matrix tr,.bond-matrix th,.bond-matrix td{display:block;width:auto}
+ .bond-matrix tr{margin:0 0 8px;border:1px solid color-mix(in srgb,var(--bond) 45%,transparent);border-left:4px solid var(--bond);border-radius:10px;background:color-mix(in srgb,var(--bond) 12%,#18232a);overflow:hidden}
+ .bond-matrix tr.is-offered{background:color-mix(in srgb,var(--bond) 30%,#18232a)}
+ .bond-matrix tbody th,.bond-matrix tbody td{border:0!important;border-radius:0!important;background:none!important;padding:3px 10px}
+ .bond-matrix tbody th{padding-top:8px;white-space:normal}
+ .bond-matrix tbody td:last-child{padding-bottom:9px}
+ .bond-matrix td[data-label]::before{content:attr(data-label) ": ";font-weight:700;color:#9fb0b4}
+ .bond-matrix td:last-child::before{display:block;margin-bottom:3px}
+}
+/* Heroes page: the bond line on each card and in the detail view. */
+.gallery-bond-line{display:block;margin-top:4px;font-size:12px;line-height:1.35;color:inherit;opacity:.85}
+.hero-bond-box{margin:10px 0;padding:9px 11px;border:1px solid var(--bond);border-left:4px solid var(--bond);border-radius:10px;background:color-mix(in srgb,var(--bond) 10%,transparent)}
+.hero-bond-box h3{margin:0 0 3px;font-size:14px}.hero-bond-box p{margin:2px 0;font-size:13px;line-height:1.45}

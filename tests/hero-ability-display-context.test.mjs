@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {abilityImpact} from '../public/hero-ability-text.js';
+import * as bonds from '../public/team-bonds.js';
 
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
 const roster=JSON.parse(read('../battle-roster.json')).characters.map(hero=>({...hero,power:hero.proposedPower}));
@@ -47,10 +48,10 @@ const shown=node=>!node.hidden&&(!node.parent||shown(node.parent));
 async function gallery(){
  const nodes=new Map(),calls=[];
  const get=id=>{if(!nodes.has(id))nodes.set(id,new Element());return nodes.get(id);};
- get('hero-role').value='all';
+ get('hero-role').value='all';get('hero-bond').value='all';
  const context={
   document:{documentElement:{lang:'tr'},getElementById:get,createElement:tag=>new Element(tag),createDocumentFragment:()=>new Element('#fragment')},
-  heroBond:()=>null,abilityImpact:(ability,options)=>{calls.push({ability,options});return abilityImpact(ability,options);},
+  ...bonds,heroBond:()=>null,abilityImpact:(ability,options)=>{calls.push({ability,options});return abilityImpact(ability,options);},
   heroStoryParagraphs:hero=>[hero.name+' hikâyesi'],heroStoryOverview:hero=>[hero.name+' story'],
   window:{},fetch:async url=>{assert.equal(url,'/api/heroes');return {ok:true,json:async()=>({heroes:roster})};}
  };
