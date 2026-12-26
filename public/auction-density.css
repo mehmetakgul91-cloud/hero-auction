@@ -63,14 +63,9 @@
  #game[data-phase="auction"]:not(.auction-delivery-active) .side-hero-cost{grid-row:2;font-size:11px}
 }
 #game[data-phase="auction"]:not(.auction-delivery-active) .side-hero-portrait[data-portrait-state="missing"]{visibility:hidden}
-/* v12 team bonds on phones: the bond offer under the card shrinks to one line
-   (bond name, plus the "completes" note when there is one) and the per-player
-   bond chips wait for wider screens, so both players' five acquired cards still
-   fit a 390x844 screen. Measured overflow before this: 50px. Card art stays 180px. */
+/* v13 team bonds on phones: the card shows only a small "Bağlar" button; the
+   bond table opens over the auction on tap, so both players' five acquired
+   cards still fit a 390x844 screen. Card art stays 180px. */
 @media(max-width:420px){
- #game[data-phase="auction"]:not(.auction-delivery-active) .bond-offer{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;margin:3px auto;padding:2px 7px;gap:0 5px;font-size:11px;line-height:1.3}
- #game[data-phase="auction"]:not(.auction-delivery-active) .bond-offer>span,#game[data-phase="auction"]:not(.auction-delivery-active) .bond-offer small{display:none}
- #game[data-phase="auction"]:not(.auction-delivery-active) .bond-offer strong{flex:0 0 auto}
- #game[data-phase="auction"]:not(.auction-delivery-active) .bond-offer em{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:10px}
- #game[data-phase="auction"]:not(.auction-delivery-active) .player-side .bond-chips{display:none}
+ #game[data-phase="auction"]:not(.auction-delivery-active) .bond-info-button{margin:2px auto;padding:1px 9px;min-height:22px;font-size:11px}
 }
