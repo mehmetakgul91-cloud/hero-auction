@@ -29,7 +29,11 @@
         "power": 1.14,
         "shieldRate": 0.27,
         "frontShieldRate": 0.06,
-        "singleSelfShield": true
+        "singleSelfShield": true,
+        "signature": {
+          "kind": "targetSunder",
+          "value": 0.13
+        }
       },
       "passive": {
         "name": "hasar-azaltma",
@@ -68,7 +72,11 @@
         "power": 1.1,
         "shieldRate": 0.18,
         "frontShieldRate": 0.05,
-        "singleSelfShield": true
+        "singleSelfShield": true,
+        "signature": {
+          "kind": "allyShield",
+          "value": 0.08
+        }
       },
       "passive": {
         "name": "takim-koruma",
@@ -107,7 +115,11 @@
         "power": 1.12,
         "shieldRate": 0.22,
         "frontShieldRate": 0.06,
-        "singleSelfShield": true
+        "singleSelfShield": true,
+        "signature": {
+          "kind": "frontSunder",
+          "value": 0.04
+        }
       },
       "passive": {
         "name": "alan-kontrol",
@@ -146,7 +158,11 @@
         "power": 1.12,
         "shieldRate": 0.24,
         "frontShieldRate": 0.06,
-        "singleSelfShield": true
+        "singleSelfShield": true,
+        "signature": {
+          "kind": "targetWeaken",
+          "value": 0.08
+        }
       },
       "passive": {
         "name": "buz-kalkani",
@@ -183,7 +199,11 @@
         "name": "gorunmezlik",
         "effect": "pierce",
         "power": 1.14,
-        "pierceRate": 0.45
+        "pierceRate": 0.45,
+        "signature": {
+          "kind": "selfShield",
+          "value": 0.15
+        }
       },
       "passive": {
         "name": "kritik-darbe",
@@ -222,7 +242,11 @@
         "power": 1.14,
         "shieldRate": 0.27,
         "frontShieldRate": 0.07,
-        "singleSelfShield": true
+        "singleSelfShield": true,
+        "signature": {
+          "kind": "teamHeal",
+          "value": 0.02
+        }
       },
       "passive": {
         "name": "takim-koruma",
@@ -259,7 +283,11 @@
         "name": "yakma",
         "effect": "burst",
         "power": 1.1,
-        "delay": true
+        "delay": true,
+        "signature": {
+          "kind": "selfShield",
+          "value": 0.1
+        }
       },
       "passive": {
         "name": "alev-kilici",
@@ -296,7 +324,11 @@
         "name": "uzun-menzil",
         "effect": "sunder",
         "power": 1.12,
-        "sunderRate": 0.15
+        "sunderRate": 0.15,
+        "signature": {
+          "kind": "allyShield",
+          "value": 0.08
+        }
       },
       "passive": {
         "name": "dogal-yavaslatma",
@@ -333,7 +365,11 @@
         "name": "Ruh Çağırma",
         "effect": "splash",
         "power": 1.14,
-        "splashRate": 0.27
+        "splashRate": 0.27,
+        "signature": {
+          "kind": "weakestSunder",
+          "value": 0.12
+        }
       },
       "passive": {
         "name": "Ölülerin Gücü",
@@ -372,7 +408,11 @@
         "power": 1.12,
         "shieldRate": 0.2,
         "frontShieldRate": 0.06,
-        "singleSelfShield": true
+        "singleSelfShield": true,
+        "signature": {
+          "kind": "selfHeal",
+          "value": 0.04
+        }
       },
       "passive": {
         "name": "Mekanik Zırh",
@@ -411,7 +451,11 @@
         "power": 1.14,
         "shieldRate": 0.28,
         "frontShieldRate": 0.06,
-        "singleSelfShield": true
+        "singleSelfShield": true,
+        "signature": {
+          "kind": "allWeaken",
+          "value": 0.015
+        }
       },
       "passive": {
         "name": "yavaslatma",
@@ -448,7 +492,11 @@
         "name": "can-calma",
         "effect": "pierce",
         "power": 1.14,
-        "pierceRate": 0.45
+        "pierceRate": 0.45,
+        "signature": {
+          "kind": "selfHeal",
+          "value": 0.08
+        }
       },
       "passive": {
         "name": "kacis",
@@ -485,7 +533,11 @@
         "name": "kritik-ok",
         "effect": "sunder",
         "power": 1.12,
-        "sunderRate": 0.15
+        "sunderRate": 0.15,
+        "signature": {
+          "kind": "selfHaste",
+          "value": 6
+        }
       },
       "passive": {
         "name": "hareket",
@@ -522,7 +574,11 @@
         "name": "sersemletme",
         "effect": "burst",
         "power": 1.12,
-        "delay": true
+        "delay": true,
+        "signature": {
+          "kind": "targetSunder",
+          "value": 0.11
+        }
       },
       "passive": {
         "name": "yildirim",
@@ -561,7 +617,11 @@
         "power": 1.14,
         "supportHybrid": true,
         "healRate": 0.52,
-        "allyShieldRate": 0.28
+        "allyShieldRate": 0.28,
+        "signature": {
+          "kind": "allWeaken",
+          "value": 0.02
+        }
       },
       "passive": {
         "name": "Buz Direnci",
@@ -594,7 +654,11 @@
         "name": "Yıldırım Fırtınası",
         "effect": "splash",
         "power": 1.12,
-        "splashRate": 0.27
+        "splashRate": 0.27,
+        "signature": {
+          "kind": "selfHaste",
+          "value": 7
+        }
       },
       "passive": {
         "name": "Fırtına Odağı",
@@ -627,7 +691,11 @@
         "name": "Çöl Baskını",
         "effect": "pierce",
         "power": 1.1,
-        "pierceRate": 0.35
+        "pierceRate": 0.35,
+        "signature": {
+          "kind": "targetWeaken",
+          "value": 0.06
+        }
       },
       "passive": {
         "name": "Sessiz Adım",
@@ -660,7 +728,11 @@
         "name": "Balta Darbesi",
         "effect": "sunder",
         "power": 1.12,
-        "sunderRate": 0.15
+        "sunderRate": 0.15,
+        "signature": {
+          "kind": "frontSunder",
+          "value": 0.03
+        }
       },
       "passive": {
         "name": "Savaş Öfkesi",
@@ -693,7 +765,11 @@
         "name": "Kızıl Kesik",
         "effect": "drain",
         "power": 1.12,
-        "drainRate": 0.18
+        "drainRate": 0.18,
+        "signature": {
+          "kind": "selfHaste",
+          "value": 4
+        }
       },
       "passive": {
         "name": "Düello Ustalığı",
@@ -726,7 +802,11 @@
         "name": "Yaşam Işığı",
         "effect": "heal",
         "power": 1.1,
-        "healRate": 0.52
+        "healRate": 0.52,
+        "signature": {
+          "kind": "strongestWeaken",
+          "value": 0.05
+        }
       },
       "passive": {
         "name": "Işık Direnci",
@@ -761,7 +841,11 @@
         "power": 1.12,
         "shieldRate": 0.21,
         "frontShieldRate": 0.06,
-        "singleSelfShield": true
+        "singleSelfShield": true,
+        "signature": {
+          "kind": "teamHaste",
+          "value": 3
+        }
       },
       "passive": {
         "name": "Sabır Zırhı",
@@ -794,7 +878,11 @@
         "name": "Şafak Duası",
         "effect": "heal",
         "power": 1.12,
-        "healRate": 0.58
+        "healRate": 0.58,
+        "signature": {
+          "kind": "teamHeal",
+          "value": 0.02
+        }
       },
       "passive": {
         "name": "Kutsal Direnç",
@@ -827,7 +915,11 @@
         "name": "Ay Laneti",
         "effect": "weaken",
         "power": 1.12,
-        "weakenRate": 0.14
+        "weakenRate": 0.14,
+        "signature": {
+          "kind": "weakestSunder",
+          "value": 0.1
+        }
       },
       "passive": {
         "name": "Ay Odağı",
@@ -862,7 +954,11 @@
         "power": 1.12,
         "shieldRate": 0.21,
         "frontShieldRate": 0.06,
-        "singleSelfShield": true
+        "singleSelfShield": true,
+        "signature": {
+          "kind": "strongestWeaken",
+          "value": 0.06
+        }
       },
       "passive": {
         "name": "Çelik Direnç",
@@ -895,7 +991,11 @@
         "name": "Ruh Şifası",
         "effect": "heal",
         "power": 1.14,
-        "healRate": 0.64
+        "healRate": 0.64,
+        "signature": {
+          "kind": "allWeaken",
+          "value": 0.015
+        }
       },
       "passive": {
         "name": "Ruh Perdesi",
@@ -928,7 +1028,11 @@
         "name": "Kuzgun Baskını",
         "effect": "pierce",
         "power": 1.12,
-        "pierceRate": 0.4
+        "pierceRate": 0.4,
+        "signature": {
+          "kind": "weakestSunder",
+          "value": 0.14
+        }
       },
       "passive": {
         "name": "Kuzgun Adımı",
@@ -961,7 +1065,11 @@
         "name": "Astral Dalga",
         "effect": "splash",
         "power": 1.12,
-        "splashRate": 0.27
+        "splashRate": 0.27,
+        "signature": {
+          "kind": "strongestWeaken",
+          "value": 0.05
+        }
       },
       "passive": {
         "name": "Yıldız Odağı",
@@ -994,7 +1102,11 @@
         "name": "Sis Mührü",
         "effect": "weaken",
         "power": 1.1,
-        "weakenRate": 0.12
+        "weakenRate": 0.12,
+        "signature": {
+          "kind": "allyShield",
+          "value": 0.08
+        }
       },
       "passive": {
         "name": "Sis Perdesi",
@@ -1027,7 +1139,11 @@
         "name": "Kök Şifası",
         "effect": "heal",
         "power": 1.12,
-        "healRate": 0.58
+        "healRate": 0.58,
+        "signature": {
+          "kind": "frontShield",
+          "value": 0.06
+        }
       },
       "passive": {
         "name": "Doğa Direnci",
@@ -1060,7 +1176,11 @@
         "name": "Güneş Darbesi",
         "effect": "pierce",
         "power": 1.14,
-        "pierceRate": 0.45
+        "pierceRate": 0.45,
+        "signature": {
+          "kind": "targetSunder",
+          "value": 0.12
+        }
       },
       "passive": {
         "name": "Şafak Azmi",
@@ -1093,7 +1213,11 @@
         "name": "Seraf Duası",
         "effect": "heal",
         "power": 1.14,
-        "healRate": 0.64
+        "healRate": 0.64,
+        "signature": {
+          "kind": "allyShield",
+          "value": 0.07
+        }
       },
       "passive": {
         "name": "Işık Zırhı",
@@ -1126,7 +1250,11 @@
         "name": "Soğuk Baskın",
         "effect": "weaken",
         "power": 1.12,
-        "weakenRate": 0.12
+        "weakenRate": 0.12,
+        "signature": {
+          "kind": "selfShield",
+          "value": 0.12
+        }
       },
       "passive": {
         "name": "Buz Adımı",
@@ -1159,7 +1287,11 @@
         "name": "Hilal Kesik",
         "effect": "execute",
         "power": 1.1,
-        "executeThreshold": 0.12
+        "executeThreshold": 0.12,
+        "signature": {
+          "kind": "selfHeal",
+          "value": 0.08
+        }
       },
       "passive": {
         "name": "Gece Adımı",
@@ -1192,7 +1324,11 @@
         "name": "Zehirli Bıçak",
         "effect": "weaken",
         "power": 1.12,
-        "weakenRate": 0.12
+        "weakenRate": 0.12,
+        "signature": {
+          "kind": "allyHeal",
+          "value": 0.12
+        }
       },
       "passive": {
         "name": "Orman Çevikliği",
@@ -1225,7 +1361,11 @@
         "name": "Kristal Işık",
         "effect": "heal",
         "power": 1.12,
-        "healRate": 0.58
+        "healRate": 0.58,
+        "signature": {
+          "kind": "selfShield",
+          "value": 0.12
+        }
       },
       "passive": {
         "name": "Kristal Direnç",
@@ -1258,7 +1398,11 @@
         "name": "Çelik Kesik",
         "effect": "sunder",
         "power": 1.12,
-        "sunderRate": 0.15
+        "sunderRate": 0.15,
+        "signature": {
+          "kind": "targetWeaken",
+          "value": 0.06
+        }
       },
       "passive": {
         "name": "Dövüş Azmi",
@@ -1291,7 +1435,11 @@
         "name": "Fırtına Dalgası",
         "effect": "splash",
         "power": 1.12,
-        "splashRate": 0.27
+        "splashRate": 0.27,
+        "signature": {
+          "kind": "teamHaste",
+          "value": 2
+        }
       },
       "passive": {
         "name": "Rüzgâr Adımı",
@@ -1324,7 +1472,11 @@
         "name": "Zafer Ezgisi",
         "effect": "heal",
         "power": 1.12,
-        "healRate": 0.58
+        "healRate": 0.58,
+        "signature": {
+          "kind": "teamHaste",
+          "value": 3
+        }
       },
       "passive": {
         "name": "Ezgili Direnç",
@@ -1359,7 +1511,11 @@
         "power": 1.12,
         "shieldRate": 0.23,
         "frontShieldRate": 0.06,
-        "singleSelfShield": true
+        "singleSelfShield": true,
+        "signature": {
+          "kind": "allyHeal",
+          "value": 0.09
+        }
       },
       "passive": {
         "name": "Kabuk Zırhı",
@@ -1392,7 +1548,11 @@
         "name": "Hilal Baskını",
         "effect": "pierce",
         "power": 1.14,
-        "pierceRate": 0.45
+        "pierceRate": 0.45,
+        "signature": {
+          "kind": "strongestWeaken",
+          "value": 0.09
+        }
       },
       "passive": {
         "name": "Gölge Çevikliği",
@@ -1425,7 +1585,11 @@
         "name": "Ezici Yumruk",
         "effect": "sunder",
         "power": 1.1,
-        "sunderRate": 0.12
+        "sunderRate": 0.12,
+        "signature": {
+          "kind": "selfShield",
+          "value": 0.1
+        }
       },
       "passive": {
         "name": "Mücadele Azmi",
@@ -1458,7 +1622,11 @@
         "name": "Kış Fırtınası",
         "effect": "splash",
         "power": 1.14,
-        "splashRate": 0.3
+        "splashRate": 0.3,
+        "signature": {
+          "kind": "allWeaken",
+          "value": 0.02
+        }
       },
       "passive": {
         "name": "Buz Direnci",
@@ -1491,7 +1659,11 @@
         "name": "Yıldırım Çekici",
         "effect": "sunder",
         "power": 1.14,
-        "sunderRate": 0.18
+        "sunderRate": 0.18,
+        "signature": {
+          "kind": "allWeaken",
+          "value": 0.015
+        }
       },
       "passive": {
         "name": "Fırtına Zırhı",
@@ -1524,7 +1696,11 @@
         "name": "Gölgeli Kesik",
         "effect": "drain",
         "power": 1.12,
-        "drainRate": 0.18
+        "drainRate": 0.18,
+        "signature": {
+          "kind": "strongestWeaken",
+          "value": 0.08
+        }
       },
       "passive": {
         "name": "Gölge Adımı",
@@ -1559,7 +1735,11 @@
         "power": 1.12,
         "supportHybrid": true,
         "healRate": 0.48,
-        "allyShieldRate": 0.2
+        "allyShieldRate": 0.2,
+        "signature": {
+          "kind": "teamHaste",
+          "value": 3
+        }
       },
       "passive": {
         "name": "Sancak Direnci",
@@ -1592,7 +1772,11 @@
         "name": "Kül Baskını",
         "effect": "haste",
         "power": 1.1,
-        "hasteAmount": 8
+        "hasteAmount": 8,
+        "signature": {
+          "kind": "targetWeaken",
+          "value": 0.05
+        }
       },
       "passive": {
         "name": "Hızlı Adım",
@@ -1625,7 +1809,11 @@
         "name": "Kan Akışı",
         "effect": "drain",
         "power": 1.2,
-        "drainRate": 0.18
+        "drainRate": 0.18,
+        "signature": {
+          "kind": "allyHeal",
+          "value": 0.1
+        }
       },
       "passive": {
         "name": "Kızıl Odak",
@@ -1658,7 +1846,11 @@
         "name": "Ay Duası",
         "effect": "heal",
         "power": 1.12,
-        "healRate": 0.58
+        "healRate": 0.58,
+        "signature": {
+          "kind": "frontSunder",
+          "value": 0.04
+        }
       },
       "passive": {
         "name": "Ay Perdesi",
@@ -1691,7 +1883,11 @@
         "name": "Yıldız Yağmuru",
         "effect": "splash",
         "power": 1.14,
-        "splashRate": 0.3
+        "splashRate": 0.3,
+        "signature": {
+          "kind": "frontSunder",
+          "value": 0.06
+        }
       },
       "passive": {
         "name": "Kozmik Odak",
@@ -1724,7 +1920,11 @@
         "name": "Kristal Dalgası",
         "effect": "splash",
         "power": 1.12,
-        "splashRate": 0.27
+        "splashRate": 0.27,
+        "signature": {
+          "kind": "selfShield",
+          "value": 0.1
+        }
       },
       "passive": {
         "name": "Kristal Odak",

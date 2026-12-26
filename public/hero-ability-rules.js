@@ -1,5 +1,6 @@
 // Browser/server shared ability parameters. Values come from the trusted roster,
 // never from a client-supplied combat amount. Defaults preserve legacy fixtures.
+import {validateHeroSignature} from './hero-signature.js';
 const specs=Object.freeze({
  power:[1.12,1,1.3],shieldRate:[.4,0,.6],frontShieldRate:[.16,0,.25],tankShieldRate:[.2,0,.25],
  healRate:[.52,0,.75],allyShieldRate:[0,0,.35],pierceRate:[.4,0,.5],splashRate:[.25,0,.35],
@@ -22,6 +23,7 @@ export function validateHeroAbility(hero){
   if(!effects.has(active.effect)||typeof active.name!=='string'||!active.name)throw Error('Invalid active ability');
   for(const key of Object.keys(active)){
    if(['name','effect'].includes(key))continue;
+   if(key==='signature'){validateHeroSignature(active.signature,hero.role);continue;}
    if(key==='delay'||key==='supportHybrid'||key==='singleSelfShield'){if(typeof active[key]!=='boolean')throw Error('Invalid ability flag: '+key);}
    else abilityValue(active,key);
    const allowed=specific[key];if(allowed&&!(Array.isArray(allowed)?allowed:[allowed]).includes(active.effect))throw Error('Parameter incompatible with effect: '+key);

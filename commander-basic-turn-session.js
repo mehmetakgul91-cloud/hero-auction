@@ -1,4 +1,5 @@
-import {isHeroSpecialTurn} from './public/hero-action-clock.js';
+import {isHeroSpecialTurn,heroActionMetadata} from './public/hero-action-clock.js';
+import {applyHeroSignature} from './public/hero-signature.js';
 import {applyServerStunSkip} from './commander-live-combat.js';
 import {expireCommanderStun} from './commander-stun-status.js';
 // Experimental server-owned cursor. Does not change legacy precomputed battles.
@@ -38,6 +39,7 @@ export function stepBasicTurn(session){
  if(!next)throw Error('No scheduled hero action');
  const actor=session.combat.teams[next.side].find(u=>u.id===next.actorId);
  const allies=session.combat.teams[next.side];
+ const specialTurn=isHeroSpecialTurn(actor,next.round);
  const heal=session.specialHealing&&isHeroSpecialTurn(actor,next.round)&&resolveSpecialHealing(actor,allies)!==null;
  const splash=session.energySplash&&isHeroSpecialTurn(actor,next.round)&&actor.role==='energy'&&!actor.active&&(!actor.passive||(session.thornsPassive&&actor.passive.effect==='thorns')||(session.roundPassives&&['guard','resist','focus','evasion','momentum','regen','rage'].includes(actor.passive.effect)))&&!heal;
  const special=session.shieldDrain&&isHeroSpecialTurn(actor,next.round)&&['shield','drain'].includes(actor.active?.effect)&&(!actor.passive||(session.thornsPassive&&actor.passive.effect==='thorns')||(session.roundPassives&&['guard','resist','focus','evasion','momentum','regen','rage'].includes(actor.passive.effect)));
@@ -54,6 +56,14 @@ export function stepBasicTurn(session){
  const damaged=(result.events||[result.event]).some(event=>event?.actor===next.actorId&&(['normal','special'].includes(event.damageType)||event.action==='attack'));
  if(damaged)consumeCommanderFocus(completedActor);
  expireCommanderFocus(session.combat.teams,next.round);expireCommanderStun(session.combat.teams,next.round);
+ // Signature: one small extra effect, committed with the same special action.
+ const actionEvents=(result.events||[result.event]).filter(Boolean);
+ if(specialTurn&&completedActor.hp>0&&completedActor.active?.signature&&!session.combat.finished&&!actionEvents.some(event=>event.action==='stun-skip')){
+  const target=actionEvents.find(event=>event.actor===next.actorId&&['special','normal'].includes(event.damageType)&&event.action!=='splash')?.target;
+  const signatureEvents=applyHeroSignature({actor:completedActor,allies:session.combat.teams[next.side],enemies:session.combat.teams[1-next.side],targetId:target,round:next.round,side:next.side});
+  for(const event of signatureEvents){Object.assign(event,heroActionMetadata(completedActor,next.round,true));event.version=session.combat.version;session.combat.events.push(event);}
+  if(signatureEvents.length){if(!result.events)result.events=actionEvents;result.events.push(...signatureEvents);}
+ }
  const primary=(result.events||[result.event]).find(event=>event?.damageType==='special'&&event.actor===next.actorId&&event.action!=='splash');
  const delay=primary?applyHeroDelay({teams:session.combat.teams,order:session.order,cursor:session.cursor,round:next.round,side:next.side,actorId:next.actorId,targetId:primary.target,special:true}):null;
  if(delay){

@@ -35,6 +35,21 @@ const templates=Object.freeze({
  rage:['Tur başında can %50 altındaysa bir kez saldırı +%{0}; iyileşse de kalır; sersemken tetiklenmez','Once at round start below 50% health: attack +{0}%; persists after healing; cannot trigger while stunned'],
  regen:['Her tur başında şifa: azami can × %{0}; eksik canla sınırlı; sersemken tetiklenmez','Restores {0}% of max health at each round start; capped by missing health; cannot trigger while stunned'],
  thorns:['Vuruş sonrası kendine kalkan: savunma × %{0}','After attacking, gains a self shield for {0}% of defense'],
+ signature:['İmza: ','Signature: '],
+ sigSelfShield:['kendine savunması × %{0} kalkan','self shield equal to {0}% of own defense'],
+ sigAllyShield:['can oranı en düşük müttefike savunması × %{0} kalkan','shields the ally with the lowest health ratio for {0}% of own defense'],
+ sigFrontShield:['diğer ön saf müttefiklerine savunması × %{0} kalkan','shields other front-row allies for {0}% of own defense'],
+ sigSelfHeal:['kendine azami canının %{0} kadar şifa','heals self for {0}% of own max health'],
+ sigAllyHeal:['en yaralı müttefike saldırısı × %{0} şifa','heals the most injured ally for {0}% of own attack'],
+ sigTeamHeal:['yaralı her müttefike kendi azami canının %{0} kadar şifa','heals each injured ally for {0}% of their max health'],
+ sigTargetSunder:['vurduğu hedefin savunması −%{0}, kalıcı','the hit target’s defense −{0}%, permanent'],
+ sigTargetWeaken:['vurduğu hedefin saldırısı −%{0}, kalıcı','the hit target’s attack −{0}%, permanent'],
+ sigFrontSunder:['ön saftaki her düşmanın savunması −%{0}, kalıcı','each front-row enemy’s defense −{0}%, permanent'],
+ sigAllWeaken:['her düşmanın saldırısı −%{0}, kalıcı','every enemy’s attack −{0}%, permanent'],
+ sigStrongestWeaken:['saldırısı en yüksek düşmanın saldırısı −%{0}, kalıcı','the highest-attack enemy’s attack −{0}%, permanent'],
+ sigWeakestSunder:['can oranı en düşük düşmanın savunması −%{0}, kalıcı','the lowest-health-ratio enemy’s defense −{0}%, permanent'],
+ sigSelfHaste:['kendi hızı +{0} (tavan 150)','own speed +{0} (cap 150)'],
+ sigTeamHaste:['her müttefikin hızı +{0} (tavan 150)','every ally’s speed +{0} (cap 150)'],
  unknown:['Etki belirtilmemiş','Effect not specified']
 });
 // Only gameplay cards opt into compact copy. The Heroes list and detail dialog
@@ -129,7 +144,21 @@ const compactTemplates=Object.freeze({
  "thorns": [
   "Vuruş sonrası kendine savunma × %{0} kalkan",
   "After attacking: self shield equal to {0}% of defense"
- ]
+ ],
+ sigSelfShield:['kendine SAV × %{0} kalkan','self shield: DEF × {0}%'],
+ sigAllyShield:['zayıf müttefike SAV × %{0} kalkan','weakest ally: DEF × {0}% shield'],
+ sigFrontShield:['ön saf müttefiklere SAV × %{0} kalkan','front-row allies: DEF × {0}% shield'],
+ sigSelfHeal:['kendine azami can × %{0} şifa','self heal: max HP × {0}%'],
+ sigAllyHeal:['en yaralı müttefike SAL × %{0} şifa','most injured ally: ATK × {0}% healing'],
+ sigTeamHeal:['yaralılara azami can × %{0} şifa','injured allies: max HP × {0}% healing'],
+ sigTargetSunder:['hedef SAV −%{0}','target DEF −{0}%'],
+ sigTargetWeaken:['hedef SAL −%{0}','target ATK −{0}%'],
+ sigFrontSunder:['ön saf düşman SAV −%{0}','front-row enemies DEF −{0}%'],
+ sigAllWeaken:['tüm düşman SAL −%{0}','all enemies ATK −{0}%'],
+ sigStrongestWeaken:['en güçlü düşman SAL −%{0}','strongest enemy ATK −{0}%'],
+ sigWeakestSunder:['en yaralı düşman SAV −%{0}','most injured enemy DEF −{0}%'],
+ sigSelfHaste:['kendi hızı +{0} (tavan 150)','own speed +{0} (cap 150)'],
+ sigTeamHaste:['takım hızı +{0} (tavan 150)','team speed +{0} (cap 150)']
 });
 const number=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:2});
 const enNumber=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
@@ -166,7 +195,15 @@ export function abilityImpact(ability,{english=false,compact=false}={}){
   case 'headshot':text=make('headshot');break;
   default:return make('unknown');
  }
- return make('cadence')+text;
+ return make('cadence')+text+signatureImpact(ability.signature,make);
+}
+const signatureKeys=Object.freeze({selfShield:'sigSelfShield',allyShield:'sigAllyShield',frontShield:'sigFrontShield',selfHeal:'sigSelfHeal',allyHeal:'sigAllyHeal',teamHeal:'sigTeamHeal',targetSunder:'sigTargetSunder',targetWeaken:'sigTargetWeaken',frontSunder:'sigFrontSunder',allWeaken:'sigAllWeaken',strongestWeaken:'sigStrongestWeaken',weakestSunder:'sigWeakestSunder',selfHaste:'sigSelfHaste',teamHaste:'sigTeamHaste'});
+// The signature is the hero's own extra effect on the same special action.
+function signatureImpact(signature,make){
+ const key=signatureKeys[signature?.kind];
+ if(!key||!Number.isFinite(signature.value))return '';
+ const amount=['selfHaste','teamHaste'].includes(signature.kind)?signature.value:Math.round(signature.value*1000)/10;
+ return '; '+make('signature')+make(key,amount);
 }
 const escapeRegex=text=>text.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const translationPatterns=[...Object.values(templates),...Object.values(compactTemplates)].map(([tr,en])=>{

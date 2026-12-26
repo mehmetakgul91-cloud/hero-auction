@@ -22,6 +22,7 @@ import {applyTeamBonds} from './public/team-bonds.js';
 import {calculateHeroRawDamage} from './battle-damage-formula.js';
 import {calculateSplashRawDamage,resolveSpecialHealing} from './battle-special-formulas.js';
 import {abilityValue} from './public/hero-ability-rules.js';
+import {applyHeroSignature} from './public/hero-signature.js';
 import {applyHeroDelay,finishHeroDelay} from './battle-delay.js';
 import {applyCommanderSupport} from './arena-commanders.js';
 import {battleOutcome} from './battle-result.js';
@@ -165,6 +166,7 @@ export function simulateBattle(cardsA,cardsB,{seed='hero-auction',maxRounds=15,r
           recipient.hp+=heal;unit.healing+=heal;completeHeroAction(unit,round);
           if(heal>0)record({round,side,actor:unit.id,action:'heal',target:recipient.id,value:heal,...heroActionMetadata(unit,round,true)});
           if(shield>0){recipient.shield+=shield;record({round,side,actor:unit.id,action:'shield',target:recipient.id,value:shield,...heroActionMetadata(unit,round,true)});}
+          for(const event of applyHeroSignature({actor:unit,allies,enemies,round,side}))record({...event,...heroActionMetadata(unit,round,true)});
           unit.lastActionRound=round;finishHeroDelay(unit,round);
           continue;
         }
@@ -197,6 +199,7 @@ export function simulateBattle(cardsA,cardsB,{seed='hero-auction',maxRounds=15,r
       if(unit.passive?.effect==='thorns'&&unit.hp>0)unit.shield+=Math.floor(unit.defense*unit.passive.value);
       if(unit.role==='tank'&&special&&!skill?.singleSelfShield)unit.shield+=Math.round(unit.defense*abilityValue(skill,'tankShieldRate'));
       consumeCommanderWeaken(unit);consumeCommanderHunt(unit);completeHeroAction(unit,round);finishHeroDelay(unit,round);consumeCommanderFocus(unit);expireCommanderFocus(teams,round);expireCommanderHunt(teams);
+      if(special&&skill?.signature&&unit.hp>0&&enemies.some(x=>x.hp>0))record(...applyHeroSignature({actor:unit,allies,enemies,targetId:target.id,round,side}));
       if(skill?.delay){const delayed=applyHeroDelay({teams,order,cursor:cursor+1,round,side,actorId:unit.id,targetId:target.id,special:true});if(delayed)record(delayed);}
       // The final event represents the completed atomic hero action, including
       // role/passive shield gains which do not have separate animation events.

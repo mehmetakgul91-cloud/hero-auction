@@ -11,13 +11,16 @@ import {createLiveCommanderAbilities} from '../commander-live-abilities.js';
 import {createLiveCommanderCombat} from '../commander-live-combat.js';
 import {createBasicTurnSession,stepBasicTurn} from '../commander-basic-turn-session.js';
 import {calculateHeroRawDamage} from '../battle-damage-formula.js';
+import {abilityImpact} from '../public/hero-ability-text.js';
 const flags={parity:true,specialHealing:true,energySplash:true,shieldDrain:true,statSpecial:true,executeSpecial:true,thornsPassive:true,roundPassives:true,damageSpecial:true};
-function fixture(hero,{injuredAlly=false,speed=1000}={}){
+// The hero's main special, without its separate signature effect.
+const mainKit=({signature,...active})=>active;
+function fixture(hero,{injuredAlly=false,speed=1000,signature=false,actorHp=null}={}){
  const ids=[hero.id,...battleRoster.filter(h=>h.id!==hero.id).slice(0,4).map(h=>h.id)];
  const cards=ids.map(id=>({id,power:75,lane:'front'}));
  const teams=prepareLiveArenaTeams(cards,cards,{cardAdapter:'auction'});
  for(let side=0;side<2;side++)for(let i=0;i<5;i++)Object.assign(teams[side][i],{id:side===0&&i===0?hero.id:`fixture-${side}-${i}`,position:i,lane:'front',attack:100,defense:100,hp:1000,maxHp:1000,shield:0,speed:1,active:null,passive:null});
- Object.assign(teams[0][0],{role:hero.role,active:hero.active,passive:hero.passive,speed,hp:hero.active.effect==='drain'||hero.active.effect==='heal'?500:1000});
+ Object.assign(teams[0][0],{role:hero.role,active:signature?hero.active:mainKit(hero.active),passive:hero.passive,speed,hp:actorHp??(hero.active.effect==='drain'||hero.active.effect==='heal'?500:1000)});
  if(injuredAlly)teams[0][1].hp=500;
  if(hero.active.effect==='execute')for(const enemy of teams[1])enemy.hp=100;
  const combat=createLiveCommanderCombat({teams,round:3,commanders:[{commanderId:'attack'},{commanderId:'defense'}],abilities:createLiveCommanderAbilities({matchKey:'roster-regression'})});
@@ -77,6 +80,53 @@ for(const hero of battleRoster){
   }
  });
 }
+// Every hero's signature rides on its own special action in the live engine.
+// The main action is deterministic apart from critical damage, so a run
+// without the signature gives the state that the signature then changes.
+const team=combat=>combat.teams;
+for(const hero of battleRoster)test(`${hero.name}: signature ${hero.active.signature.kind} is applied with the special action`,()=>{
+ const {kind,value}=hero.active.signature;
+ const options={injuredAlly:true,actorHp:600};
+ const plain=fixture(hero,options),full=fixture(hero,{...options,signature:true});
+ const events=full.events.filter(e=>e.signature===kind);
+ assert.equal(plain.events.filter(e=>e.signature).length,0);
+ assert.ok(events.length>0,`${hero.name}: no signature event`);
+ for(const e of events)assert.equal(e.version,full.combat.version);
+ const [allies,enemies]=team(full.combat),[plainAllies,plainEnemies]=team(plain.combat);
+ const byId=(units,id)=>units.find(u=>u.id===id);
+ const targets=events.map(e=>e.target);
+ if(['selfShield','allyShield','frontShield'].includes(kind)){
+  for(const e of events){assert.equal(e.action,'shield');assert.equal(e.value,Math.max(1,Math.round(100*value)));assert.equal(byId(allies,e.target).shield-byId(plainAllies,e.target).shield,e.value);}
+  if(kind==='selfShield')assert.deepEqual(targets,[hero.id]);
+  if(kind==='allyShield')assert.deepEqual(targets,[allies[1].id]);
+  if(kind==='frontShield')assert.equal(targets.length,4);
+ }else if(['selfHeal','allyHeal','teamHeal'].includes(kind)){
+  for(const e of events){assert.equal(e.action,'heal');assert.equal(byId(allies,e.target).hp-byId(plainAllies,e.target).hp,e.value);}
+  if(kind==='selfHeal')assert.deepEqual(events.map(e=>[e.target,e.value]),[[hero.id,Math.min(1000-byId(plainAllies,hero.id).hp,Math.floor(1000*value))]]);
+  if(kind==='allyHeal'){const ally=plainAllies.filter(u=>u.id!==hero.id&&u.hp<u.maxHp).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp)[0];assert.deepEqual(targets,[ally.id]);assert.equal(events[0].value,Math.min(1000-ally.hp,Math.round(100*value)));}
+  if(kind==='teamHeal')assert.deepEqual([...targets].sort(),plainAllies.filter(u=>u.hp>0&&u.hp<u.maxHp).map(u=>u.id).sort());
+ }else if(['targetSunder','frontSunder','weakestSunder'].includes(kind)){
+  for(const e of events){assert.equal(e.action,'armor-break');assert.equal(byId(enemies,e.target).defense,Math.max(5,Math.floor(byId(plainEnemies,e.target).defense*(1-value))));}
+  if(kind==='targetSunder')assert.deepEqual(targets,[full.events.find(e=>e.damageType==='special').target]);
+  if(kind==='frontSunder')assert.equal(targets.length,plainEnemies.filter(u=>u.hp>0).length);
+  if(kind==='weakestSunder')assert.equal(targets.length,1);
+ }else if(['targetWeaken','allWeaken','strongestWeaken'].includes(kind)){
+  for(const e of events){assert.equal(e.action,'weaken');assert.equal(byId(enemies,e.target).attack,Math.max(5,Math.floor(byId(plainEnemies,e.target).attack*(1-value))));}
+  if(kind==='targetWeaken')assert.deepEqual(targets,[full.events.find(e=>e.damageType==='special').target]);
+  if(kind==='allWeaken')assert.equal(targets.length,plainEnemies.filter(u=>u.hp>0).length);
+  if(kind==='strongestWeaken'){const top=Math.max(...plainEnemies.filter(u=>u.hp>0).map(u=>u.attack));assert.equal(byId(plainEnemies,targets[0]).attack,top);}
+ }else if(['selfHaste','teamHaste'].includes(kind)){
+  for(const e of events){assert.equal(e.action,'haste');const before=byId(plainAllies,e.target).speed;assert.equal(byId(allies,e.target).speed,Math.max(before,Math.min(150,before+value)));assert.equal(e.value,byId(allies,e.target).speed-before);}
+  assert.equal(targets.length,kind==='selfHaste'?1:5);
+ }else assert.fail('unknown signature '+kind);
+});
+test('no two heroes share the same main special and signature',()=>{
+ const variant=a=>a.supportHybrid?'hybrid':a.effect+(a.delay?'-delay':'');
+ const keys=battleRoster.map(h=>variant(h.active)+'/'+h.active.signature.kind);
+ assert.equal(new Set(keys).size,battleRoster.length);
+ const texts=battleRoster.map(h=>abilityImpact(h.active));
+ assert.equal(new Set(texts).size,battleRoster.length);
+});
 for(const id of ['original:15','original:expansion-31'])test(`${id}: hybrid support heals and shields same injured ally without attack`,()=>{
  const hero=battleRoster.find(h=>h.id===id);const {combat,events}=fixture(hero,{injuredAlly:true});
  const expected=expectedById.get(id);
@@ -135,6 +185,10 @@ test('bot haste cannot lower boosted speed and reports actual zero gain',()=>{
  assert.ok(events.length>0);assert.ok(result.teams[0][2].speed>=initial);assert.ok(events.every(e=>e.value===0));
 });
 
+test('support signatures cannot depend on an enemy target their heal does not have',()=>{
+ const hero=structuredClone(battleRoster.find(h=>h.name==='Fener Şifacısı'));hero.active.signature={kind:'targetSunder',value:.05};
+ assert.throws(()=>validateHeroAbility(hero),/Target signature/);
+});
 test('trusted ability validation rejects malformed and incompatible explicit parameters',()=>{
- for(const bad of [{pierceRate:1},{shieldRate:'0.4'},{shieldRate:null},{splashRate:.3},{supportHybrid:true},{unknown:1}]){const hero=structuredClone(battleRoster.find(h=>h.name==='Demir Sur'));Object.assign(hero.active,bad);assert.throws(()=>validateHeroAbility(hero));}
+ for(const bad of [{pierceRate:1},{shieldRate:'0.4'},{shieldRate:null},{splashRate:.3},{supportHybrid:true},{unknown:1},{signature:{kind:'forged',value:.1}},{signature:{kind:'selfShield',value:.9}},{signature:{kind:'selfHaste',value:2.5}},{signature:{kind:'selfShield',value:.1,extra:1}},{signature:null}]){const hero=structuredClone(battleRoster.find(h=>h.name==='Demir Sur'));Object.assign(hero.active,bad);assert.throws(()=>validateHeroAbility(hero));}
 });
