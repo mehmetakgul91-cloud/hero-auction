@@ -1,10 +1,12 @@
-// Combat samples. Blade, dagger, hammer, arrow and critical takes are layered
-// from Kenney's CC0 recordings (see audio/sfx/CREDITS.md); the rest are original.
+// Combat samples. Weapon, spell, heal, shield and cast takes are layered from
+// recorded CC0 packs (see audio/sfx/CREDITS.md); charge, fall, finale and
+// victory are the game's own.
 // Every caller passes its own mute/visibility rule; sound never affects timing.
-const SAMPLES=Object.freeze({blade:3,dagger:3,hammer:3,arrow:2,magic:2,lightning:1,light:1,heal:1,shield:1,critical:2,charge:1,fall:1,finale:1,victory:1});
+const SAMPLES=Object.freeze({blade:3,dagger:3,hammer:3,arrow:2,magic:3,lightning:2,light:2,heal:2,shield:2,critical:2,cast:3,charge:1,fall:1,finale:1,victory:1});
 export const ARENA_SOUND_IDS=Object.freeze(Object.keys(SAMPLES));
 export const ARENA_SOUND_FILES=Object.freeze(ARENA_SOUND_IDS.flatMap(id=>Array.from({length:SAMPLES[id]},(_,i)=>id+'-'+(i+1)+'.mp3')));
 // How hard each kind of blow lands: drives the body thump and the crack.
+const SPELLS=new Set(['magic','lightning','light']);
 export const IMPACT_WEIGHT=Object.freeze({hammer:1,blade:.78,lightning:.7,critical:1,dagger:.55,magic:.5,light:.45,arrow:.45});
 // Where the first real sound in a take begins (seconds). The takes open with
 // 30-70 ms of near-silence; played from 0 at contact, the hit lands late.
@@ -79,6 +81,12 @@ export function createArenaSfx({canPlay=()=>true,Context=globalThis.AudioContext
   if(critical||special)play('critical');
   return played;
  }
+ // The swell as a spell leaves the caster; the impact take follows at contact.
+ // Only when the bolt travels long enough for the swell to finish first.
+ function cast(kind,{arrival=0,special=false}={}){
+  if(!SPELLS.has(kind)||!(arrival>=400))return false;
+  return play('cast',{pitch:special?.9:1});
+ }
  function silence(){for(const source of active){try{source.stop();}catch{}}active.clear();if(ctx?.state==='running')void ctx.suspend().catch(()=>{});}
- return {unlock,play,impact,hit,silence};
+ return {unlock,play,impact,hit,cast,silence};
 }

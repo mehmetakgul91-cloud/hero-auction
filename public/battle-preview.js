@@ -588,6 +588,7 @@ function animateMove(e,onContact){
    onContact:()=>{strikeSound();if(Number(e.thorns?.value)>0)arenaStage.note(actor,(document.documentElement.lang==='en'?'THORNS −':'DİKEN −')+e.thorns.value);if(!heal&&!shield)onContact?.();}});
   if(timing){
    if(heal||shield)onContact?.();
+   if(!splash)arenaSfx.cast(signature,{arrival:timing.arrival,special});
    if(special&&timing.arrival>0&&!String(e.action).startsWith('passive')){
     showSpecialBanner({arena:$('battle-arena'),effects:combatEffects,side,heroName:actor.querySelector('.arena-hero-label')?.textContent||'',skillName:specialSkillName(hero.id,side),ms:timing.arrival});
     arenaSfx.play('charge');
@@ -601,6 +602,7 @@ function animateMove(e,onContact){
  const onImpact=()=>{if(amount)floatingArenaEffect(target,'arena-floating-damage'+(!heal&&!shield?' contact-synced':'')+(heal?' healing':shield?' shielding':e.critical?' critical':'')+(splash?' area-hit':''),amount);strikeSound();onContact?.();};
  const timing=heroAttacks.play({actor,target,hero,kind,special,splash,time,reducedMotion,onImpact:heal||shield?undefined:onImpact,castKey});
  if(heal||shield)onImpact();
+ else if(!splash&&!reducedMotion)arenaSfx.cast(signature,{arrival:timing?.arrival,special});
  const settled=actor.classList.contains('dead')||target?.classList.contains('dead');
  if(target&&!heal&&!shield){
   if(!splash&&!settled&&!reducedMotion&&timing?.arrival>0){
