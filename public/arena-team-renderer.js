@@ -2,6 +2,7 @@ import {mountArenaSilhouette} from './arena-silhouettes.js';
 import {arcaneSurgePresentation} from './arcane-surge-presentation.js';
 import {heroHealthMeter} from './hero-health-meter.js';
 import {applyHeroRarity} from './hero-rarity.js';
+import {clampStars,SERIES_STAR_BONUS} from './series-rules.js';
 // Shield is always taken from the server snapshot, never inferred from damage text.
 // Uncapped shields use HP as a visual reference, not as a gameplay maximum.
 export function arenaShieldMeter(unit){
@@ -10,6 +11,11 @@ export function arenaShieldMeter(unit){
  const reference=capped?unit.shieldCap:Math.max(1,Number.isFinite(Number(unit.maxHp))?Number(unit.maxHp):0,current);
  return {current,reference,percent:reference>0?Math.min(100,100*current/reference):0,
   label:unit.shieldKnown===false?'Kalkan bilgisi bekleniyor':'Kalkan '+current+(capped?' / '+reference:' · ölçek: '+reference+' can')};
+}
+export function arenaStarDescription(stars,english=false){
+ const count=clampStars(stars),percent=Math.round(SERIES_STAR_BONUS*100*count);
+ if(!count)return '';
+ return english?count+(count===1?' star':' stars')+' · +'+percent+'% all stats':count+' yıldız · tüm değerler +%'+percent;
 }
 // Keep decoded portraits and running animations alive between server snapshots.
 // Each team owns its cards: the same hero ID can exist on both sides.
@@ -37,8 +43,9 @@ export function createArenaTeamRenderer({document,loadArt,onDefeated=()=>{}}){
     const lastStandBadge=document.createElement('span');lastStandBadge.className='arena-last-stand-status';lastStandBadge.hidden=true;
     const huntBadge=document.createElement('span');huntBadge.className='arena-hunt-status';huntBadge.hidden=true;
     const surgeBadge=document.createElement('span');surgeBadge.className='arena-surge-status';surgeBadge.hidden=true;
-    card.append(portrait,label,bar,shieldBar,stunBadge,lastStandBadge,huntBadge,surgeBadge);parent.append(card);
-    entry={card,portrait,bar,fill,shieldBar,shieldFill,stunBadge,lastStandBadge,huntBadge,surgeBadge,name:unit.name,hp:unit.hp};cards.set(unit.id,entry);
+    const starBadge=document.createElement('span');starBadge.className='arena-star-badge';starBadge.hidden=true;starBadge.setAttribute('role','img');
+    card.append(portrait,label,bar,shieldBar,stunBadge,lastStandBadge,huntBadge,surgeBadge,starBadge);parent.append(card);
+    entry={card,portrait,bar,fill,shieldBar,shieldFill,stunBadge,lastStandBadge,huntBadge,surgeBadge,starBadge,name:unit.name,hp:unit.hp};cards.set(unit.id,entry);
     mountArenaSilhouette({document,unit,card,portrait,fallback,side}).then(loaded=>loaded?null:loadArt(unit)).then(url=>{
      if(!url||!portrait.isConnected)return;
      const image=document.createElement('img');image.className='arena-portrait-image';image.alt=unit.name;image.decoding='async';
@@ -46,7 +53,7 @@ export function createArenaTeamRenderer({document,loadArt,onDefeated=()=>{}}){
      image.src=url;
     }).catch(()=>{});
    }
-   const {card,portrait,bar,fill,shieldBar,shieldFill,stunBadge,lastStandBadge,huntBadge,surgeBadge}=entry,lane=unit.lane==='front'?'front':'back',laneIndex=laneIndices[lane]++;
+   const {card,portrait,bar,fill,shieldBar,shieldFill,stunBadge,lastStandBadge,huntBadge,surgeBadge,starBadge}=entry,lane=unit.lane==='front'?'front':'back',laneIndex=laneIndices[lane]++;
    if(parent.children[index]!==card)parent.insertBefore(card,parent.children[index]||null);
    card.classList.toggle('frontline',lane==='front');card.classList.toggle('backline',lane==='back');card.classList.toggle('dead',unit.hp<=0);
    card.classList.toggle('cast',flash?.action!=='stun-skip'&&flash?.actorId===unit.id);card.classList.toggle('hit',flash?.action!=='stun-skip'&&flash?.targetId===unit.id);
@@ -54,7 +61,13 @@ export function createArenaTeamRenderer({document,loadArt,onDefeated=()=>{}}){
    card.style.gridColumn=lane==='front'?(side?'1':'2'):(side?'2':'1');card.style.gridRow=String(laneRows[lane][laneIndex]);card.style.setProperty('--arena-fitted-row',String(fittedRows[lane][laneIndex]));
    const rarityLabel=applyHeroRarity(document,portrait,unit);
    card.title=unit.name+' · '+rarityLabel+' · '+roleNames[unit.role]+(unit.hp<=0?(document.documentElement?.lang==='en'?' · Defeated':' · Yenildi'):'')+' · Can '+unit.hp+'/'+unit.maxHp;
-   portrait.setAttribute('aria-label',unit.name+' · '+rarityLabel+' · '+roleNames[unit.role]+(unit.hp<=0?(document.documentElement?.lang==='en'?' · Defeated':' · Yenildi'):''));bar.setAttribute('aria-label','Can '+unit.hp+' / '+unit.maxHp);
+   const starText=arenaStarDescription(unit.stars,document.documentElement?.lang==='en');
+   portrait.setAttribute('aria-label',unit.name+' · '+rarityLabel+' · '+roleNames[unit.role]+(starText?' · '+starText:'')+(unit.hp<=0?(document.documentElement?.lang==='en'?' · Defeated':' · Yenildi'):''));bar.setAttribute('aria-label','Can '+unit.hp+' / '+unit.maxHp);
+   // Series stars (won between battles) sit above the hero's head, for both sides.
+   const stars=clampStars(unit.stars),starDescription=starText;
+   starBadge.hidden=!stars;card.classList.toggle('starred',stars>0);
+   if(stars){card.dataset.stars=String(stars);starBadge.dataset.stars=String(stars);starBadge.textContent='★'.repeat(stars);starBadge.title=starDescription;starBadge.setAttribute('aria-label',starDescription);card.title+=' · '+starDescription;}
+   else{delete card.dataset.stars;delete starBadge.dataset.stars;starBadge.textContent='';}
    const health=heroHealthMeter(unit);
    fill.style.width=health.percent+'%';bar.style.setProperty('--hp-trail',health.percent+'%');bar.classList.toggle('low-health',health.low);
    const shield=arenaShieldMeter(unit);
