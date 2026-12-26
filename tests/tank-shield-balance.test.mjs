@@ -33,17 +33,19 @@ function cast(active,lane,defense){
  return stepParityShieldDrain(combat,{side:0,actorId:actor.id});
 }
 
+// The tank's own shield split, without its separate signature effect.
+const mainKit=({signature,...active})=>active;
 for(const [name,self,front] of rates){
  const hero=battleRoster.find(kit=>kit.name===name);
  for(const lane of ['front','back']) for(const defense of [1,37,100,145]){
   test(name+' casts in '+lane+' with '+defense+' defense',()=>{
-   const result=cast(hero.active,lane,defense);
+   const result=cast(mainKit(hero.active),lane,defense);
    const ownAmount=Math.round(defense*self/100),allyAmount=Math.max(1,Math.round(defense*front/100));
    assert.deepEqual(result.teams[0].map(unit=>unit.shield),[ownAmount,allyAmount,allyAmount,0,0]);
    const shields=result.events.filter(e=>['shield','tank-front-shield','tank-self-shield'].includes(e.action));
    assert.deepEqual(shields.map(e=>[e.target,e.value]),[['caster',ownAmount],['other-tank',allyAmount],['fighter',allyAmount]]);
    for(const compact of [true,false]) for(const english of [true,false]){
-    const description=abilityImpact(hero.active,{compact,english});
+    const description=abilityImpact(mainKit(hero.active),{compact,english});
     assert.deepEqual(description.match(/\d+/g).map(Number),[3,self,front]);
    }
   });
