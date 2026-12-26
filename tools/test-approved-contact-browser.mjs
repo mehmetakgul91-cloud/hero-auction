@@ -15,12 +15,15 @@ try{
  const fixture={...simulateRosterBattle(cards,cards,{seed:'approved-v2-contact'}),live:true,log:[]};
  for(const width of [390,1440]){
   const context=await browser.newContext({viewport:{width,height:900}}),page=await context.newPage(),errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('pageerror',e.message)});
-  await page.route('**/*',async r=>{const u=new URL(r.request().url());if(u.origin!=='http://127.0.0.1:3127')return r.abort();if(u.pathname==='/api/battle-preview')return r.fulfill({json:fixture});return r.continue()});
+  await page.route('**/*',async r=>{const u=new URL(r.request().url());if(u.origin!=='http://127.0.0.1:3127')return r.abort();
+   // This suite checks the card fallback's contact timing; without arena art the canvas stage stays off.
+   if(u.pathname.startsWith('/images/arena-themes/'))return r.abort();if(u.pathname==='/api/battle-preview')return r.fulfill({json:fixture});return r.continue()});
   // Install before modules capture setTimeout/requestAnimationFrame references.
   await page.clock.install({time:new Date('2026-10-29T00:00:00Z')});
   await page.goto('http://127.0.0.1:3127/battle-preview.html?room=arena');await page.waitForSelector('#team-a .hero');
   await page.waitForFunction(()=>[...document.querySelectorAll('#team-a .arena-portrait,#team-b .arena-portrait')].every(p=>p.querySelector('.arena-silhouette-body')||p.querySelector('img.arena-portrait-image')?.naturalWidth>0),{},{timeout:30000});
   await page.clock.pauseAt(new Date('2026-10-29T00:01:00Z'));
+  assert.equal(await page.evaluate(()=>window.heroArenaStage?.active),false,'card fallback must be active for DOM contact checks');
   const stateBefore=await page.evaluate(()=>JSON.stringify(window.heroArenaTeams));
   const sampleCSS=(elapsed,labelAge)=>page.evaluate(({elapsed,labelAge})=>{for(const n of document.querySelectorAll('.hero,.hero-fx,.arena-floating-damage'))for(const a of n.getAnimations()){a.pause();a.currentTime=n.classList.contains('arena-floating-damage')?labelAge:elapsed;}},{elapsed,labelAge});
   const emit=(extra={})=>page.evaluate(extra=>window.dispatchEvent(new CustomEvent('heroarena:experimental-move',{detail:{event:{side:0,version:1,actor:'original:14',target:'original:01',action:'attack',damageType:'normal',value:164,...extra}}})),extra);
