@@ -109,7 +109,9 @@ async function verifyAuctionContent(page,teamSize){
  const width=page.viewportSize().width;
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'no horizontal page overflow');
  if(width===390&&teamSize===5)for(const side of [0,1]){
-  const last=await documentBox(page,`#player${side} .side-hero:last-child`);assert.ok(last.y+last.height<=page.viewportSize().height+1,'all ten acquired cards fit 390x844 without scrolling');
+  const last=await documentBox(page,`#player${side} .side-hero:last-child`);
+  const layout=last.y+last.height<=page.viewportSize().height+1?null:await page.evaluate(()=>Object.fromEntries(['.auction-main','.auction-hero','.auction-card-details','.bond-offer','#player0','#player1','#player0 .bond-chips','#player1 .bond-chips','#player0 .auction-player-heading'].map(s=>{const n=document.querySelector(s);if(!n)return [s,null];const r=n.getBoundingClientRect();return [s,{y:Math.round(r.y+scrollY),h:Math.round(r.height)}];})));
+  assert.ok(!layout,'all ten acquired cards fit 390x844 without scrolling; last card bottom '+Math.round(last.y+last.height)+' '+JSON.stringify(layout));
  }
  for(const selector of ['#auction-active','#auction-passive','#auction-lane-bonuses']){
   assert.equal(await visible(page,selector),true,selector+' remains visible without a disclosure click');
