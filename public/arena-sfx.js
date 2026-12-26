@@ -73,7 +73,8 @@ export function createArenaSfx({canPlay=()=>true,Context=globalThis.AudioContext
  }
  // One call per landed blow: the take, its impact layer and the critical sting.
  function hit(kind,{special=false,critical=false}={}){
-  const played=play(kind,{pitch:special?.88:1});impact(kind,{strong:special,critical});
+  // Recorded takes only: the code-built thump made blows sound synthetic.
+  const played=play(kind,{pitch:special?.88:1});
   if(critical||special)play('critical');
   return played;
  }
