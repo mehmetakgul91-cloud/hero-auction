@@ -6,6 +6,7 @@ import {primaryAction,snapshotChanges} from './arena-3d-timeline.js';
 import {SoftwareArenaRenderer} from './arena-3d-software.js';
 import {heroCombatPresentation,stationaryArenaAction} from './hero-combat-presentation.js';
 import {arenaRigState} from './arena-3d-rig.js';
+import {replayMotion,turnToward} from './arena-visual-motion.js';
 
 const ease=t=>t*t*(3-2*t),clamp=T.MathUtils.clamp;
 // Procedural marble: soft clouding plus thin warped veins, no image download.
@@ -94,7 +95,7 @@ export class Arena3dScene{
    const model=createHeroModel(hero,side);model.base.copy(homePosition(side,index));model.root.position.copy(model.base);model.root.rotation.y=model.baseRotation;
    this.scene.add(model.root);this.models.set(model.key,model);
    const label=document.createElement('div');label.className='hero-label'+(side?' red':'');
-   const name=document.createElement('span');name.textContent=hero.name.split(' ')[0];const track=document.createElement('div');track.className='health-track';const fill=document.createElement('i');fill.className='health-fill';track.append(fill);label.append(name,track);this.labelLayer.append(label);model.label=label;model.fill=fill;
+   const name=document.createElement('span');name.textContent=hero.name.split(' ')[0];const track=document.createElement('div');track.className='health-track';const fill=document.createElement('i');fill.className='health-fill';track.append(fill);label.append(name,track);this.labelLayer.append(label);model.label=label;model.nameLabel=name;model.fill=fill;
   }));
   this.teams=teams;this.models.forEach(model=>{
    model.hero=teams[model.side].find(h=>h.id===model.hero.id);model.dead=model.hero.hp<=0;model.label.classList.toggle('dead',model.dead);
@@ -104,7 +105,7 @@ export class Arena3dScene{
   });
  }
  reset(teams){
-  this.active=null;this.effects.forEach(e=>this.removeEffect(e));this.effects=[];this.floatLayer.replaceChildren();
+  this.finishFrame();this.effects.forEach(e=>this.removeEffect(e));this.effects=[];this.floatLayer.replaceChildren();
   this.models.forEach(m=>{m.deathAt=null;m.body.visible=true;m.body.rotation.set(0,0,0);m.body.scale.setScalar(1);m.root.position.copy(m.base);m.root.rotation.y=m.baseRotation;});
   this.setTeams(teams);
  }
@@ -118,6 +119,8 @@ export class Arena3dScene{
   const target=this.models.get(targetSide+':'+(action.target||action.actor));
   this.active.actor=actor;this.active.target=target;this.active.heal=heal;
   this.active.stationary=actor?stationaryArenaAction(actor.hero,action):true;
+  if(actor){actor.label.classList.add('acting');actor.nameLabel.textContent='▶ '+actor.hero.name;}
+  if(target&&target!==actor){target.label.classList.add('targeted');target.nameLabel.textContent='◆ '+target.hero.name;}
   if(actor&&target&&this.active.stationary){
    const kind=heroCombatPresentation(actor.hero).projectile;
    const projectile=new T.Mesh(kind==='arrow'&&!heal?new T.ConeGeometry(.055,.6,6):new T.IcosahedronGeometry(.13,1),new T.MeshBasicMaterial({color:heal?0x8affc0:kind==='arrow'?0xc1f797:kind==='light'?0xf4d58b:0xc4a0ff}));
@@ -127,6 +130,7 @@ export class Arena3dScene{
  }
  finishFrame(){
   const p=this.active?.projectile;if(p){this.scene.remove(p);p.geometry.dispose();p.material.dispose();}
+  this.models.forEach(m=>{m.label.classList.remove('acting','targeted');m.nameLabel.textContent=String(m.hero.name||m.hero.id).split(' ')[0];});
   this.active=null;
  }
  impact(frame){
@@ -137,7 +141,7 @@ export class Arena3dScene{
    if(change.hp)this.float(m,(change.hp>0?'+':'−')+Math.abs(change.hp),change.hp>0?'ŞİFA':'',color);
    else if(change.shield>0)this.float(m,'+'+change.shield,'KALKAN',color);
    this.pulse(m.root.position,color,change.hp>0||change.shield>0);
-   if(change.hp<0){this.shake=this.reduced?0:.25;m.hitAt=this.time;this.sparks(m.root.position,color,10);this.slash?.(m.root.position);}
+   if(change.hp<0){this.shake=0;m.hitAt=this.time;this.sparks(m.root.position,color,10);this.slash?.(m.root.position);}
    if(change.died){m.deathAt=this.time;this.soul(m);}
   }
   const commander=frame.events.some(e=>String(e.actor).startsWith('commander:'));
@@ -197,17 +201,19 @@ export class Arena3dScene{
    m.body.visible=true;
    if(active?.actor===m&&active.target){
     const target=active.target.base,dx=target.x-m.base.x,dz=target.z-m.base.z;
-    m.root.rotation.y=Math.atan2(dx,dz);
+    const motion=replayMotion(p);
+    if(!this.reduced)m.root.rotation.y=turnToward(m.baseRotation,Math.atan2(dx,dz),motion.face);
     const ranged=active.stationary;
     if(ranged){
      m.arms[1].rotation.x=-Math.sin(p*Math.PI)*1.3;m.arms[0].rotation.x=-Math.sin(p*Math.PI)*.65;
      if(active.projectile){const travel=clamp((p-.17)/.33,0,1);active.projectile.visible=p>=.17&&p<.5;active.projectile.position.lerpVectors(m.base,active.target.base,travel);active.projectile.position.y=1.4+Math.sin(travel*Math.PI)*.6;if(active.projectile.userData.arrow)active.projectile.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(dx,0,dz).normalize());else active.projectile.rotation.y=this.time*4;}
     }else{
-     const move=this.reduced?0:p<.34?ease(p/.34):p<.58?1:1-ease((p-.58)/.42);
-     const length=Math.hypot(dx,dz),distance=Math.max(0,length-1.1),ratio=length?distance/length:0;
+     const move=this.reduced?0:motion.move;
+     const length=Math.hypot(dx,dz),distance=Math.max(0,length-1.35),ratio=length?distance/length:0;
      m.root.position.x+=dx*ratio*move;m.root.position.z+=dz*ratio*move;
-     if(m.hero.role==='assassin'){m.root.position.x+=Math.sin(move*Math.PI)*.45;m.body.position.y+=Math.sin(move*Math.PI)*.16;}
-     if(!this.reduced&&(p<.34||p>.58)){m.legs[0].rotation.x=Math.sin(p*35)*.4;m.legs[1].rotation.x=-m.legs[0].rotation.x;}
+     if(length){const arc=Math.sin(move*Math.PI)*.35;m.root.position.x+=dz/length*arc;m.root.position.z-=dx/length*arc;}
+     if(m.hero.role==='assassin')m.body.position.y+=Math.sin(move*Math.PI)*.16;
+     if(!this.reduced&&(p<.34||p>.58)){m.legs[0].rotation.x=Math.sin(p*35)*.4*motion.gait;m.legs[1].rotation.x=-m.legs[0].rotation.x;}
      const swing=Math.sin(clamp((p-.22)/.38,0,1)*Math.PI);m.arms[1].rotation.x=-swing*2.1;m.body.rotation.y=-swing*.3;
      if(m.hero.role==='assassin')m.arms[0].rotation.x=-swing*1.8;
      if(m.shield)m.arms[0].rotation.x=-swing*.35;

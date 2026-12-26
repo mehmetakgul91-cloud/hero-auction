@@ -62,7 +62,7 @@ test('a missing detail map still gives a lit floor, and odd inputs fall back to 
  assert.equal(bakeArenaGround({doc,image:{naturalWidth:0,naturalHeight:0},spec:GROUND_DETAIL.fjord}).naturalWidth,0);
 });
 
-test('the stage bakes once per world, never per frame, and a failed detail map does not stop the fight',()=>{
+test('the stage bakes the base and optional detail, never per frame, and a failed detail map does not stop the fight',()=>{
  assert.match(stage,/spec\?\.src\?loadImage\(spec\.src\)\.catch\(\(\)=>null\)/);
  const tick=stage.slice(stage.indexOf('function tick('),stage.indexOf('function clear('));
  assert.ok(!tick.includes('bakeArenaGround'),'no bake inside the frame loop');

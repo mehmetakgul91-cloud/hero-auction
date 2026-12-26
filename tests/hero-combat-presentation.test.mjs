@@ -17,8 +17,8 @@ test('ranged heroes keep their world position for normal and special attacks in 
   Object.assign(scene,{scene:new T.Scene(),camera:new T.OrthographicCamera(-6,6,6,-6,.1,100),renderer:{render(){}},width:800,height:600,time:0,reduced:false,models:new Map(),effects:[],winner:null});
   const targetHero={id:'target',role:'tank',hp:100,maxHp:100};
   for(const [side,h] of [{...hero,hp:100,maxHp:100},targetHero].entries()){
-   const m=createHeroModel(h,side);m.base.copy(homePosition(side,side?0:3));m.root.position.copy(m.base);
-   m.label={style:{},classList:{toggle(){}}};m.fill={style:{}};scene.models.set(m.key,m);scene.scene.add(m.root);
+   const m=createHeroModel({...h,name:h.id},side);m.base.copy(homePosition(side,side?0:3));m.root.position.copy(m.base);
+   m.label={style:{},classList:{toggle(){},add(){},remove(){}}};m.nameLabel={textContent:''};m.fill={style:{}};scene.models.set(m.key,m);scene.scene.add(m.root);
   }
   const actor=scene.models.get('0:'+hero.id);
   scene.startFrame({events:[{side:0,actor:hero.id,target:'target',action:'attack',damageType}],teams:[]});

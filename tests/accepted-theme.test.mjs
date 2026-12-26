@@ -11,11 +11,11 @@ const css=publicFile('theme.css');
 const baseCss=css.split('/* Cosmetic arena weather — selected scene only, finite noninteractive bursts. */')[0];
 const pages=['index','kahramanlar','ligler','privacy','crazygames-privacy','battle-preview','arena-3d','arena-model','commander-training'];
 
-test('accepted theme loads once after original styles, followed only by the scoped auction layers on its entry page',()=>{
+test('accepted theme loads once after original styles, followed only by the scoped auction and landing layers on its entry page',()=>{
  for(const page of pages){
   const html=publicFile(page+'.html'),head=html.slice(0,html.indexOf('</head>'));
   assert.equal((head.match(/href="\/theme\.css\?v=accepted-gray-20261026"/g)||[]).length,1,page);
-  if(page==='index')assert.match(head,/<link rel="stylesheet" href="\/theme\.css\?v=accepted-gray-20261026"><link rel="stylesheet" href="\/auction-density\.css\?v=compact-auction-bonds-20261226"><link rel="stylesheet" href="\/auction-surfaces\.css\?v=recessed-stone-3">$/,page);
+  if(page==='index')assert.match(head,/<link rel="stylesheet" href="\/theme\.css\?v=accepted-gray-20261026"><link rel="stylesheet" href="\/auction-density\.css\?v=compact-auction-bonds-20261226"><link rel="stylesheet" href="\/auction-surfaces\.css\?v=recessed-stone-3"><link rel="stylesheet" href="\/landing-cinematic\.css\?v=visual-polish-1">$/,page);
   else assert.match(head,/<link rel="stylesheet" href="\/theme\.css\?v=accepted-gray-20261026">$/,page);
   if(['privacy','crazygames-privacy','commander-training'].includes(page))assert.match(html,new RegExp(`data-theme-page="${page}"`));
  }
