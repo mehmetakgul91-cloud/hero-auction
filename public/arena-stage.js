@@ -8,6 +8,7 @@ import {abilitySpec,playAbility,playStrike} from './arena-stage-abilities.js';
 import {COMMANDERS,playCommander} from './arena-stage-commander.js';
 import {GROUND_DETAIL,bakeArenaGround} from './arena-ground-detail.js';
 import {clampStars} from './series-rules.js';
+import {meleeContactDistance} from './arena-visual-motion.js';
 
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const ease=t=>{t=clamp(t);return t*t*(3-2*t);};
@@ -77,7 +78,7 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
  const actors=new Map(),byCard=new WeakMap(),casts=new Map(),timers=new Set();
  const effects=[],particles=[],glows=new Map(),worlds=new Map();
  const camera={x:0,y:0,z:1,fx:0,fy:0,fz:1,shake:0};
- let sun=null,active=false,failed=!g||!a,frame=0,last=0,clock=0,width=0,height=0,dpr=1,quality=2,slow=1,dim=0,dimTarget=0,finale=null,cheering=null,reduced=false,slowFrames=0,frames=0,observer=null;
+ let focus=null,sun=null,active=false,failed=!g||!a,frame=0,last=0,clock=0,width=0,height=0,dpr=1,quality=2,slow=1,dim=0,dimTarget=0,finale=null,cheering=null,reduced=false,slowFrames=0,frames=0,observer=null;
 
  /* ---------- assets ---------- */
  function loadImage(src){return new Promise((resolve,reject)=>{const image=new view.Image();image.decoding='async';image.onload=()=>resolve(image);image.onerror=()=>reject(Error('art '+src));image.src=src;});}
@@ -113,8 +114,12 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
   if(!worlds.has(theme)){
    worlds.set(theme,null);const spec=GROUND_DETAIL[theme];
    // The painting decides when the scene can start; its photo detail is optional.
-   Promise.all([loadImage(WORLDS[theme].src),spec?.src?loadImage(spec.src).catch(()=>null):null])
-    .then(([image,detail])=>{let ground=image;try{ground=bakeArenaGround({doc,image,detail,spec});}catch{}worlds.set(theme,ground);activate();}).catch(fail);
+   const detailPromise=spec?.src?loadImage(spec.src).catch(()=>null):null;
+   loadImage(WORLDS[theme].src).then(image=>{
+    const paint=detail=>{let ground=image;try{ground=bakeArenaGround({doc,image,detail,spec});}catch{}worlds.set(theme,ground);};
+    paint(null);activate();
+    detailPromise?.then(detail=>{if(detail)paint(detail);});
+   }).catch(error=>{if((WORLDS[root.dataset.arenaTheme]?root.dataset.arenaTheme:'ruins')===theme)fail(error);else worlds.delete(theme);});
   }
   return {theme,image:worlds.get(theme),...WORLDS[theme]};
  }
@@ -199,6 +204,7 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
   if(group&&!friendly&&group.impactAt>clock){timing.arrival=Math.round((group.impactAt-clock)*1000);timing.total=timing.arrival+timing.impact;}
   const now=clock,impactAt=now+timing.arrival/1000,strong=special||critical;
   const spec=abilitySpec(actor.profile,signature),scene={stage:api,actor,target,targets:[target],spec,signature,special,critical,friendly,arrival:timing.arrival/1000,dir:target===actor?(actor.side?-1:1):(target.x>=actor.x?1:-1)};
+  if(!splash&&(!group||friendly)&&actor!==target)focus={actor,target,friendly,until:impactAt+.35};
   if(reducedMotion){contact();return {signature,impactAt:Date.now(),...timing,painted:true};}
   const body=!splash&&!actor.dead&&(target!==actor||special)&&!(group&&!friendly&&!group.friendly);
   if(body){
@@ -285,17 +291,18 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
   if(c&&!t.dead){
    const time=clock-c.at,p=time/c.arrival,first=c.special?3:0,S=t.size;o.face=c.dir;
    const hand=(c.special?t.profile.specialContact:t.profile.contact)||[.9,.4];
-   const reach=c.still?{x:t.hx+c.dir*S*.2,y:t.hy}:{x:c.target.hx-c.dir*(clamp(hand[0],.62,.96)-.5)*S*1.04,y:c.target.hy+3};
+   const reach=c.still?{x:t.hx+c.dir*S*.2,y:t.hy}:{x:c.target.hx-c.dir*meleeContactDistance(S,c.target.size,hand[0]),y:c.target.hy+S*.07};
    if(p<1){
     const wind=ease(p/.3)*(1-ease((p-.3)/.2)),go=c.still?ease((p-.1)/.5):ease((p-.28)/.72)**1.5;
     o.x=lerp(t.hx,reach.x,go)-c.dir*S*.13*wind;o.y=lerp(t.hy,reach.y,go);
     o.lift+=c.still?0:S*.2*Math.sin(Math.PI*go);o.sy*=1-.09*wind;o.sx*=1+.06*wind;o.rot=c.dir*(.12*Math.sin(Math.PI*go)-.09*wind);
-    o.scale=1+.16*ease(p/.5);const v=p<.55?ease(p/.55):1+ease((p-.55)/.45),i=Math.min(1,Math.floor(v));
+    o.scale=1+.10*ease(p/.5);const v=p<.55?ease(p/.55):1+ease((p-.55)/.45),i=Math.min(1,Math.floor(v));
     o.cell=first+i;o.next=o.cell+1;o.blend=ease((v-i-.35)/.3);o.trail=c.still?0:Math.sin(Math.PI*go);
+    if(c.special&&p<.18){o.cell=0;o.next=first;o.blend=ease(p/.18);}
    }else{
     const hold=(c.special?.22:.12)+(c.stop||0),back=ease((time-c.arrival-hold)/(c.special?.34:.26));
     if(back>=1){t.cast=null;}
-    else{o.x=lerp(reach.x,t.hx,back);o.y=lerp(reach.y,t.hy,back);o.lift+=c.still?0:S*.15*Math.sin(Math.PI*back);o.scale=1.16-.16*back;o.cell=back<.45?first+2:0;}
+    else{o.x=lerp(reach.x,t.hx,back);o.y=lerp(reach.y,t.hy,back);o.lift+=c.still?0:S*.15*Math.sin(Math.PI*back);o.scale=1.10-.10*back;o.cell=first+2;o.next=0;o.blend=ease(back);}
    }
   }
   const h=t.hit;
@@ -319,7 +326,7 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
   const weight=t=>t.cast&&!t.cast.still?1:t.cast?.6:.25;
   for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++){
    const [a,oa]=live[i],[b,ob]=live[j];
-   if(a.cast?.target===b||b.cast?.target===a)continue;// the blow itself is meant to touch
+   // Attacker and target also keep distinct foot positions; weapon and effects make contact.
    const [ax,ay,bx,by]=footprintPush({x:oa.x,y:oa.y,size:a.size,weight:weight(a),key:a.key},{x:ob.x,y:ob.y,size:b.size,weight:weight(b),key:b.key});
    a.pushX+=ax;a.pushY+=ay;b.pushX+=bx;b.pushY+=by;
   }
@@ -345,7 +352,7 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
    ctx.globalAlpha=fade*.8;if(fade<1)ctx.globalAlpha=fade;put(art.grey,0,0);
   }else{
    const mix=o.next>=0?o.blend:0;
-   if(mix<1){ctx.globalAlpha=1;cell(o.cell);}
+   if(mix<1){ctx.globalAlpha=1-mix;cell(o.cell);}
    if(mix>0){ctx.globalAlpha=mix;cell(o.next);}
   }
   const flash=t.hit?clamp(1-(clock-t.hit.at)/.13):0;
@@ -462,6 +469,14 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
   drawEffects(a,'behind');
   for(const [t,o] of poses)if(raised(t)){drawActor(a,t,o);drawStatus(a,t,o);}
   drawEffects(a,'air');drawParticles(a,dt);drawEffects(a,'text');
+  if(focus&&focus.until>clock&&!finale&&!focus.actor.dead){
+   const size=width<480?11:13,short=t=>String(t.name||'').slice(0,width<480?16:24);
+   const caption=short(focus.actor)+' → '+short(focus.target);
+   a.save();a.setTransform(dpr,0,0,dpr,0,0);a.font='700 '+size+'px system-ui,sans-serif';a.textAlign='center';a.textBaseline='middle';
+   const w=Math.min(width-12,a.measureText(caption).width+26),h=26;
+   a.fillStyle='#101928e8';a.fillRect((width-w)/2,6,w,h);a.strokeStyle=focus.friendly?'#79f0ae':'#efc982';a.lineWidth=1.2;a.strokeRect((width-w)/2,6,w,h);
+   a.fillStyle='#fff4df';a.fillText(caption,width/2,19,w-12);a.restore();
+  }
   for(let i=effects.length-1;i>=0;i--)if(!effects[i].run&&clock-effects[i].at>=effects[i].life)effects.splice(i,1);
   for(const side of root.querySelectorAll('.arena-side')){
    side.style.transformOrigin=(-side.offsetLeft)+'px '+(-side.offsetTop)+'px';
@@ -470,7 +485,7 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
   }
  }
  function clear(){
-  painted.length=0;
+  focus=null;painted.length=0;
   for(const id of timers)clearTimer(id);timers.clear();casts.clear();effects.length=0;particles.length=0;dimTarget=0;
   for(const t of actors.values()){t.cast=null;t.hit=null;t.actingUntil=t.aimedUntil=t.spotUntil=t.incoming=0;}
  }

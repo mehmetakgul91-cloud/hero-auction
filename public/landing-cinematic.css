@@ -1,0 +1,59 @@
+/* Scoped to the entry page; leave the established playing screens and accessibility intact. */
+#login-gate.login-landing{--entry-gold:#efc982;--entry-ink:#f6f0e5;background:#101a25;border:1px solid #8c7447;box-shadow:0 20px 54px #141d2930;isolation:isolate}
+#login-gate .landing-ambient{display:none}
+#login-gate .landing-layout{position:relative;isolation:isolate;overflow:hidden;grid-template-columns:minmax(0,1.3fr) minmax(300px,.82fr);align-items:center;gap:36px;padding:46px 40px 36px;min-height:535px;border-radius:inherit}
+#login-gate .landing-layout::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,#0b111f 0%,#101825ec 16%,#131b27b8 37%,#10182522 60%,#111b2aaa 76%,#101a25 100%),linear-gradient(0deg,#101a25 0%,transparent 38%),url('/images/social/hero-auction-share.jpg') 58% 31%/cover no-repeat}
+#login-gate .landing-story{display:block;align-self:center;min-width:0;max-width:620px;text-align:left}
+#login-gate .landing-kicker{color:var(--entry-gold)!important;font-size:10px;text-shadow:0 1px 5px #000}
+#login-gate .landing-story h1{color:#fff9ec;font-size:clamp(40px,5.5vw,70px);line-height:1.04;letter-spacing:-2px;text-shadow:0 3px 15px #000b;margin:18px 0}
+#login-gate .landing-story h1 span{color:var(--entry-gold)!important;-webkit-text-fill-color:currentColor;font-size:.61em;line-height:1.18;margin-top:12px;text-shadow:0 2px 8px #000a}
+#login-gate .landing-story>p{color:#e0e6ed;max-width:47ch;font-size:15px;line-height:1.58;text-shadow:0 1px 7px #000c}
+#login-gate .landing-guide-link{color:#f4d9a8;text-shadow:0 1px 5px #000;text-decoration-thickness:1px;padding:10px 0}
+#login-gate .landing-guide-link+.landing-guide-link{margin-left:12px}
+#login-gate .landing-stats{gap:14px;margin:18px 0 0}
+#login-gate .landing-stats>div{border-color:#deb463;padding-left:11px;background:#131b277b;padding-block:5px;padding-right:8px;border-radius:0 5px 5px 0}
+#login-gate .landing-stats strong{color:#fff2d2}#login-gate .landing-stats small{color:#e1d8c1}
+#login-gate .landing-entry{position:relative;align-self:center;max-width:460px;width:100%;margin-inline:auto;padding:28px 23px;background:linear-gradient(155deg,#182638f5,#0e192af5)!important;border-color:#c7a56b!important;box-shadow:0 18px 55px #0009!important;color:#f6f0e5}
+#login-gate .landing-entry::before{content:"";position:absolute;inset:7px;border:1px solid #c5a36a26;border-radius:15px;pointer-events:none}
+#login-gate .entry-emblem{margin-bottom:14px;background:linear-gradient(150deg,#efdca7,#ae8145);color:#1a2638;box-shadow:0 5px 24px #c6984b2e}
+#login-gate .entry-eyebrow{color:#e4bd78!important}
+#login-gate .landing-entry h2{color:#fff2da;font-size:30px}
+#login-gate .landing-entry>p,#login-gate .entry-footnote,#login-gate .landing-divider,#login-gate .login-options label{color:#d1dbe8}
+#login-gate .login-options input{background:#101a28!important;color:#f4f5f7!important;border-color:#667b91!important}
+#login-gate .login-options input::placeholder{color:#b8c5d2}
+#login-gate #guest-login{background:linear-gradient(105deg,#f2dba2,#cb9651)!important;color:#152038!important;border-color:#f5d698!important;font-weight:950;min-height:52px;box-shadow:0 6px 20px #b5853348}
+#login-gate #guest-login:disabled{background:#536272!important;color:#d9dfeb!important;box-shadow:none}
+#login-gate .entry-privacy{color:#d4e1ed}
+#login-gate .landing-entry a:focus-visible,#login-gate .landing-guide-link:focus-visible,#login-gate #guest-login:focus-visible{outline:3px solid #a1d6ff;outline-offset:3px}
+#login-gate .landing-gameplay,#login-gate .landing-howto{background:#f8f7f3;position:relative}
+@media(max-width:850px){
+ #login-gate .landing-layout{grid-template-columns:minmax(0,1fr);gap:12px;min-height:0;padding:18px 14px 22px}
+ #login-gate .landing-layout::before{background:linear-gradient(0deg,#101a25 0%,#101a25 46%,#111a26a8 70%,#0c14243d 100%),url('/images/social/hero-auction-share.jpg') center 7%/100% auto no-repeat}
+ #login-gate .landing-story{display:contents}
+ #login-gate .landing-layout>*,#login-gate .landing-story>*{order:3;text-align:center}
+ #login-gate .landing-kicker{order:0;justify-content:center;font-size:9px;margin-top:8px;letter-spacing:1.25px}
+ #login-gate .landing-story h1{order:1;margin:0;padding:38px 0 5px;font-size:clamp(35px,8vw,60px);text-shadow:0 2px 13px #000}
+ #login-gate .landing-story h1 span{font-size:.62em;margin-top:7px}
+ #login-gate .landing-entry{order:2;padding:19px 16px;border-radius:17px;max-width:500px}
+ #login-gate .landing-entry h2{font-size:24px;margin:0 0 7px}
+ #login-gate .landing-entry>p{margin:0 0 15px}
+ #login-gate .entry-footnote{margin-top:12px}
+ #login-gate .landing-story>p{font-size:13px;margin:0 auto;max-width:54ch;text-shadow:none}
+ #login-gate .landing-guide-link+.landing-guide-link{margin:0}
+ #login-gate .landing-stats{justify-content:center;margin:3px 0 10px}
+ #login-gate .landing-guide-link{min-height:44px;padding:9px}
+}
+@media(max-width:380px){
+ #login-gate .landing-layout{padding-inline:10px}
+ #login-gate .landing-entry{padding:16px 12px}
+ #login-gate .landing-story h1{padding-top:28px}
+ #login-gate .landing-stats{gap:8px}
+ #login-gate .landing-stats>div{padding-inline:8px}
+}
+@media(prefers-reduced-motion:reduce){
+ #login-gate *{scroll-behavior:auto;transition:none!important}
+}
+/* CrazyGames hides the story; keep its guest entry centered as before. */
+html[lang="en"] #login-gate .landing-layout{grid-template-columns:minmax(0,1fr)}
+#login-gate #guest-login:disabled{border-color:#718297!important}
+#login-gate .landing-entry .entry-privacy{display:inline-block;min-height:44px;padding-top:12px}

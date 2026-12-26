@@ -27,8 +27,8 @@ function describe(frame){
  }else if(String(event.actor).startsWith('commander:')){
   const heal=event.action.includes('support');$('action-kicker').textContent=heal?'DESTEK KOMUTANI':'SAVUNMA KOMUTANI';$('action-text').textContent=heal?'Yaşam enerjisi yaralı kahramanlara ulaşıyor.':'Takımın etrafında koruyucu kalkan oluşuyor.';$('action-symbol').textContent=heal?'✚':'◇';
  }else{
-  const actor=currentTeams.flat().find(h=>h.id===event.actor),target=currentTeams.flat().find(h=>h.id===event.target);
-  const heal=event.action==='heal'||event.action==='passive-heal';
+  const heal=event.action==='heal'||event.action==='passive-heal',friendly=heal||event.action==='shield';
+  const actor=currentTeams[event.side]?.find(h=>h.id===event.actor),target=currentTeams[friendly?event.side:1-event.side]?.find(h=>h.id===event.target);
   $('action-kicker').textContent=(roles[actor?.role]||'KAHRAMAN')+(event.critical?' · KRİTİK VURUŞ':event.damageType==='special'?' · ÖZEL YETENEK':'');
   $('action-text').textContent=actor?.name+(target?' → '+target.name:'')+(Number(event.value)?' · '+event.value+(heal?' şifa':' hasar'):'');
   $('action-symbol').textContent=heal?'✚':actor?.role==='energy'?'✧':'⚔';
