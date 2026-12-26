@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mountSeriesChoice,battleRoundOf,seriesMatchKeyOf,bondLabel} from '../public/series-choice.js';
+import {createCombinedPreparationState} from '../public/combined-preparation.js';
+
+class Node{
+ constructor(tag,doc){this.tagName=tag;this.ownerDocument=doc;this.children=[];this.attributes={};this.style={};this.textContent='';this.hidden=false;this.disabled=false;this.parent=null;}
+ append(...nodes){for(const node of nodes){node.parent=this;this.children.push(node);}}
+ replaceChildren(...nodes){this.children=[];this.append(...nodes);}
+ remove(){if(this.parent)this.parent.children=this.parent.children.filter(child=>child!==this);this.parent=null;}
+ setAttribute(name,value){this.attributes[name]=String(value);}
+ getAttribute(name){return this.attributes[name];}
+ all(){return [this,...this.children.flatMap(child=>child.all())];}
+ text(){return [this.textContent,...this.children.map(child=>child.text())].join(' ');}
+}
+const documentStub=()=>{const doc={createElement:tag=>new Node(tag,doc)};return doc;};
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
+
+function fixture(states){
+ const doc=documentStub(),root=new Node('div',doc);root.ownerDocument=doc;
+ const posts=[];let index=0,navigated=null,done=null;
+ const fetcher=async(url,options={})=>{
+  if(options.method==='POST'){posts.push(JSON.parse(options.body));index=Math.min(index+1,states.length-1);}
+  const body=states[options.method==='POST'?index:index];
+  return {ok:true,json:async()=>structuredClone(body)};
+ };
+ const timers=[];
+ const panel=mountSeriesChoice({root,code:'123',token:'t',completedKey:'1:5',fetcher,navigate:(...args)=>navigated=args,onDone:data=>done=data,setTimer:(fn)=>{timers.push(fn);return timers.length},clearTimer:()=>{}});
+ return {root,panel,posts,navigated:()=>navigated,done:()=>done,poll:async()=>{const pending=timers.splice(0);for(const fn of pending)fn();await flush();}};
+}
+const team=[0,1,2,3,4].map(i=>({id:'h'+i,name:'Hero '+i,role:'fighter',stars:i===0?2:0}));
+const choiceState=(extra={})=>({seat:0,battleKey:'1:5',names:['Sen','Bilgisayar'],teams:[team,team.map(h=>({...h,id:'r'+h.id}))],serverNow:Date.now(),
+ series:{length:3,needed:2,round:2,wins:[1,0],battles:1,phase:'choice',deadline:Date.now()+30000,choiceStartsAt:Date.now(),offers:[{id:'o1',name:'Offer One',role:'tank',bond:{bond:'ember',count:2,size:2,completes:true}},{id:'o2',name:'Offer Two',role:'energy',bond:null}],chosen:null,opponentChosen:false,history:[]},...extra});
+
+test('series key helpers',()=>{
+ assert.equal(battleRoundOf('1:5'),1);assert.equal(battleRoundOf('1:5:r3'),3);
+ assert.equal(seriesMatchKeyOf('1:5:r3'),'1:5');assert.equal(seriesMatchKeyOf('1:5'),'1:5');
+ assert.match(bondLabel({bond:'ember',count:2,size:2,completes:true}),/Kor 2\/2 tamamlar/);
+});
+
+test('panel shows the score, blocks maxed heroes and sends a strengthen choice',async()=>{
+ const f=fixture([choiceState(),choiceState({series:{...choiceState().series,chosen:{type:'strengthen',heroId:'h1'},opponentChosen:false}})]);
+ await flush();
+ assert.match(f.root.text(),/Sen 1 - 0 Bilgisayar/);
+ const heroes=f.root.all().filter(n=>n.className==='series-hero');
+ assert.equal(heroes.length,5);assert.equal(heroes[0].disabled,true,'two-star hero cannot take another star');
+ const confirm=f.root.all().find(n=>n.className==='primary series-confirm');
+ assert.equal(confirm.disabled,true);
+ heroes[1].onclick();
+ const confirmAfter=f.root.all().find(n=>n.className==='primary series-confirm');assert.equal(confirmAfter.disabled,false);
+ await confirmAfter.onclick();await flush();
+ assert.deepEqual(f.posts[0],{code:'123',token:'t',round:2,choice:{type:'strengthen',heroId:'h1'}});
+ assert.match(f.root.text(),/Rakibin seçimi bekleniyor/);
+});
+
+test('replace flow picks an offer then the hero that leaves; next battle navigates',async()=>{
+ const next=choiceState({battleKey:'1:5:r2',series:{...choiceState().series,phase:'battle',round:2,offers:undefined}});
+ const f=fixture([choiceState(),next]);
+ await flush();
+ f.root.all().find(n=>n.textContent==='Değiştir').onclick();
+ assert.match(f.root.text(),/Kor 2\/2 tamamlar/);
+ f.root.all().filter(n=>n.className==='series-hero')[0].onclick();
+ assert.match(f.root.text(),/Offer One kimin yerine geçsin/);
+ f.root.all().filter(n=>n.className==='series-hero')[3].onclick();
+ await f.root.all().find(n=>n.className==='primary series-confirm').onclick();await flush();
+ assert.deepEqual(f.posts[0].choice,{type:'replace',offerId:'o1',outId:'h3'});
+ assert.deepEqual(f.navigated(),['123','t','1:5:r2']);
+});
+
+test('a decided series hands back to the result screen',async()=>{
+ const f=fixture([choiceState({series:{...choiceState().series,phase:'done',winner:0,wins:[2,0]}})]);
+ await flush();
+ assert.equal(f.done().series.winner,0);assert.equal(f.root.children.length,0);
+});
+
+test('later series battles preselect and lock the series commander',async()=>{
+ const roster=['tank','fighter','energy','energy','support'].map((role,i)=>({id:'h'+i,name:'Hero '+i,role}));
+ const formation={positions:[0,1,2,3,4],lanes:['front','front','back','back','back'],roles:roster.map(h=>h.role)};
+ const payload={matchKey:'m1',seriesCommander:{commanderId:'magic'},preparation:{...formation,ready:false},options:['attack','defense','magic','support'].map(commanderId=>({commanderId,heroes:roster.map((h,i)=>({...h,lane:formation.lanes[i],attack:100,defense:100,maxHp:200,speed:100}))})),baseline:{heroes:roster.map((h,i)=>({...h,lane:formation.lanes[i],attack:100,defense:100,maxHp:200,speed:100}))}};
+ const s=createCombinedPreparationState({matchKey:'m1',team:roster,preparation:formation,request:async()=>structuredClone(payload)});
+ await s.refresh();
+ assert.equal(s.snapshot().selected,'magic');
+ s.select('attack');assert.equal(s.snapshot().selected,'magic','another commander cannot be picked mid-series');
+});

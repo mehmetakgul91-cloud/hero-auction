@@ -92,7 +92,7 @@
            <div id="campaign-panel" data-campaign-panel hidden><p data-campaign-status role="status"></p><div class="campaign-next" data-campaign-next hidden><div><span class="campaign-kicker" data-campaign-next-label>SIRADAKİ HEDEF</span><strong data-campaign-next-name></strong></div><button type="button" class="play-compact-action" data-campaign-continue>Devam et →</button></div><details class="campaign-rules"><summary>Yıldız ve ödül kuralları</summary><p>★ Galibiyet · ★★ En az 3 kahraman hayatta · ★★★ Beşi de hayatta. Lig puanı değişmez. Standart bot ödülüne ek olarak sefer yıldız ödülleri yalnızca bir kez alınır. Tamamlanmış bölümlerin günlük tekrar ödülü Türkiye saatiyle 02.00’de yenilenir; tekrar ödülünde elmas yoktur.</p></details><div class="campaign-map-header" data-campaign-map-header hidden><div><strong>Demir Krallık haritası</strong><small>Bir bölgeye dokun, savaşa hazırlan.</small></div><div class="campaign-map-legend"><span>★ Kazanıldı</span><span>● Açık</span><span>🔒 Kilitli</span></div></div><div class="campaign-map" data-campaign-list hidden role="group" aria-label="Demir Krallık bölüm haritası"></div><dialog class="campaign-detail" data-campaign-detail aria-labelledby="campaign-detail-title"><button type="button" class="campaign-detail-close" data-campaign-detail-close aria-label="Bölüm bilgilerini kapat">✕</button><div data-campaign-detail-content></div><button type="button" class="play-compact-action" data-campaign-detail-play>Savaşa başla →</button></dialog></div>
          </section>
         <section class="play-compact-mode play-compact-match" aria-labelledby="match-mode-title">
-          <div class="play-match-copy"><h3 id="match-mode-title">Çevrimiçi düello</h3><p><span>Giriş</span> · <strong>50 altın</strong></p></div>
+          <div class="play-match-copy"><h3 id="match-mode-title">Çevrimiçi düello</h3><p><span>Giriş</span> · <strong>50 altın</strong> · 3 tur</p></div>
           <div class="play-match-footer">
             <button id="match" class="play-compact-action" title="En fazla 60 sn">Rakip bul <span aria-hidden="true">→</span></button>
             <button type="button" class="outline invite-open" id="room-invite-open" aria-expanded="false" aria-controls="room-invite-compose">Arkadaş davet et</button>
@@ -104,6 +104,7 @@
             <img class="play-mode-art" src="/images/optimized/play-room.4b49579a1acfb8c8.webp" alt="" width="460" height="198" loading="lazy" decoding="async">
             <div class="play-mode-body">
               <h3 id="friend-mode-title">Özel oda</h3>
+              <select id="room-series" class="series-length" aria-label="Seri uzunluğu (tur sayısı)"><option value="1">1 tur</option><option value="3" selected>3 tur</option><option value="5">5 tur</option><option value="7">7 tur</option></select>
               <button id="create" class="play-compact-action">Oda oluştur</button>
               <label for="roomcode" class="play-field-label">Oda koduyla katıl</label>
               <div class="join play-compact-join"><input id="roomcode" placeholder="000" maxlength="3" inputmode="numeric" pattern="[0-9]{3}" aria-label="Oda kodu" autocomplete="off"><button id="join">Katıl</button></div>
@@ -118,6 +119,7 @@
               </div>
               <p id="bot-entry-fee"></p>
               <select id="bot-difficulty" aria-label="Bilgisayar zorluk seviyesi"><option value="easy">Kolay · Sv. 15</option><option value="medium" selected>Orta · Sv. 25</option><option value="hard">Zor · Sv. 40</option></select>
+              <select id="bot-series" class="series-length" aria-label="Seri uzunluğu (tur sayısı)"><option value="1">1 tur</option><option value="3" selected>3 tur</option><option value="5">5 tur</option><option value="7">7 tur</option></select>
               <p class="play-field-label">Galibiyet ödülü</p>
               <p id="bot-economy" aria-live="polite">Ödül bilgisi yükleniyor.</p>
               <button id="bot" class="play-compact-action">Hemen oyna <span aria-hidden="true">→</span></button>

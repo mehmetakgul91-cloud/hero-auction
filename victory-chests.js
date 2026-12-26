@@ -23,7 +23,7 @@ export function eligibleVictory(room,winner){return !!room&&room.phase==='finish
 function validateIntent(intent){
  if(!intent||typeof intent.matchId!=='string'||intent.matchId.length>200||!/^\d{3}:\d+:\d+$/.test(intent.matchId)||typeof intent.accountId!=='string'||!intent.accountId||intent.accountId.length>300||![0,1].includes(intent.winner))throw fail('Geçersiz sunucu maç kaydı.');
  if(!eligibleVictory(intent.roomState,intent.winner)||victoryMatchId(intent.roomState)!==intent.matchId||intent.roomState.players[intent.winner].accountId!==intent.accountId)throw fail('Maç sonucu ödül kaydıyla eşleşmiyor.');
- const result=intent.roomState.battleSync?.result;if(result&&(result.winner!==intent.winner||result.live&&!result.finished))throw fail('Savaşın nihai sonucu doğrulanmadı.');
+ const result=intent.roomState.battleSync?.result;if(result&&((result.seriesWinner!==undefined?result.seriesWinner:result.winner)!==intent.winner||result.live&&!result.finished))throw fail('Savaşın nihai sonucu doğrulanmadı.');
  return intent;
 }
 const publicReceipt=row=>({matchId:row.match_id,receiptId:row.match_id,configVersion:row.config_version,rewards:{gold:amount(row.gold_amount),magicDust:amount(row.magic_dust_amount),diamonds:amount(row.diamond_amount)}});

@@ -9,6 +9,7 @@ import {mountCombinedPreparation} from '/combined-preparation.js';
 import {watchRecoveredRoom} from '/room-recovery-watch.js';
 import {roomReturnStatus} from '/room-return-status.js';
 import {createBotEntryConsent,botSettlementCopy} from '/bot-entry.js';
+import {mountSeriesChoice,seriesScoreText} from '/series-choice.js';
 const botEntryConsent=createBotEntryConsent();
 import {createVictoryChestPresentation} from '/victory-chest.js';
 import {applyHeroRarity,createSummaryHeroIdentity} from '/hero-rarity.js';
@@ -1140,11 +1141,21 @@ async function recoverBotServerFailure(){
 let battleRematchShown=false;
 async function showAuctionRematch(){
  if(battleRematchShown||!auctionMode)return;battleRematchShown=true;
- const completedMatchKey=preparationMatchKey,expectedMatchId=auctionCode+':'+completedMatchKey;
+ const completedMatchKey=preparationMatchKey,expectedMatchId=auctionCode+':'+String(completedMatchKey||'').replace(/:r\d{1,2}$/,'');
  try{const response=await fetch('/api/battle-auction-complete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:auctionCode,token:auctionToken,...(completedMatchKey?{expectedMatchId}:{})})});const data=await response.json();if(!response.ok)throw Error(data.error||'Savaş tamamlanamadı');
  if(leavingBattle||preparationMatchKey!==completedMatchKey)return;
  showVictoryChest(data);showBotSettlementStatus(data);
  const controls=$('battle-summary');if(!controls)return;
+ // A best-of-N series continues with the between-battle choice; the rematch
+ // offer only appears once the whole series is decided.
+ if(data.seriesMatch?.length>1&&data.seriesMatch.phase!=='done'){
+  const holder=document.createElement('div');holder.className='series-choice-holder';
+  const heading=$('battle-summary-title');if(heading)heading.after(holder);else controls.prepend(holder);
+  mountSeriesChoice({root:holder,code:auctionCode,token:auctionToken,completedKey:completedMatchKey,english:document.documentElement.lang==='en',
+   navigate:(code,token)=>{if(leavingBattle)return;leavingBattle=true;const next='/battle-preview.html?'+new URLSearchParams({auctionCode:code,auctionToken:token});window.HeroPlatform?.beforeNavigate(next);location.replace(next);},
+   onDone:()=>{holder.remove();battleRematchShown=false;void showAuctionRematch();}});
+  return;
+ }
  const actions=document.createElement('section');actions.className='arena-rematch-actions';
  const notice=document.createElement('div');notice.className='arena-rematch-status';notice.setAttribute('role','status');notice.setAttribute('aria-atomic','true');
  const button=document.createElement('button');button.type='button';button.className='primary arena-rematch-button';
@@ -1159,6 +1170,13 @@ async function showAuctionRematch(){
  const score=document.createElement('strong');score.textContent=(Number(scores[seat])||0)+' – '+(Number(scores[1-seat])||0);
  const rival=document.createElement('span');rival.textContent=players[1-seat]?.name||'RAKİP';
  scoreline.append(own,score,rival);series.append(caption,scoreline);
+ if(data.seriesMatch?.length>1){
+  const result=document.createElement('p');result.className='series-final';
+  const won=data.seriesMatch.winner===seat,reward=data.seriesReward;
+  const parts=[];if(reward?.gold)parts.push('+'+reward.gold+' altın');if(reward?.magicDust)parts.push('+'+reward.magicDust+' büyü tozu');if(reward?.diamonds)parts.push('+'+reward.diamonds+' elmas');
+  result.textContent=(data.seriesMatch.winner===null?'Seri berabere bitti':won?'Seriyi kazandın':'Seriyi kaybettin')+' · '+seriesScoreText(data.seriesMatch,seat,players.map(p=>p?.name))+(parts.length?' · Seri ödülü: '+parts.join(', '):'');
+  series.prepend(result);
+ }
 
  actions.after(series);
  const english=document.documentElement.lang==='en', copy=(tr,en)=>english?en:tr;
@@ -1191,7 +1209,7 @@ async function showAuctionRematch(){
   actions.setAttribute('aria-busy',String(submitting));
  }
  update('available');
- const statusUrl='/api/battle-rematch-status?'+new URLSearchParams({code:auctionCode,token:auctionToken,matchKey:completedMatchKey||''});
+ const statusUrl='/api/battle-rematch-status?'+new URLSearchParams({code:auctionCode,token:auctionToken,matchKey:String(completedMatchKey||'').replace(/:r\d{1,2}$/,'')});
  async function poll(){
   if(!isCurrent())return;
   const version=pollVersion;

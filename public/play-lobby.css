@@ -172,7 +172,7 @@
   font-weight: 500;
 }
 #home #home-play-panel .play-compact-join { display:flex; align-items:stretch; gap:4px; margin:0; }
-#home #home-play-panel #roomcode, #home #home-play-panel #bot-difficulty {
+#home #home-play-panel #roomcode, #home #home-play-panel #bot-difficulty, #home #home-play-panel .series-length {
   min-height:44px;
   width:100%;
   min-width:0;
@@ -239,5 +239,8 @@
 
 @media(max-width:380px) {
   #home-play-panel .play-mode-heading h3 { font-size:15px; margin-inline-end:30px; }
-  #home #home-play-panel #bot-difficulty { padding-inline:2px; font-size:14px; }
+  #home #home-play-panel #bot-difficulty, #home #home-play-panel .series-length { padding-inline:2px; font-size:14px; }
 }
+
+/* Series length picker (1/3/5/7 rounds). */
+#home #home-play-panel .series-length { margin-block:4px; }

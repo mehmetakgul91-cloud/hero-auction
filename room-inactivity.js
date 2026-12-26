@@ -3,7 +3,7 @@
 import {ROOM_RETURN_MS} from './public/room-return-window.js';
 export const ROOM_IDLE_MS = ROOM_RETURN_MS;
 const phases = new Set(['waiting', 'matching', 'bot_offer', 'auction', 'finished']);
-const actions = new Set(['create', 'join', 'match', 'bot', 'bot-accept', 'rematch', 'bid', 'pass', 'chat', 'formation', 'ready', 'commander', 'invite']);
+const actions = new Set(['create', 'join', 'match', 'bot', 'bot-accept', 'rematch', 'bid', 'pass', 'chat', 'formation', 'ready', 'commander', 'invite', 'series']);
 const validTime = value => Number.isSafeInteger(value) && value >= 0;
 const matchIdentity = room => `${room.code}:${room.created}:${room.matchNumber || 1}`;
 

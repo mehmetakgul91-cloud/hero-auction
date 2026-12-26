@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {normalizeSeriesLength} from '../public/series-rules.js';
 const source=fs.readFileSync(new URL('../server.js',import.meta.url),'utf8');
 const routes=source.slice(source.indexOf("if(url==='/api/create')"),source.indexOf("if(url==='/api/chat')"));
 const timerStart=source.indexOf('setInterval(()=>{for(const r of rooms.values()){');
@@ -13,7 +14,7 @@ function fixture(mode){
  const charge=deferred(),cosmetic=deferred(),snapshots=[];
  const room={code:'ABC',universe:'mixed',created:0,phase:mode==='random'?'matching':'waiting',mode,round:0,turn:0,deadline:null,topBid:0,topSeat:null,history:[],players:[{name:'Host',accountId:'host',token:'host-token',credits:20,team:[]},null]};
  const auctionAdmissions=new WeakSet();
- const context={idleRoomJobs:new Map(),Date:class extends Date{static now(){return now}},rooms:new Map([['ABC',room]]),waiting:new Map([['ABC',{code:'ABC',universe:'mixed',created:0}]]),auctionAdmissions,activeSeats:new Map([['host',{code:'ABC',created:0}]]),moderation:{blocked:()=>false},readLogin:()=>({sub:'guest'}),chosenName:()=> 'Guest',token:()=> 'guest-token',code:()=> 'NEW',newCards:()=>[],startRoomArenaTheme:()=>{},error:(message,status=400)=>{throw Object.assign(Error(message),{status})},markRoom:r=>snapshots.push(JSON.parse(JSON.stringify(r))),publish:r=>snapshots.push(JSON.parse(JSON.stringify(r))),publicRoom:r=>JSON.parse(JSON.stringify(r)),log:(r,m)=>r.history.push(m),chargeEntry:async ids=>{assert.deepEqual([...ids],['host','guest']);await charge.promise;debits++;},refreshAuctionCommanders:async()=>cosmetic.promise,refreshRoomAuctionCommanders:async()=>cosmetic.promise,assignBotCommander:()=>{botAssignments++}};
+ const context={normalizeSeriesLength,idleRoomJobs:new Map(),Date:class extends Date{static now(){return now}},rooms:new Map([['ABC',room]]),waiting:new Map([['ABC',{code:'ABC',universe:'mixed',created:0}]]),auctionAdmissions,activeSeats:new Map([['host',{code:'ABC',created:0}]]),moderation:{blocked:()=>false},readLogin:()=>({sub:'guest'}),chosenName:()=> 'Guest',token:()=> 'guest-token',code:()=> 'NEW',newCards:()=>[],startRoomArenaTheme:()=>{},error:(message,status=400)=>{throw Object.assign(Error(message),{status})},markRoom:r=>snapshots.push(JSON.parse(JSON.stringify(r))),publish:r=>snapshots.push(JSON.parse(JSON.stringify(r))),publicRoom:r=>JSON.parse(JSON.stringify(r)),log:(r,m)=>r.history.push(m),chargeEntry:async ids=>{assert.deepEqual([...ids],['host','guest']);await charge.promise;debits++;},refreshAuctionCommanders:async()=>cosmetic.promise,refreshRoomAuctionCommanders:async()=>cosmetic.promise,assignBotCommander:()=>{botAssignments++}};
  vm.createContext(context);vm.runInContext('async function route(url,b){'+routes+'}',context);
  return {room,context,charge,cosmetic,snapshots,auctionAdmissions,setTime:value=>now=value,tick:()=>vm.runInContext(matchingTimer,context),call:()=>context.route(mode==='random'?'/api/match':'/api/join',{code:'ABC'}),debits:()=>debits,botAssignments:()=>botAssignments};
 }
