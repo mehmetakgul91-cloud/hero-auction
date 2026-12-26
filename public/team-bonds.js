@@ -111,3 +111,58 @@ export function bondInfoButtonMarkup(card,{language='tr'}={}){
  return `<button type="button" class="bond-info-button" data-bond-info${b?` style="--bond:${b.color}"`:''}>${b?`${b.icon} ${bondName(id,language)} · `:''}${en?'Bonds':'Bağlar'}</button>`;
 }
 
+/* ---------- auction progress ---------- */
+const bondProgressLabel=(id,count,language,boosted)=>{
+ const b=TEAM_BONDS[id],en=language==='en',tier=bondTier(id,count),left=b.size-count;
+ const state=tier===2?(en?'complete':'tamamlandı'):tier===1?(en?'small bonus, 1 more for full':'küçük bonus, tam bonus için 1 kahraman daha'):(en?`${left} more needed`:`${left} kahraman daha gerekli`);
+ return `${bondName(id,language)} ${count}/${b.size}: ${state}${tier?' ('+bondText(id,tier,language,boosted)+')':''}`;
+};
+// One compact row per player during the auction: every bond the player has
+// started, with its count, filled in as it grows. Rebuilt from each snapshot,
+// so it changes the moment a card is won. Tapping it opens the bond table.
+export function auctionBondTrackerMarkup(team=[],{language='tr',fresh=null,commanderId=null}={}){
+ const counts=countBonds(team),en=language==='en';
+ const ids=BOND_IDS.filter(id=>counts[id]).sort((a,b)=>bondTier(b,counts[b])-bondTier(a,counts[a])||counts[b]-counts[a]||BOND_IDS.indexOf(a)-BOND_IDS.indexOf(b));
+ if(!ids.length)return '';
+ const chips=ids.map(id=>{
+  const n=counts[id],tier=bondTier(id,n),b=TEAM_BONDS[id];
+  return `<span class="auction-bond${fresh?.has?.(id)?' is-new':''}" data-bond="${id}" data-tier="${tier}" style="--bond:${b.color}"><span aria-hidden="true">${b.icon}</span><span class="auction-bond-name">${bondName(id,language)}</span><b>${n}/${b.size}</b></span>`;
+ }).join('');
+ const label=ids.map(id=>bondProgressLabel(id,counts[id],language,COMMANDER_BONDS[commanderId]===id)).join('; ');
+ return `<button type="button" class="auction-bonds" data-bond-info aria-label="${en?'Bonds':'Bağlar'}: ${label}" title="${label}">${chips}</button>`;
+}
+// A small bond mark on an acquired hero's portrait; filled once its bond works.
+export function heroBondBadgeMarkup(hero,team=[],{language='tr'}={}){
+ const id=bondOf(hero);if(!id)return '';
+ const b=TEAM_BONDS[id],tier=bondTier(id,countBonds(team)[id]||0);
+ return `<span class="side-hero-bond" data-tier="${tier}" style="--bond:${b.color}" title="${bondName(id,language)}" aria-label="${language==='en'?bondName(id,language)+' bond':bondName(id,language)+' bağı'}">${b.icon}</span>`;
+}
+// Bonds that grew between two snapshots of one team.
+export function bondChanges(before=[],after=[]){
+ const from=countBonds(before),to=countBonds(after);
+ return BOND_IDS.filter(id=>(to[id]||0)>(from[id]||0)).map(id=>({id,from:from[id]||0,to:to[id],tierFrom:bondTier(id,from[id]||0),tierTo:bondTier(id,to[id])}));
+}
+// A short notice only when a bond starts working: the player's own small or
+// full bonus, or the rival's full bonus. Other growth is shown by the row alone.
+export function bondChangeNotice({id,to,tierFrom,tierTo},{language='tr',own=true,boosted=false}={}){
+ if(!TEAM_BONDS[id]||tierTo<=tierFrom||(!own&&tierTo<2))return '';
+ const b=TEAM_BONDS[id],en=language==='en',name=bondName(id,language),effect=bondText(id,tierTo,language,boosted);
+ if(!own)return en?`Rival completed ${b.icon} ${name}: ${effect}`:`Rakip ${b.icon} ${name} bağını tamamladı: ${effect}`;
+ if(tierTo===2)return en?`${b.icon} ${name} bond complete! ${effect}`:`${b.icon} ${name} bağı tamamlandı! ${effect}`;
+ return en?`${b.icon} ${name} ${to}/${b.size}: small bonus, ${effect}. One more hero for the full bonus.`:`${b.icon} ${name} ${to}/${b.size}: küçük bonus, ${effect}. Tam bonus için 1 kahraman daha.`;
+}
+// Compares the previous and the new auction snapshot of the same match.
+// fresh[seat] holds the bonds that just grew; messages are ready to show.
+export function bondNews(before,after,{language='tr'}={}){
+ const fresh=[new Set(),new Set()],messages=[];
+ if(!before||!after||before.phase!=='auction'||after.phase!=='auction'||before.code!==after.code||before.matchKey!==after.matchKey)return {fresh,messages};
+ for(const seat of [0,1]){
+  const player=after.players?.[seat],commander=COMMANDER_BONDS[player?.commander?.commanderId];
+  for(const change of bondChanges(before.players?.[seat]?.team||[],player?.team||[])){
+   fresh[seat].add(change.id);
+   const text=bondChangeNotice(change,{language,own:seat===after.me,boosted:commander===change.id});
+   if(text)messages.push(text);
+  }
+ }
+ return {fresh,messages};
+}

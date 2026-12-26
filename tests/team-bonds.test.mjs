@@ -4,7 +4,7 @@ import {battleRoster,battleCard,simulateRosterBattle} from '../battle-roster.js'
 import {prepareLiveArenaTeams} from '../commander-live-team-preparation.js';
 import {calculateHeroRawDamage} from '../battle-damage-formula.js';
 import {chooseBotBid} from '../bot-strategy.js';
-import {TEAM_BONDS,BOND_IDS,heroBond,activeBonds,countBonds,applyTeamBonds,bondText,bondChipsMarkup,bondOfferMarkup,bondSize,bondHeroNames,bondMatrixMarkup,bondInfoButtonMarkup} from '../public/team-bonds.js';
+import {TEAM_BONDS,BOND_IDS,heroBond,activeBonds,countBonds,applyTeamBonds,bondText,bondChipsMarkup,bondOfferMarkup,bondSize,bondHeroNames,bondMatrixMarkup,bondInfoButtonMarkup,auctionBondTrackerMarkup,heroBondBadgeMarkup,bondChanges,bondChangeNotice,bondNews} from '../public/team-bonds.js';
 const unit=(id,extra={})=>({id,role:'fighter',attack:100,defense:100,speed:100,maxHp:200,hp:200,shield:0,...extra});
 const of=(bond,n)=>battleRoster.filter(h=>heroBond(h.id)===bond).slice(0,n).map(h=>h.id);
 const team=(bond,n)=>[...of(bond,n),...Array.from({length:5-n},(_,i)=>'none-'+i)].map(id=>unit(id));
@@ -80,4 +80,38 @@ test('the bond table lists every bond with its heroes, requirement, effect and o
  assert.match(html,/<tr data-bond="sky" data-tier="0" class="is-offered"/);assert.match(html,/Güçlü/);assert.match(html,/2: küçük · 3: tam/);assert.match(html,/Sen 1\/2/);
  assert.match(bondMatrixMarkup([],[],{language:'en'}),/2 heroes.*Strong/s);
  assert.match(bondInfoButtonMarkup({name:card.name}),/data-bond-info[^>]*>⚡ Gök · Bağlar</);assert.match(bondInfoButtonMarkup({id:'x'}),/>Bağlar</);
+});
+test('the auction row shows every started bond with its count and fills in as it grows',()=>{
+ const byName=id=>battleRoster.filter(h=>heroBond(h.id)===id).map(h=>({name:h.name}));
+ const [e1,e2]=byName('ember'),[s1,s2,s3]=byName('sky'),[f1]=byName('frost');
+ assert.equal(auctionBondTrackerMarkup([]),'');
+ const html=auctionBondTrackerMarkup([e1,s1,f1,e2,s2],{fresh:new Set(['ember']),commanderId:'attack'});
+ assert.match(html,/^<button type="button" class="auction-bonds" data-bond-info/);
+ assert.deepEqual([...html.matchAll(/data-bond="(\w+)" data-tier="(\d)"/g)].map(m=>m[1]+m[2]),['ember2','sky1','frost0'],'complete first, then strong bonds with the small bonus, then started ones');
+ assert.match(html,/class="auction-bond is-new" data-bond="ember"/);assert.equal((html.match(/is-new/g)||[]).length,1);
+ assert.match(html,/<b>2\/2<\/b>.*<b>2\/3<\/b>.*<b>1\/2<\/b>/s);
+ assert.match(html,/Kor 2\/2: tamamlandı \(Takım saldırısı \+%10\)/,'the label carries the commander boost');
+ assert.match(html,/Gök 2\/3: küçük bonus, tam bonus için 1 kahraman daha \(Rakip savunması −%4\)/);
+ assert.match(html,/Buz 1\/2: 1 kahraman daha gerekli/);
+ assert.match(auctionBondTrackerMarkup([s1,s2,s3],{language:'en'}),/Sky 3\/3: complete \(Enemy defense −16%\)/);
+ assert.match(heroBondBadgeMarkup(e1,[e1]),/class="side-hero-bond" data-tier="0"[^>]*>🔥</);
+ assert.match(heroBondBadgeMarkup(e1,[e1,e2]),/data-tier="2"/);assert.equal(heroBondBadgeMarkup({name:'Bilinmeyen'}),'');
+});
+test('a won card reports only the bonds that grew, and announces only bonds that start working',()=>{
+ const byName=id=>battleRoster.filter(h=>heroBond(h.id)===id).map(h=>({name:h.name}));
+ const [e1,e2]=byName('ember'),[s1,s2,s3]=byName('sky'),[f1,f2]=byName('frost');
+ assert.deepEqual(bondChanges([e1],[e1,e2]),[{id:'ember',from:1,to:2,tierFrom:0,tierTo:2}]);
+ assert.deepEqual(bondChanges([e1,e2],[e1,e2]),[]);
+ assert.equal(bondChangeNotice(bondChanges([],[f1])[0]),'','a first hero is shown by the row, not a notice');
+ assert.equal(bondChangeNotice(bondChanges([f1],[f1,f2])[0]),'❄️ Buz bağı tamamlandı! Rakip saldırısı −%8');
+ assert.equal(bondChangeNotice(bondChanges([s1],[s1,s2])[0]),'⚡ Gök 2/3: küçük bonus, Rakip savunması −%4. Tam bonus için 1 kahraman daha.');
+ assert.equal(bondChangeNotice(bondChanges([s1],[s1,s2])[0],{own:false}),'','the rival’s small bonus stays quiet');
+ assert.equal(bondChangeNotice(bondChanges([s1,s2],[s1,s2,s3])[0],{own:false}),'Rakip ⚡ Gök bağını tamamladı: Rakip savunması −%16');
+ assert.equal(bondChangeNotice(bondChanges([e1],[e1,e2])[0],{language:'en',boosted:true}),'🔥 Ember bond complete! Team attack +10%');
+ const room=(mine,theirs,extra={})=>({code:'A',matchKey:'A:1',phase:'auction',me:1,players:[{team:theirs},{team:mine,commander:{commanderId:'attack'}}],...extra});
+ const news=bondNews(room([e1],[s1,s2]),room([e1,e2],[s1,s2,s3]));
+ assert.deepEqual(news.fresh.map(set=>[...set]),[['sky'],['ember']]);
+ assert.deepEqual(news.messages,['Rakip ⚡ Gök bağını tamamladı: Rakip savunması −%16','🔥 Kor bağı tamamlandı! Takım saldırısı +%10']);
+ for(const [before,after] of [[null,room([e1,e2],[])],[room([e1],[]),room([e1,e2],[],{matchKey:'A:2'})],[room([e1],[]),room([e1,e2],[],{phase:'calculation'})]])
+  assert.deepEqual(bondNews(before,after).messages,[],'nothing is announced across matches, phases or a fresh load');
 });
