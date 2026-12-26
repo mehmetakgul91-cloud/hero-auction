@@ -581,7 +581,7 @@ function animateMove(e,onContact){
  if(!target)return;
  const amount=Number(e.value)>0?(heal||shield?'+':'−')+Math.round(Number(e.value))+(e.critical?'!':''):'';
  const castKey=e.version??e.actionId??`${e.round}:${e.side}:${e.actorId}`,side=e.side===1?1:0;
- const strikeSound=()=>{if(splash)return;arenaSfx.play(signature,{pitch:special?.88:1});if(e.critical||special)arenaSfx.play('critical');};
+ const strikeSound=()=>{if(!splash)arenaSfx.hit(signature,{special,critical:!!e.critical});};
  if(!heal&&!shield&&!splash)lastStrike=[actor,target].map(card=>card.querySelector('.arena-hero-label')?.textContent||'').filter(Boolean).join(' → ');
  if(arenaStage.active){
   const timing=arenaStage.cast({actorCard:actor,targetCard:target,hero,kind,special,splash,critical:!!e.critical,label:amount,time,reducedMotion,castKey,

@@ -32,6 +32,19 @@ export function arenaFormation({width,height,lanes}){
   });
  });
 }
+// Two fighters may not share a footprint. Returns how far each must step aside
+// ([ax,ay,bx,by]); the heavier "weight" moves more, so a running attacker steps
+// around a standing fighter instead of shoving him. Formation spots never touch.
+export const FOOTPRINT={x:.46,y:.24};
+export function footprintPush(a,b){
+ const size=(a.size+b.size)/2,rx=FOOTPRINT.x*size,ry=FOOTPRINT.y*size;
+ let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx/rx,dy/ry);
+ if(d>=1)return [0,0,0,0];
+ // Exactly on top of each other: split up and down, the same way every frame.
+ if(d<1e-3){dx=0;dy=(a.key<b.key?1:-1)*ry*1e-3;d=1e-3;}
+ const need=1/d-1,wa=a.weight??1,wb=b.weight??1,share=wa+wb||1;
+ return [-dx*need*wa/share,-dy*need*wa/share,dx*need*wb/share,dy*need*wb/share].map(v=>v||0);
+}
 // Screen position of a world point for a camera {x,y,z} (x,y = world centre).
 export function cameraMatrix({x,y,z},{width,height},shake={x:0,y:0}){
  return {z,tx:width/2-x*z+shake.x,ty:height/2-y*z+shake.y};
@@ -189,10 +202,14 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
    if(friendly){if(!special||reducedMotion)light(target,spec.color,kind);}
    else{
     const v=Math.hypot(target.x-actor.x,target.y-actor.y)||1;
-    target.hit={at:clock,x:(target.x-actor.x)/v,y:(target.y-actor.y)/v,power:splash?.4:strong?1.15:.9};
+    // Hit-stop: both fighters freeze for a few frames before the recoil, so the
+    // blow reads as landing. Wall-clock timers are untouched (picture only).
+    const stop=reducedMotion||splash?0:strong?.085:.055;
+    target.hit={at:clock+stop,x:(target.x-actor.x)/v,y:(target.y-actor.y)/v,power:splash?.4:strong?1.15:.9,flash:splash?.35:strong?.8:.6};
+    if(actor.cast&&actor.cast.target===target)actor.cast.stop=stop;
     if(!reducedMotion){
      if(!splash)playStrike(scene);
-     if(!splash&&strong)api.shake(3);
+     if(!splash)api.shake(strong?5:1.8);
     }else ring(target,'#fff');
    }
    number(target,label,{kind:friendly?kind:'damage',critical,small:splash});
@@ -260,7 +277,7 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
     o.scale=1+.16*ease(p/.5);const v=p<.55?ease(p/.55):1+ease((p-.55)/.45),i=Math.min(1,Math.floor(v));
     o.cell=first+i;o.next=o.cell+1;o.blend=ease((v-i-.35)/.3);o.trail=c.still?0:Math.sin(Math.PI*go);
    }else{
-    const hold=c.special?.22:.12,back=ease((time-c.arrival-hold)/(c.special?.34:.26));
+    const hold=(c.special?.22:.12)+(c.stop||0),back=ease((time-c.arrival-hold)/(c.special?.34:.26));
     if(back>=1){t.cast=null;}
     else{o.x=lerp(reach.x,t.hx,back);o.y=lerp(reach.y,t.hy,back);o.lift+=c.still?0:S*.15*Math.sin(Math.PI*back);o.scale=1.16-.16*back;o.cell=back<.45?first+2:0;}
    }
@@ -268,7 +285,8 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
   const h=t.hit;
   if(h&&!reduced){
    const time=clock-h.at,k=Math.exp(-time*8)*Math.cos(time*19)*h.power*t.size;
-   if(time>.7)t.hit=null;else{o.x+=h.x*k*.17;o.y+=h.y*k*.07;o.rot+=Math.sign(h.x||1)*k/t.size*.16;}
+   if(time<0){o.sx*=1.05;o.sy*=.95;}// frozen in the hit-stop, slightly squashed
+   else if(time>.7)t.hit=null;else{o.x+=h.x*k*.17;o.y+=h.y*k*.07;o.rot+=Math.sign(h.x||1)*k/t.size*.16;}
   }
   if(t.dead){
    const p=clamp(t.fall/.62),drop=p<1?p*p:1-.06*Math.sin(clamp((t.fall-.62)/.2)*Math.PI);
@@ -276,6 +294,26 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
   }else if(cheering===t.side&&!reduced){const j=Math.abs(Math.sin(clock*5.4+t.phase));o.lift=t.size*.24*j;o.sy=1+.06*j;}
   if(t.rise>0){o.lift+=t.size*.2*t.rise;}
   t.x=o.x;t.y=o.y;return o;
+ }
+ // Keeps living fighters off each other's footprint. Pushes are worked out from
+ // the animated poses, then eased in, so nobody jitters or teleports.
+ function separate(poses,dt){
+  const live=poses.filter(([t])=>!t.dead&&finale?.who!==t);
+  for(const [t] of poses){t.pushX=0;t.pushY=0;}
+  const weight=t=>t.cast&&!t.cast.still?1:t.cast?.6:.25;
+  for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++){
+   const [a,oa]=live[i],[b,ob]=live[j];
+   if(a.cast?.target===b||b.cast?.target===a)continue;// the blow itself is meant to touch
+   const [ax,ay,bx,by]=footprintPush({x:oa.x,y:oa.y,size:a.size,weight:weight(a),key:a.key},{x:ob.x,y:ob.y,size:b.size,weight:weight(b),key:b.key});
+   a.pushX+=ax;a.pushY+=ay;b.pushX+=bx;b.pushY+=by;
+  }
+  const k=reduced?1:1-Math.exp(-16*dt);
+  for(const [t,o] of poses){
+   t.nudgeX=lerp(t.nudgeX||0,t.pushX,k);t.nudgeY=lerp(t.nudgeY||0,t.pushY,k);
+   if(Math.abs(t.nudgeX)<.05&&Math.abs(t.nudgeY)<.05){t.nudgeX=t.nudgeY=0;continue;}
+   o.x+=t.nudgeX;o.y+=t.nudgeY;t.x=o.x;t.y=o.y;
+  }
+  return poses;
  }
  function drawActor(ctx,t,o){
   const {art}=t,S=t.size*o.scale;if(!art)return;
@@ -294,8 +332,8 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
    if(mix<1){ctx.globalAlpha=1;cell(o.cell);}
    if(mix>0){ctx.globalAlpha=mix;cell(o.next);}
   }
-  const flash=t.hit?1-(clock-t.hit.at)/.15:0;
-  if(flash>0&&!t.cast){ctx.globalAlpha=flash*.4;put(art.white,0,0);}
+  const flash=t.hit?clamp(1-(clock-t.hit.at)/.13):0;
+  if(flash>0&&!t.cast){ctx.globalAlpha=flash*(t.hit.flash??.4);put(art.white,0,0);}
   ctx.restore();
  }
  function drawFooting(ctx,t,o){
@@ -392,7 +430,7 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
   for(let i=effects.length-1;i>=0;i--)if(effects[i].run&&effects[i].at<=clock)effects.splice(i,1)[0].run();
   aim(dt);dim+=((finale?.dim??dimTarget)-dim)*(1-Math.exp(-9*dt));
   const s=camera.shake?{x:Math.sin(clock*83)*camera.shake,y:Math.cos(clock*71)*camera.shake*.7}:{x:0,y:0},m=cameraMatrix(camera,{width,height},s),w=world();
-  const poses=[...actors.values()].map(t=>[t,pose(t)]).sort((p,q)=>p[0].y-q[0].y||(p[0].cast?1:-1));
+  const poses=separate([...actors.values()].map(t=>[t,pose(t)]),dt).sort((p,q)=>p[0].y-q[0].y||(p[0].cast?1:-1));
   const raised=t=>!t.dead&&(!!t.cast||(t.spotUntil>clock))||finale?.who===t;
   for(const ctx of [g,a]){ctx.setTransform(1,0,0,1,0,0);if(ctx===a)ctx.clearRect(0,0,air.width,air.height);ctx.setTransform(dpr*m.z,0,0,dpr*m.z,dpr*m.tx,dpr*m.ty);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';}
   drawWorld(g,w,m);drawEffects(g,'ground');
