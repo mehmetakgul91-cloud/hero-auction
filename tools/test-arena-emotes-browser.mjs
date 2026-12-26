@@ -69,7 +69,7 @@ async function verifyCompactIdle(page,mode){
  }
 }
 async function layoutSnapshot(page,mode){
- const selectors=mode==='arena'?['.arena-room-nav','#arena-score','#battle-arena','#experimental-commander-controls']:['#stage','#player0','#player1','#bidbutton','#passbutton','#player0 .auction-player-heading','#player1 .auction-player-heading','#player0 .teams','#player1 .teams','.auction-card-details','#auction-lane-bonuses','#chat-compose'];
+ const selectors=mode==='arena'?['.arena-room-nav','#arena-score','#battle-arena','#experimental-commander-controls']:['#stage','#player0','#player1','#bidbutton','#passbutton','#player0 .auction-player-heading','#player1 .auction-player-heading','#player0 .teams','#player1 .teams','.auction-card-details','#auction-role','#chat-compose'];
  const result={};for(const selector of selectors)if(await visible(page,selector))result[selector]=await documentBox(page,selector);return result;
 }
 async function verifyBubbles(page,mode){
@@ -80,7 +80,7 @@ async function verifyBubbles(page,mode){
   assert.ok(box.x>=-1&&box.x+box.width<=page.viewportSize().width+1,'large reaction stays inside horizontal viewport');
   assert.equal(await img.evaluate(node=>getComputedStyle(node.parentElement).pointerEvents),'none','reaction cannot intercept gameplay input');
   assert.equal(await img.evaluate(node=>getComputedStyle(node.parentElement).zIndex),'30','reaction retains its shared overlay layer');
-  for(const selector of mode==='arena'?['#arena-score','#experimental-commander-controls','#arena-music-toggle','.arena-home-link','#arena-friend-opponent','.arena-emote-toggle']:['#bidrange','#bidbutton','#passbutton','#player0 .auction-player-heading .name','#player1 .auction-player-heading .name','#auction-active','#auction-passive','#auction-lane-bonuses','.arena-emote-toggle','#minusbid','#plusbid','#chat-compose','#chat-input','#chat-send']){
+  for(const selector of mode==='arena'?['#arena-score','#experimental-commander-controls','#arena-music-toggle','.arena-home-link','#arena-friend-opponent','.arena-emote-toggle']:['#bidrange','#bidbutton','#passbutton','#player0 .auction-player-heading .name','#player1 .auction-player-heading .name','#auction-active','#auction-passive','#auction-role','.arena-emote-toggle','#minusbid','#plusbid','#chat-compose','#chat-input','#chat-send']){
    if(!await visible(page,selector))continue;
    assert.ok(!overlap(box,await page.locator(selector).first().boundingBox()),`large reaction must not obscure ${selector}`);
   }
@@ -113,14 +113,14 @@ async function verifyAuctionContent(page,teamSize){
   const layout=last.y+last.height<=page.viewportSize().height+1?null:await page.evaluate(()=>Object.fromEntries(['.auction-main','.auction-hero','.auction-card-details','.bond-offer','#player0','#player1','#player0 .bond-chips','#player1 .bond-chips','#player0 .auction-player-heading'].map(s=>{const n=document.querySelector(s);if(!n)return [s,null];const r=n.getBoundingClientRect();return [s,{y:Math.round(r.y+scrollY),h:Math.round(r.height)}];})));
   assert.ok(!layout,'all ten acquired cards fit 390x844 without scrolling; last card bottom '+Math.round(last.y+last.height)+' '+JSON.stringify(layout));
  }
- for(const selector of ['#auction-active','#auction-passive','#auction-lane-bonuses']){
+ for(const selector of ['#auction-active','#auction-passive','#auction-role']){
   assert.equal(await visible(page,selector),true,selector+' remains visible without a disclosure click');
   assert.equal(await page.locator(selector).evaluate(node=>node.scrollHeight<=node.clientHeight+1&&node.scrollWidth<=node.clientWidth+1),true,selector+' is not clipped');
  }
  assert.equal(await page.locator('#auction-active').textContent(),'⚔ Aktif: '+abilityImpact(fixtureHeroes[0].active,{compact:true}));
  assert.equal(await page.locator('#auction-passive').textContent(),'✦ Pasif: '+abilityImpact(fixtureHeroes[0].passive,{compact:true}));
- assert.match(await page.locator('#auction-lane-bonuses').textContent(),/ÖN SAF.*%.*ARKA SAF.*%/);
- assert.ok(await page.locator('#auction-lane-bonuses').evaluate(node=>parseFloat(getComputedStyle(node).fontSize)>=11));
+ assert.match(await page.locator('#auction-role').textContent(),/^(🛡️ TANK|⚔️ SAVAŞÇI|🥷 SUİKASTÇI|🔮 BÜYÜCÜ|💚 ŞİFACI \/ DESTEK)$/);
+ assert.ok(await page.locator('#auction-role').evaluate(node=>parseFloat(getComputedStyle(node).fontSize)>=11));
  const main=await documentBox(page,'.auction-main'),details=await documentBox(page,'.auction-card-details');
  assert.ok(details.y>=main.y+main.height&&details.width>=main.width-1,'ability text is full-width below the art/bid composition');
  for(const selector of ['#bidbutton','#passbutton','#minusbid','#plusbid','.arena-emote-toggle']){
