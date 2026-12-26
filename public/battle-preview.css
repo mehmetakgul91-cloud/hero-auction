@@ -579,6 +579,9 @@ body:not(.arena-room) .formation{margin-top:6px;padding:10px}
 
 /* Fixed Arcane Surge bonus: persist through all three server-owned rounds. */
 .arena-surge-status{position:absolute;left:50%;bottom:25px;transform:translateX(-50%);z-index:5;max-width:94%;padding:2px 3px;border:1px solid #e1b0ff;border-radius:5px;background:#371253f2;color:#f5e5ff;font:800 7px/1.1 system-ui,sans-serif;white-space:nowrap;pointer-events:none}
+/* Series stars over the hero. The canvas arena paints its own over the head, so the card badge is only for the plain card view. */
+.arena-star-badge{position:absolute;left:50%;top:-12px;transform:translateX(-50%);z-index:6;color:#ffd23f;font:900 15px/1 system-ui,sans-serif;letter-spacing:1px;white-space:nowrap;text-shadow:0 0 2px #2a1a02,0 1px 2px #000,0 0 6px #ffb20099;pointer-events:none}
+.battle-arena.arena-engine .arena-star-badge{display:none}
 .arena-surge-status[data-state="pending"]{border-style:dashed;background:#252132ed}
 .arcane-surge-active .arena-portrait{outline:2px solid #cb91ef;outline-offset:-2px}
 

@@ -7,6 +7,7 @@ import {heroAttackSignature,heroAttackTiming} from './hero-attack-effects.js';
 import {abilitySpec,playAbility,playStrike} from './arena-stage-abilities.js';
 import {COMMANDERS,playCommander} from './arena-stage-commander.js';
 import {GROUND_DETAIL,bakeArenaGround} from './arena-ground-detail.js';
+import {clampStars} from './series-rules.js';
 import {meleeContactDistance} from './arena-visual-motion.js';
 
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -176,6 +177,7 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
     actor.shield=unit.hp>0&&Number(unit.shield)>0;
     actor.stunned=unit.hp>0&&(unit.commanderStunNextAction===true||unit.commanderStunNextAttack===true);
     actor.surge=card.classList.contains('arcane-surge-active');
+    actor.stars=clampStars(unit.stars);
     if(unit.hp<=0&&!actor.dead)actor.dying=true;
     if(unit.hp>0&&(actor.dead||actor.dying)){if(actor.dead){actor.rise=1;light(actor);}actor.dead=false;actor.dying=false;actor.fall=0;}
    });
@@ -378,7 +380,19 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
   }
   if(t.surge){ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.4+.12*Math.sin(clock*6);ctx.drawImage(glow('#b06cff'),cx-S*.6,cy-S*.7,S*1.2,S*1.4);ctx.restore();}
   if(t.stunned)for(let i=0;i<3;i++){const k=clock*4+i*TAU/3;ctx.save();ctx.translate(cx+Math.cos(k)*S*.24,o.y-S*.98+Math.sin(k)*S*.06);ctx.globalAlpha=.65+.35*Math.sin(k);ctx.drawImage(glow('#ffe45c'),-S*.09,-S*.09,S*.18,S*.18);ctx.restore();}
-  if(t.aimedUntil>clock&&t.aimedKind==='foe'&&!reduced){const b=Math.sin(clock*13)*S*.03;ctx.save();ctx.translate(cx,o.y-S*1.04+b);ctx.fillStyle='#ff4a54';ctx.strokeStyle='#2a0508';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-S*.09,-S*.07);ctx.lineTo(S*.09,-S*.07);ctx.lineTo(0,S*.06);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();}
+  const starR=Math.max(8,S*.085);if(t.stars)drawStars(ctx,t.stars,cx,o.y-o.lift-S*1.02,starR);
+  if(t.aimedUntil>clock&&t.aimedKind==='foe'&&!reduced){const b=Math.sin(clock*13)*S*.03;ctx.save();ctx.translate(cx,o.y-S*1.04-(t.stars?starR*2.3:0)+b);ctx.fillStyle='#ff4a54';ctx.strokeStyle='#2a0508';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-S*.09,-S*.07);ctx.lineTo(S*.09,-S*.07);ctx.lineTo(0,S*.06);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();}
+ }
+ // Series stars above the head: still, solid gold with a dark rim, readable on a phone.
+ function drawStars(ctx,count,cx,cy,r){
+  ctx.save();ctx.lineJoin='round';
+  for(let i=0;i<count;i++){
+   const x=cx+(i-(count-1)/2)*r*2.15;
+   ctx.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,q=k%2?r*.45:r;ctx.lineTo(x+Math.cos(a)*q,cy+Math.sin(a)*q);}ctx.closePath();
+   ctx.lineWidth=Math.max(2,r*.32);ctx.strokeStyle='#2a1a02';ctx.stroke();
+   const g=ctx.createLinearGradient(x,cy-r,x,cy+r);g.addColorStop(0,'#fff1a6');g.addColorStop(.55,'#ffcc33');g.addColorStop(1,'#e08a00');ctx.fillStyle=g;ctx.fill();
+  }
+  ctx.restore();
  }
  // One painting, continued by its own mirror image in every direction, so the
  // camera can centre a fighter at the edge without ever finding the border.
@@ -490,5 +504,5 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
  function reset(){clear();slow=1;finale=null;cheering=null;dim=0;for(const actor of actors.values())actor.card.style.translate='';actors.clear();}
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden)stop();else start();});
  return {sync,cast,commander,preloadCommanders,clear,reset,finale:playFinale,note:(card,text)=>{const t=byCard.get(card);if(t)number(t,text,{kind:'note'});},
-  get active(){return active;},get busy(){return !!finale;},inspect:()=>({camera:{...camera},quality,effects:effects.length,particles:particles.length,actors:[...actors.values()].map(t=>({id:t.id,side:t.side,x:t.x,y:t.y,dead:t.dead})),labels:painted.map(x=>({...x}))}),destroy(){clear();deactivate();}};
+  get active(){return active;},get busy(){return !!finale;},inspect:()=>({camera:{...camera},quality,effects:effects.length,particles:particles.length,actors:[...actors.values()].map(t=>({id:t.id,side:t.side,x:t.x,y:t.y,dead:t.dead,stars:t.stars||0})),labels:painted.map(x=>({...x}))}),destroy(){clear();deactivate();}};
 }
