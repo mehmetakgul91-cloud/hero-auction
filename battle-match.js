@@ -11,7 +11,9 @@ export function normalizeBattleCard(card){
   if(!id)throw new Error('Hero not in initial 50-character roster');
   const power=Number(card.power??card.strength??card.score);
   if(!Number.isInteger(power)||power<1||power>100)throw new Error('Invalid power');
-  return {id,power};
+  const stars=Number(card.stars??0);
+  if(!Number.isInteger(stars)||stars<0||stars>2)throw new Error('Invalid stars');
+  return stars?{id,power,stars}:{id,power};
 }
 export function prepareBattleTeams(auctionState){
   if(!auctionState||!auctionState.finished)throw new Error('Auction must finish before battle');
@@ -43,5 +45,5 @@ export function auctionRoomToBattleState(room){
   if(!a||!b||!Array.isArray(a.team)||!Array.isArray(b.team))throw new Error('Auction teams are missing');
   if(!Number.isSafeInteger(a.credits)||a.credits< -10000||!Number.isSafeInteger(b.credits)||b.credits< -10000)
     throw new Error('Auction credit balances are invalid');
-  return {finished:true,teamA:a.team.map(c=>({id:c.id,name:c.name,power:c.power})),teamB:b.team.map(c=>({id:c.id,name:c.name,power:c.power})),remainingCreditsA:a.credits,remainingCreditsB:b.credits};
+  return {finished:true,teamA:a.team.map(c=>({id:c.id,name:c.name,power:c.power,...(c.stars?{stars:c.stars}:{})})),teamB:b.team.map(c=>({id:c.id,name:c.name,power:c.power,...(c.stars?{stars:c.stars}:{})})),remainingCreditsA:a.credits,remainingCreditsB:b.credits};
 }

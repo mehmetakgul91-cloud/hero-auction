@@ -71,7 +71,7 @@ export async function settleBotMatch({database,room,winner,serverFailure=false,f
  if(serverFailure!==false&&!['server_failure','server_restart'].includes(serverFailure))throw fail('Geçersiz sunucu hata kanıtı.');
  if(forfeit!==false&&!(forfeit===true&&winner===1&&!serverFailure))throw fail('Geçersiz sunucu hükmen kayıp kararı.');
  const result=room.battleSync?.result;
- if(!serverFailure&&!forfeit&&result&&(result.winner!==winner||result.live&&!result.finished))throw fail('Savaşın nihai sonucu doğrulanmadı.');
+ if(!serverFailure&&!forfeit&&result&&((result.seriesWinner!==undefined?result.seriesWinner:result.winner)!==winner||result.live&&!result.finished))throw fail('Savaşın nihai sonucu doğrulanmadı.');
  return transaction(database,async client=>{
   const matchId=botMatchId(room);
   await client.query("SELECT pg_advisory_xact_lock(hashtext('bot-match'),hashtext($1))",[matchId]);

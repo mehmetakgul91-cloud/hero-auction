@@ -25,6 +25,8 @@ export function createCombinedPreparationState({matchKey,team,preparation,reques
    state.formation=copy(data.preparation);state.formationLocked=!!data.preparation.ready;state.selectedHeroSlot=null;
   }
   if(data.options){state.options=data.options;state.baseline=data.baseline;}
+  // Later battles of a series keep the first battle's commander.
+  if(data.seriesCommander?.commanderId){state.seriesCommander=data.seriesCommander.commanderId;if(!locked)state.selected=state.seriesCommander;}
   state.locked=locked;state.selected=locked?.commanderId??state.selected;if(locked)state.normalStyle=locked.normalStyle??0;
   state.ready=data.commanderSelection?.ready??data.ready??[];
   state.error=null;state.uncertain=false;state.previewPending=false;
@@ -62,13 +64,13 @@ export function createCombinedPreparationState({matchKey,team,preparation,reques
   void Promise.resolve(saveDraft(copy(state.formation))).catch(()=>{});void refresh();
  }
  return {refresh,confirm,snapshot:()=>copy(state),
-  select(id){if(blocked()||!state.options.some(o=>o.commanderId===id))return;if(state.selected!==id)state.normalStyle=0;state.selected=id;state.required=false;publish();},
+  select(id){if(blocked()||state.seriesCommander&&id!==state.seriesCommander||!state.options.some(o=>o.commanderId===id))return;if(state.selected!==id)state.normalStyle=0;state.selected=id;state.required=false;publish();},
   selectStyle(style){if(blocked()||!state.selected||![0,1,2].includes(style))return;state.normalStyle=style;publish();},
   move(slot,lane){
    if(blocked()||state.formationLocked||!Number.isInteger(slot)||slot<0||slot>=5||!['front','back'].includes(lane)||state.formation.lanes[slot]===lane)return;
    const formation={...state.formation,lanes:[...state.formation.lanes]};formation.lanes[slot]=lane;editFormation(formation);
   },
-  reset(){if(!blocked()&&!state.formationLocked){state.selected=null;state.required=false;editFormation(buildDefaultFormation(team));}},
+  reset(){if(!blocked()&&!state.formationLocked){state.selected=state.seriesCommander||null;state.required=false;editFormation(buildDefaultFormation(team));}},
   selectHero(slot){
    if(blocked()||state.formationLocked||!Number.isInteger(slot)||slot<0||slot>=5)return;
    const first=state.selectedHeroSlot;
@@ -167,7 +169,7 @@ export function mountCombinedPreparation({root,code,token,matchKey,team,preparat
   const choiceKey=JSON.stringify(s.options.map(o=>[o.commanderId,o.profile.levels]));
   // Keep choices present during a lane refresh; only values are unavailable.
   if(s.options.length&&choiceKey!==lastChoices){lastChoices=choiceKey;choices.replaceChildren();buttons=new Map();for(const option of s.options){const id=option.commanderId,button=el('button',undefined,'combined-choice'),img=el('img');button.type='button';img.src=portraits[id];img.alt='';img.onerror=()=>{img.hidden=true;};button.append(img,el('strong',names[id]));button.setAttribute('aria-label',names[id]+' · '+pick('Seviye ','Level ')+(option.profile.levels[id]??0));button.onclick=()=>{controller.select(id);buttons.get(id)?.focus({preventScroll:true});};choices.append(button);buttons.set(id,button);}}
-  for(const [id,button]of buttons){button.setAttribute('aria-pressed',String(s.selected===id));button.disabled=frozen||unavailable;}
+  for(const [id,button]of buttons){button.setAttribute('aria-pressed',String(s.selected===id));button.disabled=frozen||unavailable||!!s.seriesCommander&&id!==s.seriesCommander;}
   commanderHeading.querySelector('.combined-level').textContent=option?pick('Seviye ','Level ')+option.profile.levels[s.selected]:'';
   const language=english?'en':'tr',styleKey=JSON.stringify([s.selected,s.normalStyle,frozen]);
   if(styleKey!==lastStyles){lastStyles=styleKey;const refocus=styles.contains(doc.activeElement);styles.replaceChildren();styles.hidden=!s.selected;
@@ -182,7 +184,7 @@ export function mountCombinedPreparation({root,code,token,matchKey,team,preparat
    }
    for(const {id,tier,count} of boostable){const item=bondList?.querySelector('[data-bond="'+id+'"]'),boosted=COMMANDER_BONDS[s.selected]===id;if(item){item.textContent=TEAM_BONDS[id].icon+' '+bondName(id,language)+' '+Math.min(count,bondSize(id))+'/'+bondSize(id)+' · '+bondText(id,tier,language,boosted)+(boosted?pick(' · komutan etkisi',' · commander boost'):'');item.classList.toggle('is-boosted',boosted);}}
   }
-  note.textContent=!s.selected?pick('Komutan seçilmeden devam edilemez.','Choose a commander before continuing.'):'';
+  note.textContent=!s.selected?pick('Komutan seçilmeden devam edilemez.','Choose a commander before continuing.'):s.seriesCommander&&!s.locked?pick('Komutan seri boyunca aynı kalır.','The commander stays the same for the whole series.'):'';
   note.hidden=!note.textContent;
   const summaryKey=JSON.stringify([option,s.baseline,unavailable,s.error]);
   if(summaryKey!==lastSummary){

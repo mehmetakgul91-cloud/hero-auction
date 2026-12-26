@@ -57,6 +57,9 @@ import {createLiveCommanderCombat} from './commander-live-combat.js';
 import {isLiveCommanderApiAvailable} from './commander-live-api-access.js';
 import {createArenaEmotesService,arenaEmoteMatchKey,arenaEmotePlatformAllowed,validateArenaEmoteInput} from './arena-emotes-service.js';
 import {settleLiveBattle} from './live-battle-settlement.js';
+import {battleRoundKey,recordSeriesBattle,submitSeriesChoice,seriesChoicesDue,applySeriesChoices,carriedFormation,seriesView} from './series-match.js';
+import {planSeriesRewards,creditSeriesCurrency,seriesRewardView,SERIES_CURRENCY_TABLE} from './series-rewards.js';
+import {normalizeSeriesLength} from './public/series-rules.js';
 import {orientBattleSummary} from './public/battle-summary-data.js';
 import {createArena3dDemo} from './arena-3d-demo.js';
 import {startRoomArenaTheme,roomArenaPresentation} from './arena-theme.js';
@@ -117,9 +120,9 @@ function updateAuctionCommandersForAccount(accountId,profile){
 const commanderTurnSessions=new Map();
 const liveCommanderAbilitySessions=new Map();
 const commanderTurnApiEnabled=process.env.EXPERIMENTAL_COMMANDER_TURNS==='1';
-const liveArenaLifecycle=createLiveArenaLifecycle({ultimateTargetWindows:true,readablePacing:true,intervalMs:900,onError:(e,key)=>{console.error('Live arena stopped:',key,e.message);const room=rooms.get(key.split(':')[0]);if(room?.botEntry&&victoryMatchId(room)===key)queueBotSettlement(room,null,'server_failure');},onFinish:(snapshot,key)=>{
+const liveArenaLifecycle=createLiveArenaLifecycle({ultimateTargetWindows:true,readablePacing:true,intervalMs:900,onError:(e,key)=>{console.error('Live arena stopped:',key,e.message);const room=rooms.get(key.split(':')[0]);if(room?.botEntry&&room.code+':'+battleRoundKey(room)===key)queueBotSettlement(room,null,'server_failure');},onFinish:(snapshot,key)=>{
  const room=rooms.get(key.split(':')[0]);
- if(settleLiveBattle(room,key,snapshot,settleFinishedMatch))publish(room);
+ if(settleLiveBattle(room,key,snapshot,finishSeriesBattle))publish(room);
 }});
 const liveArenaMatchKeys=new Map();
 const arenaEmotes=createArenaEmotesService({onEvent:room=>{
@@ -254,7 +257,7 @@ async function initializeModeration(){
 
 let databaseReady=false;
 function markRoom(r){if(database&&r)dirtyRooms.add(r.code)}
-async function initializeDatabase(){if(!database)return;try{await database.query('CREATE TABLE IF NOT EXISTS hero_auction_rooms (code VARCHAR(3) PRIMARY KEY, state JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())');await database.query('CREATE TABLE IF NOT EXISTS hero_auction_wallets (account_id TEXT PRIMARY KEY, gold INTEGER NOT NULL DEFAULT 500 CHECK(gold>=0))');await database.query('CREATE TABLE IF NOT EXISTS hero_auction_user_profiles(account_id TEXT PRIMARY KEY,display_name TEXT NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())');await database.query('CREATE TABLE IF NOT EXISTS hero_auction_admin_accounts (account_id TEXT PRIMARY KEY, banned BOOLEAN NOT NULL DEFAULT false)');await database.query('CREATE TABLE IF NOT EXISTS hero_auction_admin_audit (id BIGSERIAL PRIMARY KEY, account_id TEXT NOT NULL, actor_id TEXT NOT NULL, action TEXT NOT NULL, old_gold INTEGER, new_gold INTEGER, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())');await database.query('CREATE TABLE IF NOT EXISTS hero_auction_commanders (account_id TEXT PRIMARY KEY, profile JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())');await database.query('CREATE TABLE IF NOT EXISTS hero_auction_invite_joins (invite_id TEXT PRIMARY KEY, state JSONB NOT NULL)');await database.query('CREATE TABLE IF NOT EXISTS hero_auction_social (id TEXT PRIMARY KEY, state JSONB NOT NULL)');const social=await database.query('SELECT state FROM hero_auction_social WHERE id=$1',['global']);if(social.rows[0]){const state=social.rows[0].state;for(const [k,v] of state.ratings||[])ratings.set(k,v);for(const [k,v] of state.matches||[])matchRecords.set(k,v);roomInvites.restore(state.roomInvites);for(const [id,seat] of state.activeSeats||[])activeSeats.set(id,seat);if(state.friendships)friends.restore(state.friendships);else friends.migrate(state.friends||[],ratings)}await database.query('CREATE TABLE IF NOT EXISTS hero_auction_gold_awards (award_id TEXT PRIMARY KEY, account_id TEXT NOT NULL, amount INTEGER NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())');await database.query('CREATE TABLE IF NOT EXISTS hero_auction_rewarded_claims (provider_event_id TEXT PRIMARY KEY, account_id TEXT NOT NULL, reward_day DATE NOT NULL, amount INTEGER NOT NULL CHECK(amount=100), created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())');await database.query('CREATE INDEX IF NOT EXISTS hero_auction_rewarded_claims_account_day ON hero_auction_rewarded_claims(account_id,reward_day)');const result=await database.query('SELECT code,state FROM hero_auction_rooms');for(const row of result.rows){const r=row.state;if(r&&r.code===row.code&&r.players&&r.cards){initializeIdleRoom(r);rooms.set(row.code,r);if(r.phase==='finished'&&r.goldAward)queueGoldAward(r);if(r.phase==='finished'&&r.goldRefunds)for(const a of r.goldRefunds)pendingGold.set(a.id,a);if(r.phase==='matching'&&!r.players[1])waiting.set(row.code,{code:row.code,universe:r.universe,created:r.created})}}const legacySeats=new Map();for(const r of [...rooms.values()].sort((a,b)=>b.created-a.created))r.players.forEach((p,seat)=>{if(p?.accountId&&!activeSeats.has(p.accountId)){const all=legacySeats.get(p.accountId)||[];all.push({code:r.code,created:r.created,matchNumber:r.matchNumber||1,seat,unsettled:r.phase==='auction'||(r.phase==='finished'&&!r.matchSettled)});legacySeats.set(p.accountId,all)}});for(const [id,all] of legacySeats)activeSeats.set(id,all.filter(p=>p.unsettled).length>1?{ambiguous:true}:all.find(p=>p.unsettled)||all[0]);for(const [id,pointer] of activeSeats){const newer=[...rooms.values()].some(r=>r.players.some(p=>p?.accountId===id)&&(r.phase==='auction'||(r.phase==='finished'&&!r.matchSettled))&&(r.created>(pointer?.created??pointer?.at??0)||(r.code===pointer?.code&&r.created===pointer?.created&&(r.matchNumber||1)!==pointer?.matchNumber)));if(newer)activeSeats.set(id,{ambiguous:true})}friends.seed([...ratings].map(([id,p])=>[id,p.name]));friends.seed([...rooms.values()].flatMap(r=>r.players.filter(p=>p?.accountId).map(p=>[p.accountId,p.name])));databaseReady=true;await initializeModeration();await saveSocial(true);console.log('PostgreSQL connected; restored',rooms.size,'rooms')}catch(e){databaseReady=false;console.error('PostgreSQL initialization failed:',e.message)}}
+async function initializeDatabase(){if(!database)return;try{await database.query('CREATE TABLE IF NOT EXISTS hero_auction_rooms (code VARCHAR(3) PRIMARY KEY, state JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())');await database.query('CREATE TABLE IF NOT EXISTS hero_auction_wallets (account_id TEXT PRIMARY KEY, gold INTEGER NOT NULL DEFAULT 500 CHECK(gold>=0))');await database.query('CREATE TABLE IF NOT EXISTS hero_auction_user_profiles(account_id TEXT PRIMARY KEY,display_name TEXT NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())');await database.query('CREATE TABLE IF NOT EXISTS hero_auction_admin_accounts (account_id TEXT PRIMARY KEY, banned BOOLEAN NOT NULL DEFAULT false)');await database.query('CREATE TABLE IF NOT EXISTS hero_auction_admin_audit (id BIGSERIAL PRIMARY KEY, account_id TEXT NOT NULL, actor_id TEXT NOT NULL, action TEXT NOT NULL, old_gold INTEGER, new_gold INTEGER, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())');await database.query('CREATE TABLE IF NOT EXISTS hero_auction_commanders (account_id TEXT PRIMARY KEY, profile JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())');await database.query('CREATE TABLE IF NOT EXISTS hero_auction_invite_joins (invite_id TEXT PRIMARY KEY, state JSONB NOT NULL)');await database.query('CREATE TABLE IF NOT EXISTS hero_auction_social (id TEXT PRIMARY KEY, state JSONB NOT NULL)');const social=await database.query('SELECT state FROM hero_auction_social WHERE id=$1',['global']);if(social.rows[0]){const state=social.rows[0].state;for(const [k,v] of state.ratings||[])ratings.set(k,v);for(const [k,v] of state.matches||[])matchRecords.set(k,v);roomInvites.restore(state.roomInvites);for(const [id,seat] of state.activeSeats||[])activeSeats.set(id,seat);if(state.friendships)friends.restore(state.friendships);else friends.migrate(state.friends||[],ratings)}await database.query('CREATE TABLE IF NOT EXISTS hero_auction_gold_awards (award_id TEXT PRIMARY KEY, account_id TEXT NOT NULL, amount INTEGER NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())');await database.query('CREATE TABLE IF NOT EXISTS hero_auction_rewarded_claims (provider_event_id TEXT PRIMARY KEY, account_id TEXT NOT NULL, reward_day DATE NOT NULL, amount INTEGER NOT NULL CHECK(amount=100), created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())');await database.query('CREATE INDEX IF NOT EXISTS hero_auction_rewarded_claims_account_day ON hero_auction_rewarded_claims(account_id,reward_day)');const result=await database.query('SELECT code,state FROM hero_auction_rooms');for(const row of result.rows){const r=row.state;if(r&&r.code===row.code&&r.players&&r.cards){initializeIdleRoom(r);rooms.set(row.code,r);if(r.phase==='finished'&&r.goldAward)queueGoldAward(r);if(r.phase==='finished'&&r.goldRefunds)for(const a of r.goldRefunds)pendingGold.set(a.id,a);if(r.seriesRewards)queueSeriesRewards(r);if(r.phase==='matching'&&!r.players[1])waiting.set(row.code,{code:row.code,universe:r.universe,created:r.created})}}const legacySeats=new Map();for(const r of [...rooms.values()].sort((a,b)=>b.created-a.created))r.players.forEach((p,seat)=>{if(p?.accountId&&!activeSeats.has(p.accountId)){const all=legacySeats.get(p.accountId)||[];all.push({code:r.code,created:r.created,matchNumber:r.matchNumber||1,seat,unsettled:r.phase==='auction'||(r.phase==='finished'&&!r.matchSettled)});legacySeats.set(p.accountId,all)}});for(const [id,all] of legacySeats)activeSeats.set(id,all.filter(p=>p.unsettled).length>1?{ambiguous:true}:all.find(p=>p.unsettled)||all[0]);for(const [id,pointer] of activeSeats){const newer=[...rooms.values()].some(r=>r.players.some(p=>p?.accountId===id)&&(r.phase==='auction'||(r.phase==='finished'&&!r.matchSettled))&&(r.created>(pointer?.created??pointer?.at??0)||(r.code===pointer?.code&&r.created===pointer?.created&&(r.matchNumber||1)!==pointer?.matchNumber)));if(newer)activeSeats.set(id,{ambiguous:true})}friends.seed([...ratings].map(([id,p])=>[id,p.name]));friends.seed([...rooms.values()].flatMap(r=>r.players.filter(p=>p?.accountId).map(p=>[p.accountId,p.name])));databaseReady=true;await initializeModeration();await saveSocial(true);console.log('PostgreSQL connected; restored',rooms.size,'rooms')}catch(e){databaseReady=false;console.error('PostgreSQL initialization failed:',e.message)}}
 async function flushRooms(){
  if(flushRooms.running||!database||!databaseReady||!dirtyRooms.size)return;
  flushRooms.running=true;
@@ -578,7 +581,7 @@ async function startPaidBot(body,source=null,kind='direct'){
  if(existing)error('Önce mevcut bot maçını tamamlamalısın.',409);
  const id=source?.code||availableRoomCode();
  const playerToken=source?.players[0].token||token();
- const room={code:id,universe:'mixed',cards:newCards('mixed'),round:0,phase:'auction',turn:0,deadline:Date.now()+20000,topBid:0,topSeat:null,players:[{name:source?.players[0].name||chosenName(body,'Oyuncu'),token:playerToken,accountId,credits:20,team:[]},{name:'Bilgisayar',token:token(),credits:20,team:[]}],history:[],created:source?.created||Date.now(),matchNumber:kind==='rematch'?(source.matchNumber||1)+1:1,series:kind==='rematch'?[...(source.series||[0,0])]:[0,0],rematch:[false,false],mode:'bot',difficulty:body.difficulty,botEconomyVersion:BOT_ECONOMY.version};
+ const room={code:id,universe:'mixed',cards:newCards('mixed'),round:0,phase:'auction',turn:0,deadline:Date.now()+20000,topBid:0,topSeat:null,players:[{name:source?.players[0].name||chosenName(body,'Oyuncu'),token:playerToken,accountId,credits:20,team:[]},{name:'Bilgisayar',token:token(),credits:20,team:[]}],history:[],created:source?.created||Date.now(),matchNumber:kind==='rematch'?(source.matchNumber||1)+1:1,series:kind==='rematch'?[...(source.series||[0,0])]:[0,0],seriesLength:kind==='rematch'?normalizeSeriesLength(source.seriesLength,1):normalizeSeriesLength(body.seriesLength,kind==='fallback'?normalizeSeriesLength(source?.seriesLength,1):1),rematch:[false,false],mode:'bot',difficulty:body.difficulty,botEconomyVersion:BOT_ECONOMY.version};
  if(campaign){room.commanderCampaign={version:CAMPAIGN_VERSION,stage:campaign.id};room.players[1].name=campaign.name;}
  if(source?.botCommander)room.botCommander=source.botCommander;
  if(source?.players[0]?.matchCommanderSelection===1)room.players[0].matchCommanderSelection=1;
@@ -724,7 +727,7 @@ function availableRoomCode(){
  error('Tüm oyun odaları şu anda dolu. Biraz sonra tekrar dene.',503);
 }
 const token=()=>crypto.randomBytes(24).toString('hex');
-const publicRoom=(r,seat)=>({...auctionRevealSnapshot(r),arenaEmotes:arenaEmoteRoomSnapshot(r,seat),presence:{...roomPresence.snapshot(r,{liveArena:liveArenaMatchKeys.has(r.code)}),serverNow:Date.now()},idleClosed:r.idleClosed||null,forfeit:r.disconnectForfeit?{winner:r.disconnectForfeit.winner,reason:'disconnect',deadline:r.disconnectForfeit.deadline}:null,cancellation:r.cancelled?{reason:'admin-entry-refund',refundGoldPerSeat:50}:null,arenaPresentation:roomArenaPresentation(r),...victoryChestView(r,seat),entryPaid:r.entryPaid===true,botSettlement:r.botSettlementReceipt||null,...(seat===0&&r.commanderCampaign?{commanderCampaign:r.commanderCampaign,campaignReceipt:r.campaignReceipt||null}:{}),botSettlementPending:!!r.botSettlementPending,code:r.code,universe:r.universe,phase:r.phase,round:r.round,turn:r.turn,deadline:r.deadline||null,series:r.series||[0,0],rematch:r.rematch||[false,false],mode:r.mode||"friend",difficulty:r.mode==='bot'?(r.difficulty||'medium'):null,rankChange:r.phase==='finished'?(r.rankChange||[0,0]):null,rankBefore:r.phase==='finished'?(r.rankBefore||[null,null]):null,topBid:r.topBid,topSeat:r.topSeat,history:r.history,chat:(r.chat||[]).filter(message=>moderationReady&&seat>=0&&!moderation.blocked(r.players[seat]?.accountId,r.players[message.seat]?.accountId)),players:r.players.map((p,i)=>p?{name:p.name,commander:null,credits:p.credits,team:p.team.map(x=>({name:x.name,universe:x.universe,cost:x.cost,rarity:rarityForPower(x.power)})),connected:roomPresence.snapshot(r).seats[i]?.connected===true,seat:i,playerId:seat>=0&&p.accountId?friends.playerId(p.accountId):null}:null),card:r.phase==='auction'?{name:r.cards[r.round].name,universe:r.cards[r.round].universe,rarity:rarityForPower(r.cards[r.round].power)}:null,final:r.phase==='finished'?r.players.map(p=>({name:p.name,score:Math.round(p.team.reduce((a,c)=>a+c.power,0)*(1+p.credits*0.01)*100)/100,credits:p.credits,team:p.team.map(c=>({name:c.name,universe:c.universe,cost:c.cost,power:c.power,rarity:rarityForPower(c.power)}))})):null,me:seat,catalogueCount:catalogue.size});
+const publicRoom=(r,seat)=>({...auctionRevealSnapshot(r),arenaEmotes:arenaEmoteRoomSnapshot(r,seat),presence:{...roomPresence.snapshot(r,{liveArena:liveArenaMatchKeys.has(r.code)}),serverNow:Date.now()},idleClosed:r.idleClosed||null,forfeit:r.disconnectForfeit?{winner:r.disconnectForfeit.winner,reason:'disconnect',deadline:r.disconnectForfeit.deadline}:null,cancellation:r.cancelled?{reason:'admin-entry-refund',refundGoldPerSeat:50}:null,arenaPresentation:roomArenaPresentation(r),...victoryChestView(r,seat),entryPaid:r.entryPaid===true,botSettlement:r.botSettlementReceipt||null,...(seat===0&&r.commanderCampaign?{commanderCampaign:r.commanderCampaign,campaignReceipt:r.campaignReceipt||null}:{}),botSettlementPending:!!r.botSettlementPending,code:r.code,universe:r.universe,phase:r.phase,round:r.round,turn:r.turn,deadline:r.deadline||null,series:r.series||[0,0],seriesLength:r.commanderCampaign?1:(r.seriesLength||1),seriesWins:r.seriesState?.wins||[0,0],seriesRound:r.seriesState?.round||1,rematch:r.rematch||[false,false],mode:r.mode||"friend",difficulty:r.mode==='bot'?(r.difficulty||'medium'):null,rankChange:r.phase==='finished'?(r.rankChange||[0,0]):null,rankBefore:r.phase==='finished'?(r.rankBefore||[null,null]):null,topBid:r.topBid,topSeat:r.topSeat,history:r.history,chat:(r.chat||[]).filter(message=>moderationReady&&seat>=0&&!moderation.blocked(r.players[seat]?.accountId,r.players[message.seat]?.accountId)),players:r.players.map((p,i)=>p?{name:p.name,commander:null,credits:p.credits,team:p.team.map(x=>({name:x.name,universe:x.universe,cost:x.cost,rarity:rarityForPower(x.power),...(x.stars?{stars:x.stars}:{})})),connected:roomPresence.snapshot(r).seats[i]?.connected===true,seat:i,playerId:seat>=0&&p.accountId?friends.playerId(p.accountId):null}:null),card:r.phase==='auction'?{name:r.cards[r.round].name,universe:r.cards[r.round].universe,rarity:rarityForPower(r.cards[r.round].power)}:null,final:r.phase==='finished'?r.players.map(p=>({name:p.name,score:Math.round(p.team.reduce((a,c)=>a+c.power,0)*(1+p.credits*0.01)*100)/100,credits:p.credits,team:p.team.map(c=>({name:c.name,universe:c.universe,cost:c.cost,power:c.power,rarity:rarityForPower(c.power)}))})):null,me:seat,catalogueCount:catalogue.size});
 function publish(r){roomPresenceSignatures.set(r,roomPresenceSignature(r));r.revision=(Number.isSafeInteger(r.revision)?r.revision:0)+1;markRoom(r);for(const client of listeners.get(r.code)||[]){try{client.res.write(`data: ${JSON.stringify(publicRoom(r,client.seat))}\n\n`)}catch{}}}
 function log(r,msg){r.history.push(msg);if(r.history.length>30)r.history.shift();}
 function forcedCardCost(card){return ({common:2,advanced:3,rare:4,legendary:5})[rarityForPower(card.power)]||2}
@@ -780,6 +783,7 @@ function settleFinishedMatch(r,winner,scores){
   markRoom(r);void flushVictoryChests();return;
  }
  r.matchSettled=true;
+ if(r.seriesState&&r.seriesState.phase!=='done'){r.seriesState.phase='done';r.seriesState.winner=winner;r.seriesState.deadline=null;}
  const rankedScores=winner===null?[0,0]:winner===0?[1,0]:[0,1];
  recordMatch(r,rankedScores);
  if(winner!==null){
@@ -798,6 +802,66 @@ function settleFinishedMatch(r,winner,scores){
   }
  }
  markRoom(r);
+}
+
+// ---- Best-of-N series between battles ----
+const seriesPool=()=>[...catalogue.keys()].filter(id=>liveBattleIds.has(id));
+function seriesHeroInfo(id){const hero=battleRoster.find(h=>h.id===id),card=catalogue.get(id);return {id,name:hero?.name||card?.name||id,role:hero?.role||card?.role,displayRole:hero?.displayRole||hero?.role,universe:hero?.universe,power:stablePower(id),rarity:rarityForPower(stablePower(id)),laneModifiers:hero?.laneModifiers||null}}
+const seriesCurrencyEnabled=()=>!!database&&databaseReady&&diamondPolicy.enabled&&magicDustPolicy.enabled;
+const pendingSeriesCurrency=new Map();
+function queueSeriesRewards(room){
+ const plan=room.seriesRewards;if(!plan)return;
+ for(const award of plan.gold)if(!plan.credited?.includes(award.id))pendingGold.set(award.id,{id:award.id,accountId:award.accountId,amount:award.amount});
+ for(const award of plan.currency)if(!plan.currencyCredited?.includes(award.id))pendingSeriesCurrency.set(award.id,{...award,roomCode:room.code});
+}
+function grantSeriesRewards(room,winner){
+ if(room.seriesRewards)return;
+ const plan=planSeriesRewards(room,winner,{matchId:victoryMatchId(room),currencyEnabled:seriesCurrencyEnabled()});
+ if(!plan)return;
+ room.seriesRewards=plan;queueSeriesRewards(room);
+ if(plan.gold.length||plan.currency.length)log(room,`🏆 Seri ödülü: ${plan.length} turluk seri.`);
+ markRoom(room);
+}
+let seriesCurrencyFlushing=false;
+let seriesCurrencyTableReady=false;
+async function flushSeriesCurrency(){
+ if(seriesCurrencyFlushing||!pendingSeriesCurrency.size||!database||!databaseReady)return;
+ seriesCurrencyFlushing=true;
+ try{if(!seriesCurrencyTableReady){await database.query(SERIES_CURRENCY_TABLE);seriesCurrencyTableReady=true}for(const [id,award] of [...pendingSeriesCurrency]){try{await creditSeriesCurrency(database,award);pendingSeriesCurrency.delete(id);const room=rooms.get(award.roomCode);if(room?.seriesRewards){(room.seriesRewards.currencyCredited??=[]).push(id);markRoom(room)}}catch(e){console.error('Series reward error:',e.message);break}}}
+ finally{seriesCurrencyFlushing=false}
+}
+// Returns true once the whole series is decided (the match is then settled).
+function finishSeriesBattle(room,battleWinner){
+ if(room.matchSettled)return true;
+ const outcome=recordSeriesBattle(room,battleWinner,{pool:seriesPool(),powerOf:stablePower});
+ if(!outcome.decided){
+  const state=room.seriesState,name=seat=>room.players[seat]?.name||'Oyuncu';
+  log(room,battleWinner===0||battleWinner===1?`${state.battles}. savaşı ${name(battleWinner)} kazandı. Seri ${state.wins[0]}-${state.wins[1]}.`:`${state.battles}. savaş berabere bitti. Seri ${state.wins[0]}-${state.wins[1]}.`);
+  markRoom(room);return false;
+ }
+ // A drawn last battle can still end a capped series for the leader.
+ if(room.seriesState?.length>1&&room.battleSync?.result)room.battleSync.result.seriesWinner=outcome.winner;
+ settleFinishedMatch(room,outcome.winner);
+ grantSeriesRewards(room,outcome.winner);
+ return true;
+}
+function startNextSeriesBattle(room){
+ const state=room.seriesState,sync=room.battleSync;
+ if(!state||state.phase!=='choice'||room.matchSettled)return false;
+ const previous=[0,1].map(seat=>{const formation=sync?.ready?.[seat]||sync?.drafts?.[seat];return formation?copyPreparationFormation(formation):null});
+ state.commanders=(sync?.commanderChoices||[null,null]).map(profile=>profile?structuredClone(profile):null);
+ const applied=applySeriesChoices(room,{cardFor:id=>({...catalogue.get(id),power:stablePower(id)}),previousFormations:previous});
+ if(!applied)return false;
+ const key=liveArenaMatchKeys.get(room.code);
+ if(key){liveArenaLifecycle.end(key);liveArenaMatchKeys.delete(room.code)}
+ room.botBattle=null;room.battleCompleted=[false,false];
+ // A new preparation starts a fresh idle window, even after a timed-out choice.
+ if(room.playerActivity&&Number.isSafeInteger(room.playerActivity.at))room.playerActivity.at=Math.max(room.playerActivity.at,Date.now());
+ const hero=id=>seriesHeroInfo(id).name;
+ applied.forEach((choice,seat)=>{if(!choice)return;const who=room.players[seat].name;log(room,choice.type==='replace'?`${who}: ${hero(choice.outId)} yerine ${hero(choice.offerId)} takıma katıldı.`:`${who}: ${hero(choice.heroId)} güçlendi (${choice.stars} yıldız).`)});
+ log(room,`${state.round}. savaş hazırlanıyor.`);
+ publish(room);
+ return true;
 }
 function endGame(r){
  if(r.phase==='finished')return;
@@ -1261,7 +1325,7 @@ if(url==='/api/rewarded/status'){return await rewardedAdStatus(readLogin(b.authT
 if(url==='/api/rewarded/claim'){error('Ödüllü reklam sistemi henüz etkin değil.',503)}
 if(url==='/api/wallet'){return walletSummary(readLogin(b.authToken).sub)}
 if(url==='/api/auth/google'){const credential=String(b.credential||'');if(credential.length<100||credential.length>8000)error('Geçersiz Google kimliği.');const response=await fetch('https://oauth2.googleapis.com/tokeninfo?id_token='+encodeURIComponent(credential),{signal:AbortSignal.timeout(8000)});if(!response.ok)error('Google kimliği doğrulanamadı.',401);const claims=await response.json();if(claims.aud!==GOOGLE_CLIENT_ID||!['accounts.google.com','https://accounts.google.com'].includes(claims.iss)||(!Number.isFinite(Number(claims.exp))||Number(claims.exp)*1000<=Date.now())||typeof claims.sub!=='string'||!claims.sub.length||claims.sub.length>200||/[\u0000-\u0020\u007f:]/.test(claims.sub)||claims.email_verified!=='true')error('Google kimliği doğrulanamadı.',401);const user={sub:claims.sub,provider:'google',name:String(claims.name||claims.given_name||'Oyuncu').slice(0,24),email:String(claims.email||'').toLowerCase()};await registerVerifiedDiamondMember(user,'google');await rememberDisplayName(user);return{user,authToken:signLogin(user),gold:await goldBalance(user.sub)}}
-if(url==='/api/create'){const name=chosenName(b,'Oyuncu 1');const universe='mixed';const cards=newCards(universe);const id=availableRoomCode();const t=token();const accountId=readLogin(b.authToken).sub;const r={code:id,universe,cards,round:0,phase:'waiting',turn:0,topBid:0,topSeat:null,players:[{name,token:t,accountId,credits:20,team:[]},null],history:[],created:Date.now(),series:[0,0],rematch:[false,false],deadline:null,mode:'friend'};startRoomArenaTheme(r);initializeRoomActivity(r);r.auctionStarted=false;rooms.set(id,r);markRoom(r);await refreshAuctionCommanders(r);if(r.phase==='auction')r.deadline=Date.now()+20000;return{token:t,room:publicRoom(r,0)}}
+if(url==='/api/create'){const name=chosenName(b,'Oyuncu 1');const universe='mixed';const cards=newCards(universe);const id=availableRoomCode();const t=token();const accountId=readLogin(b.authToken).sub;const r={code:id,universe,cards,round:0,phase:'waiting',turn:0,topBid:0,topSeat:null,players:[{name,token:t,accountId,credits:20,team:[]},null],history:[],created:Date.now(),series:[0,0],rematch:[false,false],deadline:null,mode:'friend',seriesLength:normalizeSeriesLength(b.seriesLength,1)};startRoomArenaTheme(r);initializeRoomActivity(r);r.auctionStarted=false;rooms.set(id,r);markRoom(r);await refreshAuctionCommanders(r);if(r.phase==='auction')r.deadline=Date.now()+20000;return{token:t,room:publicRoom(r,0)}}
 if(url==='/api/join'){const r=rooms.get(String(b.code||'').toUpperCase());if(!r)error('Oda bulunamadı.',404);if(moderation.blocked(readLogin(b.authToken).sub,r.players[0]?.accountId))error('Bu oyuncuyla etkileşim kullanılamıyor.',403);if(r.players[1]||r.joinPending||auctionAdmissions.has(r))error('Oda dolu.');if(r.phase!=='waiting'||r.mode!=='friend'||activeSeats.get(r.players[0]?.accountId)?.code!==r.code||activeSeats.get(r.players[0]?.accountId)?.created!==r.created)error('Davet odası artık açık değil.',409);auctionAdmissions.add(r);try{await chargeEntry([r.players[0].accountId,readLogin(b.authToken).sub],r.code);const t=token();r.entryPaid=true;r.players[1]={name:chosenName(b,'Oyuncu 2'),token:t,accountId:readLogin(b.authToken).sub,credits:20,team:[]};r.phase='auction';r.auctionStarted=true;r.turn=0;r.deadline=Date.now()+20000;log(r,`Oyun başladı. 1. kart için açılış: ${r.players[0].name}`);markRoom(r);await refreshAuctionCommanders(r);r.deadline=Date.now()+20000;publish(r);return{token:t,room:publicRoom(r,1)}}finally{auctionAdmissions.delete(r)}}
 if(url==='/api/rematch'){
  const{r,seat}=authorize(b);
@@ -1279,7 +1343,7 @@ if(url==='/api/rematch'){
    liveArenaLifecycle.endRoom(r.code);liveArenaMatchKeys.delete(r.code);
    if(r.mode==='bot')assignBotCommander(r);
    r.entryPaid=r.mode!=='bot';r.goldRefunds=null;r.matchNumber=(r.matchNumber||1)+1;
-   r.goldAward=null;r.victoryChestReceipt=null;r.victoryChestPending=false;r.victoryChestWinner=null;r.rankChange=null;r.rankBefore=null;r.cards=newCards(r.universe);
+   r.goldAward=null;r.seriesRewards=null;r.seriesState=null;r.victoryChestReceipt=null;r.victoryChestPending=false;r.victoryChestWinner=null;r.rankChange=null;r.rankBefore=null;r.cards=newCards(r.universe);
    r.round=0;r.phase='auction';r.auctionStarted=true;r.turn=0;r.deadline=Date.now()+20000;r.topBid=0;r.topSeat=null;
    r.history=[];r.openingPassSeat=null;r.rematch=[false,false];r.battleCompleted=[false,false];
    r.tailAwards=[];r.revision=0;
@@ -1293,7 +1357,7 @@ if(url==='/api/rematch'){
 }
 if(url==='/api/bot')return startPaidBot(b);
 if(url==='/api/bot-accept'){const {r}=authorize(b);return startPaidBot(b,r,'fallback');}
-if(url==='/api/match'){const universe='mixed';const name=chosenName(b,'Oyuncu');for(const [key,item] of waiting){if(item.universe!==universe||Date.now()-item.created>60000)continue;const r=rooms.get(item.code);if(r&&moderation.blocked(readLogin(b.authToken).sub,r.players[0]?.accountId))continue;if(r&&(auctionAdmissions.has(r)||idleRoomJobs.has(r.code)||r.idleClosed))continue;if(!r||r.players[1]||r.joinPending||activeSeats.get(r.players[0]?.accountId)?.code!==r.code||activeSeats.get(r.players[0]?.accountId)?.created!==r.created){waiting.delete(key);continue;}auctionAdmissions.add(r);try{await chargeEntry([r.players[0].accountId,readLogin(b.authToken).sub],r.code);const t=token();r.entryPaid=true;r.players[1]={name,token:t,accountId:readLogin(b.authToken).sub,credits:20,team:[]};r.phase='auction';r.auctionStarted=true;r.turn=0;r.deadline=Date.now()+20000;r.mode='random';waiting.delete(key);markRoom(r);await refreshAuctionCommanders(r);r.deadline=Date.now()+20000;publish(r);return{token:t,room:publicRoom(r,1)}}finally{auctionAdmissions.delete(r)}}const id=availableRoomCode();const t=token();const r={code:id,universe,cards:newCards(universe),round:0,phase:'matching',turn:0,deadline:null,topBid:0,topSeat:null,players:[{name,token:t,accountId:readLogin(b.authToken).sub,credits:20,team:[]},null],history:[],created:Date.now(),series:[0,0],rematch:[false,false],mode:'random'};startRoomArenaTheme(r);initializeRoomActivity(r);r.auctionStarted=false;rooms.set(id,r);markRoom(r);waiting.set(id,{code:id,universe,created:Date.now()});await refreshAuctionCommanders(r);return{token:t,room:publicRoom(r,0)}}
+if(url==='/api/match'){const universe='mixed';const name=chosenName(b,'Oyuncu');for(const [key,item] of waiting){if(item.universe!==universe||Date.now()-item.created>60000)continue;const r=rooms.get(item.code);if(r&&(r.seriesLength||1)!==normalizeSeriesLength(b.seriesLength,1))continue;if(r&&moderation.blocked(readLogin(b.authToken).sub,r.players[0]?.accountId))continue;if(r&&(auctionAdmissions.has(r)||idleRoomJobs.has(r.code)||r.idleClosed))continue;if(!r||r.players[1]||r.joinPending||activeSeats.get(r.players[0]?.accountId)?.code!==r.code||activeSeats.get(r.players[0]?.accountId)?.created!==r.created){waiting.delete(key);continue;}auctionAdmissions.add(r);try{await chargeEntry([r.players[0].accountId,readLogin(b.authToken).sub],r.code);const t=token();r.entryPaid=true;r.players[1]={name,token:t,accountId:readLogin(b.authToken).sub,credits:20,team:[]};r.phase='auction';r.auctionStarted=true;r.turn=0;r.deadline=Date.now()+20000;r.mode='random';waiting.delete(key);markRoom(r);await refreshAuctionCommanders(r);r.deadline=Date.now()+20000;publish(r);return{token:t,room:publicRoom(r,1)}}finally{auctionAdmissions.delete(r)}}const id=availableRoomCode();const t=token();const r={code:id,universe,cards:newCards(universe),round:0,phase:'matching',turn:0,deadline:null,topBid:0,topSeat:null,players:[{name,token:t,accountId:readLogin(b.authToken).sub,credits:20,team:[]},null],history:[],created:Date.now(),series:[0,0],rematch:[false,false],mode:'random',seriesLength:normalizeSeriesLength(b.seriesLength,1)};startRoomArenaTheme(r);initializeRoomActivity(r);r.auctionStarted=false;rooms.set(id,r);markRoom(r);waiting.set(id,{code:id,universe,created:Date.now()});await refreshAuctionCommanders(r);return{token:t,room:publicRoom(r,0)}}
 if(url==='/api/chat'){const{r,seat}=authorize(b);if(moderation.blocked(r.players[0]?.accountId,r.players[1]?.accountId))error('Bu oyuncuyla sohbet kullanılamıyor.',403);if(r.mode==='bot')error('Sohbet yalnızca gerçek oyuncularla kullanılabilir.');const message=assertModeratedText(b.message);if(!message||message.length>240)error('Mesaj 1–240 karakter olmalı.');if(Date.now()-(r.lastChatAt?.[seat]||0)<1000)error('Yeni mesaj için bir saniye bekle.');r.lastChatAt??=[0,0];r.lastChatAt[seat]=Date.now();r.chat??=[];r.chat.push({seat,name:r.players[seat].name,message,time:Date.now()});if(r.chat.length>60)r.chat.shift();r.lastActivity=Date.now();publish(r);return{room:publicRoom(r,seat)}}
 if(url==='/api/state'){const{r,seat}=authorize(b,{allowClosed:true});if(!r.idleClosed&&!idleRoomJobs.has(r.code))await hydrateAuctionCommanders(r);return{room:publicRoom(r,seat)}}
 if(url==='/api/bid'){const{r,seat}=authorize(b);if(r.phase!=='auction')error('İhale aktif değil.');if(r.turn!==seat)error('Teklif sırası sende değil.');const amount=Number(b.amount);if(!Number.isInteger(amount)||amount<=r.topBid||amount>r.players[seat].credits)error('Teklif tutarı geçersiz.');if(r.players[seat].team.length>=5)error('Takımın tamamlandı.');recordRoomAction(r,{action:'bid',seat});r.topBid=amount;r.topSeat=seat;r.openingPassSeat=null;log(r,`${r.players[seat].name} ${amount} kredi teklif etti.`);const other=1-seat;if(r.players[other].credits<=amount||r.players[other].team.length>=5){finishAuction(r);}else{r.turn=other;r.deadline=Date.now()+20000;}publish(r);return{room:publicRoom(r,seat)}}
@@ -1318,9 +1382,12 @@ function battleSessionView(session,token){const seat=session.players.findIndex(p
 function preparationTeams(teams){return teams.map(team=>team.map(card=>{const hero=battleRoster.find(hero=>hero.id===card.id);return {...card,role:hero.role,laneModifiers:hero.laneModifiers}}))}
 function ensureBattlePreparation(room,teams){
  requireBattleNotCancelled(room);
- const matchKey=String(room.matchNumber||1)+':'+String(room.created);
+ const matchKey=(String(room.matchNumber||1)+':'+String(room.created)+(room.seriesState?.round>1?':r'+room.seriesState.round:''));
  let changed=false;
- if(room.battleSync?.key!==matchKey){room.battleSync={key:matchKey,ready:[null,null],result:null};changed=true;}
+ if(room.battleSync?.key!==matchKey){room.battleSync={key:matchKey,ready:[null,null],result:null};changed=true;
+  // Later series battles keep last battle's slots and lanes as the draft.
+  if(room.seriesState?.carry)for(let seat=0;seat<2;seat++){const carried=carriedFormation(room,seat,teams[seat]);if(carried&&validateFormation(carried,teams[seat]))(room.battleSync.drafts??=[null,null])[seat]=carried;}
+ }
  const sync=room.battleSync;
  if(!Array.isArray(sync.commanderChoices)){sync.commanderChoices=sync.result?.commanders?.map(p=>p?structuredClone(p):null)||[null,null];changed=true;}
  if(!Array.isArray(sync.commanderChoiceSources)){sync.commanderChoiceSources=sync.commanderChoices.map(profile=>profile?'explicit':null);changed=true;}
@@ -1399,7 +1466,7 @@ function startSelectedCommanderBattle(room,sync,teams,state){
   result={winner:null,rounds:live.round,teams:live.teams,log:[]};
  }else result=simulateRosterBattle(ordered[0],ordered[1],{seed:'auction-battle-'+room.code+'-'+matchKey,remainingCredits:[state.remainingCreditsA,state.remainingCreditsB],commanders:commanderProfiles});
  sync.result={winner:result.winner,rounds:result.rounds,commanderEnergy:result.commanderEnergy,commanderUltimateEnergy:result.commanderUltimateEnergy,ultimateUsed:result.ultimateUsed,revivalUsed:result.revivalUsed,teams:result.teams,initialShields:result.initialShields,log:result.log,live:liveArenaMatchKeys.get(room.code)===room.code+':'+matchKey,commanders:commanderProfiles.map(profile=>profile?{commanderId:profile.commanderId,levels:{...profile.levels},...(Number.isInteger(profile.normalStyle)?{normalStyle:profile.normalStyle}:{})}:null)};
- if(!sync.result.live&&room.battleSettlementPending&&!room.matchSettled){settleFinishedMatch(room,result.winner);room.battleSettlementPending=false;}
+ if(!sync.result.live&&room.battleSettlementPending&&!room.matchSettled){if(finishSeriesBattle(room,result.winner))room.battleSettlementPending=false;}
 
  markRoom(room);
 }
@@ -1437,7 +1504,7 @@ function prepareBotCommanderSelection(room,sync,teams){
  if(!sync.ready[1])sync.ready[1]=chooseBotFormation(teams[1]);
  if(!sync.commanderChoices[1]){if(!room.botCommander)assignBotCommander(room);sync.commanderChoices[1]={...structuredClone(validateCommanderProfile(room.botCommander)),normalStyle:chooseBotNormalStyle(room.botCommander.commanderId,teams[1],teams[0],room.difficulty)};if(sync.commanderChoiceSources)sync.commanderChoiceSources[1]='bot';markRoom(room);}
 }
-function battlePreparationResponse(room,sync,seat){return {matchKey:sync.key,commanderSelection:{ready:sync.commanderChoices.map(Boolean),profile:sync.commanderChoices[seat]?structuredClone(sync.commanderChoices[seat]):null},arenaPresentation:roomArenaPresentation(room),ready:sync.ready.map(Boolean),started:Boolean(sync.result),result:sync.result?{...sync.result,arenaPresentation:roomArenaPresentation(room),...victoryChestView(room,seat),...(seat===0&&room.commanderCampaign?{commanderCampaign:room.commanderCampaign,campaignReceipt:room.campaignReceipt||null}:{}),commanderEnergy:seat===0?sync.result.commanderEnergy:sync.result.commanderEnergy?.slice().reverse(),commanderUltimateEnergy:seat===0?sync.result.commanderUltimateEnergy:sync.result.commanderUltimateEnergy?.slice().reverse(),ultimateUsed:seat===0?sync.result.ultimateUsed:sync.result.ultimateUsed?.slice().reverse(),revivalUsed:seat===0?sync.result.revivalUsed:sync.result.revivalUsed?.slice().reverse(),summary:orientBattleSummary(sync.result.summary,seat),winner:sync.result.winner===null?null:sync.result.winner===seat?0:1,teams:seat===0?sync.result.teams:[...sync.result.teams].reverse(),initialShields:seat===0?sync.result.initialShields:sync.result.initialShields?.slice().reverse(),commanders:seat===0?sync.result.commanders:[...sync.result.commanders].reverse(),log:seat===0?sync.result.log:sync.result.log.map(e=>({...e,side:typeof e.side==='number'?1-e.side:e.side,energy:Array.isArray(e.energy)?e.energy.slice().reverse():e.energy,ultimateEnergy:Array.isArray(e.ultimateEnergy)?e.ultimateEnergy.slice().reverse():e.ultimateEnergy,shieldSnapshot:e.shieldSnapshot?.slice().reverse()}))}:null};}
+function battlePreparationResponse(room,sync,seat){return {matchKey:sync.key,seriesCommander:room.seriesState?.round>1&&room.seriesState.commanders?.[seat]?{commanderId:room.seriesState.commanders[seat].commanderId}:null,commanderSelection:{ready:sync.commanderChoices.map(Boolean),profile:sync.commanderChoices[seat]?structuredClone(sync.commanderChoices[seat]):null},arenaPresentation:roomArenaPresentation(room),ready:sync.ready.map(Boolean),started:Boolean(sync.result),result:sync.result?{...sync.result,arenaPresentation:roomArenaPresentation(room),...victoryChestView(room,seat),...(seat===0&&room.commanderCampaign?{commanderCampaign:room.commanderCampaign,campaignReceipt:room.campaignReceipt||null}:{}),commanderEnergy:seat===0?sync.result.commanderEnergy:sync.result.commanderEnergy?.slice().reverse(),commanderUltimateEnergy:seat===0?sync.result.commanderUltimateEnergy:sync.result.commanderUltimateEnergy?.slice().reverse(),ultimateUsed:seat===0?sync.result.ultimateUsed:sync.result.ultimateUsed?.slice().reverse(),revivalUsed:seat===0?sync.result.revivalUsed:sync.result.revivalUsed?.slice().reverse(),summary:orientBattleSummary(sync.result.summary,seat),winner:sync.result.winner===null?null:sync.result.winner===seat?0:1,teams:seat===0?sync.result.teams:[...sync.result.teams].reverse(),initialShields:seat===0?sync.result.initialShields:sync.result.initialShields?.slice().reverse(),commanders:seat===0?sync.result.commanders:[...sync.result.commanders].reverse(),log:seat===0?sync.result.log:sync.result.log.map(e=>({...e,side:typeof e.side==='number'?1-e.side:e.side,energy:Array.isArray(e.energy)?e.energy.slice().reverse():e.energy,ultimateEnergy:Array.isArray(e.ultimateEnergy)?e.ultimateEnergy.slice().reverse():e.ultimateEnergy,shieldSnapshot:e.shieldSnapshot?.slice().reverse()}))}:null};}
 
 function battleSessionResult(session){const cards=(ids,formation)=>formation.map((index,slot)=>({id:ids[index],power:stablePower(ids[index]),lane:session.players[ids===battleIdsA?0:1].lanes?.[slot]||(slot<2?'front':'back'),role:session.players[ids===battleIdsA?0:1].roles?.[slot]||((slot<2)?'tank':'energy')}));const a=cards(battleIdsA,session.players[0].positions),b=cards(battleIdsB,session.players[1].positions);const result=simulateRosterBattle(a,b,{seed:'battle-room-'+session.code+'-'+session.created});return {arenaPresentation:roomArenaPresentation(session),winner:result.winner,rounds:result.rounds,teams:result.teams,initialShields:result.initialShields,log:result.log};}
 function validBattlePositions(v){return Array.isArray(v)&&v.length===5&&new Set(v).size===5&&v.every(x=>Number.isInteger(x)&&x>=0&&x<5)}
@@ -1463,7 +1530,7 @@ if(req.method==='POST'&&url.pathname==='/api/battle-auction-complete'){
  let body;try{body=JSON.parse(raw)}catch{return send(400,{error:'Geçersiz veri'})}
  const room=rooms.get(String(body?.code||'').toUpperCase());const seat=room?.players?.findIndex(p=>p?.token===body?.token)??-1;
  if(!room||seat<0)return send(403,{error:'Yetkisiz'});
- if(body.expectedMatchId!==undefined&&body.expectedMatchId!==victoryMatchId(room))return send(409,{error:'Maç değişti. Yeniden onayla.'});
+ if(body.expectedMatchId!==undefined&&body.expectedMatchId!==victoryMatchId(room)&&body.expectedMatchId!==room.code+':'+battleRoundKey(room))return send(409,{error:'Maç değişti. Yeniden onayla.'});
  if(room.phase!=='finished')return send(409,{error:'Açık artırma bitmedi'});
  try{prepareBattleTeams(auctionRoomToBattleState(room))}catch(e){return send(422,{error:e.message})}
  if(!room.battleSync?.result)return send(409,{error:'Savaş henüz başlamadı'});
@@ -1473,7 +1540,7 @@ if(req.method==='POST'&&url.pathname==='/api/battle-auction-complete'){
   try{if(!liveArenaLifecycle.snapshot({matchKey:key,token:body.token}).finished)return send(409,{error:'Canlı savaş henüz tamamlanmadı'});}
   catch{return send(409,{error:'Canlı savaş sonucu henüz kesinleşmedi'});}
  }
- room.battleCompleted??=[false,false];room.battleCompleted[seat]=true;markRoom(room);return send(200,{ok:true,...victoryChestView(room,seat),...(seat===0&&room.commanderCampaign?{commanderCampaign:room.commanderCampaign,campaignReceipt:room.campaignReceipt||null}:{}),mode:room.mode,entryPaid:room.entryPaid===true,botSettlement:room.botSettlementReceipt||null,botSettlementPending:!!room.botSettlementPending,completed:room.battleCompleted,series:room.series||[0,0],seat,players:room.players.map(p=>({name:p?.name||'Oyuncu'}))});
+ room.battleCompleted??=[false,false];room.battleCompleted[seat]=true;markRoom(room);return send(200,{ok:true,...victoryChestView(room,seat),...(seat===0&&room.commanderCampaign?{commanderCampaign:room.commanderCampaign,campaignReceipt:room.campaignReceipt||null}:{}),mode:room.mode,entryPaid:room.entryPaid===true,botSettlement:room.botSettlementReceipt||null,botSettlementPending:!!room.botSettlementPending,completed:room.battleCompleted,series:room.series||[0,0],seriesMatch:seriesView(room,seat,{heroInfo:seriesHeroInfo}),seriesReward:seriesRewardView(room,seat),battleKey:battleRoundKey(room),seat,players:room.players.map(p=>({name:p?.name||'Oyuncu'}))});
 }
 if(url.pathname==='/api/experimental/live-room-binding'&&req.method==='GET'){
  if(!commanderTurnApiEnabled)return send(404,{error:'Experimental commander API disabled'});
@@ -1511,7 +1578,7 @@ if(url.pathname==='/api/experimental/commander-live'&&(req.method==='GET'||req.m
  const side=room?.players?.findIndex(p=>p?.token===body?.token)??-1;
  if(!room||side<0)return send(403,{error:'Oda veya oyuncu oturumu geçersiz'});
  if(room.phase!=='finished'||!room.battleSync?.result||!room.battleSync?.commanderInput)return send(409,{error:'Arena henüz hazır değil'});
- const matchKey=room.code+':'+String(room.matchNumber||1)+':'+String(room.created);
+ const matchKey=room.code+':'+(String(room.matchNumber||1)+':'+String(room.created)+(room.seriesState?.round>1?':r'+room.seriesState.round:''));
  const activeLiveKey=liveArenaMatchKeys.get(room.code);
  if(!isLiveCommanderApiAvailable({apiEnabled:commanderTurnApiEnabled,previewGuestMode,activeMatchKey:activeLiveKey,currentMatchKey:matchKey}))return send(404,{error:'Experimental commander API disabled'});
  const liveKey=activeLiveKey||matchKey;
@@ -1572,7 +1639,7 @@ if(url.pathname==='/api/battle-auction-preview'&&(req.method==='POST'||req.metho
  try{requireBattleNotCancelled(room)}catch(e){return send(e.status||409,{error:e.message,...(e.cancellation?{cancellation:e.cancellation}:{})})}
  const preparationId=cancellationMatchId(room);battlePreparationFlights.set(preparationId,(battlePreparationFlights.get(preparationId)||0)+1);
  try{
- const currentKey=String(room.matchNumber||1)+':'+String(room.created);
+ const currentKey=(String(room.matchNumber||1)+':'+String(room.created)+(room.seriesState?.round>1?':r'+room.seriesState.round:''));
  if(req.method==='POST'&&body.matchKey!==undefined&&body.matchKey!==currentKey)return send(409,{error:'Diziliş başka bir maça ait.'});
  const mode=noteCommanderSelectionClient(room,seat,req,{body,searchParams:url.searchParams});
  const player=room.players[seat];
@@ -1611,7 +1678,7 @@ if(url.pathname==='/api/battle-auction-commanders'&&(req.method==='GET'||req.met
  if(!room||seat<0)return send(403,{error:'Yetkisiz oda'});
  if(room.phase!=='finished')return send(409,{error:'Açık artırma tamamlanmadı'});
  try{requireBattleNotCancelled(room)}catch(e){return send(e.status||409,{error:e.message,...(e.cancellation?{cancellation:e.cancellation}:{})})}
- if(body.matchKey!==String(room.matchNumber||1)+':'+String(room.created))return send(409,{error:'Komutan seçimi başka bir maça ait.'});
+ if(body.matchKey!==(String(room.matchNumber||1)+':'+String(room.created)+(room.seriesState?.round>1?':r'+room.seriesState.round:'')))return send(409,{error:'Komutan seçimi başka bir maça ait.'});
  // Latch before queueing: an older legacy request may currently be awaiting its
  // profile read. Its post-read guard must see this modern client's requirement.
  // The shared observer still defers updates while cancellation/idle is reserved.
@@ -1638,7 +1705,7 @@ if(url.pathname==='/api/battle-auction-commanders'&&(req.method==='GET'||req.met
    projected.ready[seat]=formation;
    const cards=orderedPreparationTeams(teams,projected);
    const preview=commanderSelectionPreview(cards[0],cards[1],{seat,remainingCredits:[state.remainingCreditsA,state.remainingCreditsB],profile});
-   return {matchKey:sync.key,...preview,preparation:{matchKey:sync.key,...copyPreparationFormation(formation),ready:Boolean(sync.ready[seat])},selection:sync.commanderChoices[seat],ready:sync.commanderChoices.map(Boolean),started:Boolean(sync.result)};
+   return {matchKey:sync.key,seriesCommander:room.seriesState?.round>1&&room.seriesState.commanders?.[seat]?{commanderId:room.seriesState.commanders[seat].commanderId}:null,...preview,preparation:{matchKey:sync.key,...copyPreparationFormation(formation),ready:Boolean(sync.ready[seat])},selection:sync.commanderChoices[seat],ready:sync.commanderChoices.map(Boolean),started:Boolean(sync.result)};
   });
   return send(200,response);
  }catch(e){return send(e.status||422,{error:e.message,...(e.cancellation?{cancellation:e.cancellation}:{})});}
@@ -1650,7 +1717,7 @@ if(url.pathname==='/api/battle-auction-commander'&&req.method==='POST'){
  let room,seat;try{({r:room,seat}=authorize(body));}catch(e){return send(e.status||403,{error:e.message});}
  if(room.phase!=='finished')return send(409,{error:'Açık artırma tamamlanmadı'});
  if(!resolveCommander(body.commanderId))return send(400,{error:'Geçersiz komutan.'});
- if(body.matchKey!==String(room.matchNumber||1)+':'+String(room.created))return send(409,{error:'Komutan seçimi başka bir maça ait.'});
+ if(body.matchKey!==(String(room.matchNumber||1)+':'+String(room.created)+(room.seriesState?.round>1?':r'+room.seriesState.round:'')))return send(409,{error:'Komutan seçimi başka bir maça ait.'});
  try{requireBattleNotCancelled(room)}catch(e){return send(e.status||409,{error:e.message,...(e.cancellation?{cancellation:e.cancellation}:{})})}
  noteCommanderSelectionClient(room,seat,req,{body},true);
  const preparationId=cancellationMatchId(room),player=room.players[seat];battlePreparationFlights.set(preparationId,(battlePreparationFlights.get(preparationId)||0)+1);
@@ -1671,11 +1738,14 @@ if(url.pathname==='/api/battle-auction-commander'&&req.method==='POST'){
     return {...battlePreparationResponse(room,sync,seat),...(combined?{preparation:preparationView(sync,seat)}:{})};
    }
    if(sync.result)error('Savaş zaten başladı.',409);
+   // Later battles of a series reuse the commander locked in the first battle.
+   const carried=room.seriesState?.round>1?room.seriesState.commanders?.[seat]:null;
+   if(carried&&carried.commanderId!==body.commanderId)error('Komutan seri boyunca aynı kalır.',409);
    const profile=await readMatchCommanderProfile(room.players[seat].accountId,{firstCommanderId:body.commanderId});
    requireBattleNotCancelled(room);
    if(rooms.get(room.code)!==room||room.players[seat]!==player||room.battleSync!==sync||cancellationMatchId(room)!==preparationId)error('Maç değişti.',409);
    if(!profile)error('Komutan profili okunamadı. Tekrar dene.',503);
-   const choice={commanderId:body.commanderId,levels:{...profile.levels},...([0,1,2].includes(body.normalStyle)?{normalStyle:body.normalStyle}:{})};
+   const choice={commanderId:body.commanderId,levels:{...(carried?.levels||profile.levels)},...([0,1,2].includes(body.normalStyle)?{normalStyle:body.normalStyle}:{})};
    // Commit both gates only after profile resolution succeeds. No await between
    // these writes: failed or uncertain account reads leave formation editable.
    if(combined&&!sync.ready[seat]){sync.ready[seat]=copyPreparationFormation(body.formation);sync.drafts[seat]=sync.ready[seat];}
@@ -1707,6 +1777,26 @@ if(req.method==='POST'&&url.pathname==='/api/battle-auction-formation'){
   markRoom(room);
   return send(200,{preparation:preparationView(sync,seat)});
  }catch(e){return send(e.status||422,{error:e.message,...(e.cancellation?{cancellation:e.cancellation}:{})})}
+}
+if(url.pathname==='/api/series-choice'&&(req.method==='GET'||req.method==='POST')){
+ let body;
+ if(req.method==='POST'){let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>2000)return send(413,{error:'İstek çok büyük'})}try{body=JSON.parse(raw)}catch{return send(400,{error:'Geçersiz JSON'})}}
+ else body={code:url.searchParams.get('code'),token:url.searchParams.get('token')};
+ const room=rooms.get(String(body?.code||'').toUpperCase()),seat=room?.players?.findIndex(p=>p?.token===body?.token)??-1;
+ if(!room||seat<0)return send(403,{error:'Oda veya oyuncu yetkisi geçersiz.'});
+ if(room.phase!=='finished')return send(409,{error:'Açık artırma henüz bitmedi.'});
+ try{
+  if(req.method==='POST'){
+   if(room.matchSettled)error('Seri tamamlandı.',409);
+   if(body.round!==undefined&&body.round!==room.seriesState?.round)error('Tur değişti. Sayfayı yenile.',409);
+   submitSeriesChoice(room,seat,body.choice);
+   recordRoomAction(room,{action:'series',seat});roomPresence.touch(room,seat);
+   markRoom(room);
+   if(seriesChoicesDue(room))startNextSeriesBattle(room);else publish(room);
+  }
+  const view=team=>team.map(card=>({...seriesHeroInfo(card.id),stars:card.stars||0}));
+  return send(200,{seat,battleKey:battleRoundKey(room),series:seriesView(room,seat,{heroInfo:seriesHeroInfo}),seriesReward:seriesRewardView(room,seat),teams:room.players.map(player=>view(player.team)),names:room.players.map(player=>player?.name||'Oyuncu'),mode:room.mode,serverNow:Date.now()});
+ }catch(e){return send(e.status||422,{error:e.message})}
 }
 if(req.method==='GET'&&url.pathname==='/api/battle-auction-team'){
  const room=rooms.get(String(url.searchParams.get('code')||'').toUpperCase());
@@ -1831,6 +1921,7 @@ if(auctionAdmissions.has(r)||idleRoomJobs.has(r.code)||r.idleClosed||r.pendingDi
 initializeIdleRoom(r);publishPresenceTransition(r);
 if(startIdleRoomDecision(r))continue;
 if(r.phase==='matching'&&Date.now()-r.created>=60000){waiting.delete(r.code);r.phase='bot_offer';r.deadline=null;publish(r);}
+if(r.phase==='finished'&&seriesChoicesDue(r)){try{startNextSeriesBattle(r)}catch(e){console.error('Series round start:',e.message)}}
 tickBotBattle(r);
 if(r.phase!=='auction')continue;
 // A new round must start with a fresh timer and must never be deleted mid-match.
@@ -1850,7 +1941,7 @@ if(r.mode==='bot'&&r.turn===1){
 }
 if(r.deadline&&Date.now()>=r.deadline){const expiredSeat=r.turn;log(r,`${r.players[expiredSeat].name} süresi dolduğu için otomatik pas geçti.`);if(r.topSeat!==null){finishAuction(r);}else if(r.openingPassSeat===1-expiredSeat){finishUnbidCard(r);}else{r.openingPassSeat=expiredSeat;r.turn=1-expiredSeat;r.deadline=Date.now()+20000;log(r,`Sıra ${r.players[r.turn].name} oyuncusuna geçti.`);}r.lastActivity=Date.now();publish(r);}
 }expireRetainedRooms();for(const [id,w]of waiting)if(!rooms.has(w.code)||Date.now()-w.created>60000)waiting.delete(id)},500).unref();
-setInterval(()=>{for(const job of idleRoomJobs.values())if(!job.running)void runIdleRoomJob(job);flushRooms().catch(e=>console.error('Database flush:',e.message));flushGold().catch(e=>console.error('Gold flush:',e.message));flushVictoryChests().catch(e=>console.error('Chest flush:',e.message));flushBotSettlements().catch(e=>console.error('Bot settlement:',e.message));reconcileBotAdmissions().catch(e=>console.error('Bot admission:',e.message))},1000).unref();
+setInterval(()=>{for(const job of idleRoomJobs.values())if(!job.running)void runIdleRoomJob(job);flushRooms().catch(e=>console.error('Database flush:',e.message));flushGold().catch(e=>console.error('Gold flush:',e.message));flushSeriesCurrency().catch(e=>console.error('Series reward flush:',e.message));flushVictoryChests().catch(e=>console.error('Chest flush:',e.message));flushBotSettlements().catch(e=>console.error('Bot settlement:',e.message));reconcileBotAdmissions().catch(e=>console.error('Bot admission:',e.message))},1000).unref();
 initializeDatabase().then(initializePaidEntryMaintenance).then(initializeVictoryChests).then(initializeBotEconomy).then(initializeCommanderCampaign).then(initializePlayerAnalytics).then(initializeIdleRooms).then(()=>{void initializeCampaignMeasurement();server.listen(PORT,'0.0.0.0',()=>console.log(`Hero Auction http://localhost:${PORT} | characters: ${catalogue.size}`));});
 
 // Moderation evidence expiry only; no account deletion or native transport changes.
