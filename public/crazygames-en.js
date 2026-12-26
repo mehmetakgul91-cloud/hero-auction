@@ -318,7 +318,7 @@ export const phrases = {
 'Açık artırma gücü, diziliş ve kahraman yetenekleri savaş sonucunu belirledi.':'Auction power, formation, and hero abilities determined the outcome.',
 'Komutan enerjisi ve becerileri yalnızca iki gerçek oyunculu odalarda kullanılabilir':'Build energy and use commander abilities in online matches and computer practice.',
 'Yeterli enerjin varsa becerini kullanabilirsin':'Use an ability when you have enough energy.',
-'ÖN / ARKA SAF BONUSLARI YÜKLENİYOR…':'LOADING POSITION BONUSES…',
+'ÖN / ARKA SAF BONUSLARI YÜKLENİYOR…':'LOADING POSITION BONUSES…','ROL YÜKLENİYOR…':'LOADING ROLE…','ROL TANIMLI DEĞİL':'ROLE NOT SET',
 'KAHRAMAN GÜÇLERİ · ARENA ONAYI':'HERO POWER · ARENA CONFIRMATION',
 'AÇIK ARTIRMA TAMAMLANDI':'AUCTION COMPLETE','TAKIM GÜÇLERİ AÇIKLANDI':'TEAM POWER REVEALED',
 'ONAYLA VE ARENAYA GEÇ':'CONFIRM AND ENTER ARENA','BONUS DAHİL TAKIM GÜCÜ':'TOTAL TEAM POWER',

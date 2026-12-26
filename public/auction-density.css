@@ -43,7 +43,7 @@
 #game[data-phase="auction"]:not(.auction-delivery-active) .auction-deck-count{top:calc(100% + 5px);font-size:10px}
 #game[data-phase="auction"]:not(.auction-delivery-active) .auction-hero .card-name{font-size:21px;margin:4px 0}
 #game[data-phase="auction"]:not(.auction-delivery-active) .rarity-feature{font-size:10px;padding:4px 8px;margin:5px auto}
-#game[data-phase="auction"]:not(.auction-delivery-active) #auction-lane-bonuses{font-size:11px;padding:3px 4px;white-space:normal}
+#game[data-phase="auction"]:not(.auction-delivery-active) #auction-role{font-size:11px;padding:3px 4px;white-space:normal}
 @media(max-width:360px){
  #game[data-phase="auction"]:not(.auction-delivery-active) .arena-stage{padding:8px}
  #game[data-phase="auction"]:not(.auction-delivery-active) .auction-main{gap:6px}

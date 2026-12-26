@@ -135,10 +135,11 @@ test('gallery ability text has wrapping rather than a CSS clamp or collapsed det
 function auction(){
  const source=read('../public/app.js'),start=source.indexOf('async function loadHeroInfo(card){'),end=source.indexOf('\nconst socialEsc=',start);
  assert.ok(start>=0&&end>start);
- const nodes=new Map(['hero-description','auction-active','auction-passive','auction-lane-bonuses'].map(id=>[id,new Element()]));
+ const nodes=new Map(['hero-description','auction-active','auction-passive','auction-role'].map(id=>[id,new Element()]));
  const calls=[],memo=new Map(),room={phase:'auction',card:null};
  const context={
   document:{documentElement:{lang:'tr'},getElementById:id=>nodes.get(id),querySelector:()=>null},room,infoMemo:memo,
+  auctionRoleLabel:role=>({tank:'🛡️ TANK',fighter:'⚔️ SAVAŞÇI',assassin:'🥷 SUİKASTÇI',energy:'🔮 BÜYÜCÜ',support:'💚 ŞİFACI / DESTEK'})[role]||'',
   abilityImpact:(ability,options)=>{calls.push({ability,options});return abilityImpact(ability,options);},
   fetch:()=>{throw Error('Preloaded hero unexpectedly fetched');}
  };
@@ -153,6 +154,7 @@ test('real gameplay loadHeroInfo selects compact active/passive copy for all 50 
   await h.load(hero);await h.load(hero);
   assert.equal(h.nodes.get('auction-active').textContent,'⚔ Aktif: '+abilityImpact(hero.active,{compact:true}),hero.name);
   assert.equal(h.nodes.get('auction-passive').textContent,'✦ Pasif: '+abilityImpact(hero.passive,{compact:true}),hero.name);
+  assert.match(h.nodes.get('auction-role').textContent,/^(🛡️ TANK|⚔️ SAVAŞÇI|🥷 SUİKASTÇI|🔮 BÜYÜCÜ|💚 ŞİFACI \/ DESTEK)$/,hero.name);
  }
  assert.equal(h.calls.length,200);assert.ok(h.calls.every(call=>call.options?.compact===true));
 });
