@@ -1,4 +1,5 @@
 import {initializeHeroActionClocks,isHeroSpecialTurn,completeHeroAction,heroActionMetadata} from './public/hero-action-clock.js';
+import {clampStars,starMultiplier} from './public/series-rules.js';
 import {captureMagicNormalPower} from './commander-magic-normal-power.js';
 import {captureCommanderFormation} from './public/commander-formation.js';
 import {consumeCommanderHunt,expireCommanderHunt,clearCommanderHunt} from './commander-hunt-status.js';
@@ -39,8 +40,10 @@ export function fighterFromCard(card,position=0){
   const lane=card.lane==='front'||card.lane==='back'?card.lane:position>=2?'back':'front';
   const role=roles.includes(card.role)?card.role:(lane==='back'?'energy':'fighter');
   // Hero auction power is the baseline; positioning can change stats by at most 10%.
-  const base={attack:power,defense:power,maxHp:power*2,speed:power};
-  return {id:String(card.id||card.name),name:String(card.name||'Hero'),power,role,lane,position,specialty:card.specialty||null,laneModifiers:card.laneModifiers||null,
+  // Series stars: each star adds 8% to every base stat (none outside a series).
+  const stars=clampStars(card.stars),starBoost=starMultiplier(stars);
+  const base=stars?{attack:Math.round(power*starBoost),defense:Math.round(power*starBoost),maxHp:Math.round(power*2*starBoost),speed:Math.round(power*starBoost)}:{attack:power,defense:power,maxHp:power*2,speed:power};
+  return {id:String(card.id||card.name),name:String(card.name||'Hero'),power,...(stars?{stars}:{}),role,lane,position,specialty:card.specialty||null,laneModifiers:card.laneModifiers||null,
     attack:base.attack,defense:base.defense,maxHp:base.maxHp,hp:base.maxHp,speed:base.speed,
     shield:0,kills:0,damage:0,healing:0,active:card.active||null,passive:card.passive||null};
 }

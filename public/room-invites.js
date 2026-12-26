@@ -159,7 +159,7 @@ export function createRoomInvitesUI({document:doc=globalThis.document,window:win
   try{
    if(room&&!canHost())throw Error(t('Davet için boş bir özel oda oluşturmalısın.'));
    if(!room){
-    created=await request('/api/create',{});if(version!==generation||previousRoom!==roomVersion)return false;
+    created=await request('/api/create',{seriesLength:Number(globalThis.document?.getElementById?.('room-series')?.value||1)});if(version!==generation||previousRoom!==roomVersion)return false;
     // Persist/show first. A failed save must not leave a reusable, invisible host room.
     await onHosted(created);if(version!==generation)return false;
     if(previousRoom===roomVersion)setRoom(created.room,created.token);

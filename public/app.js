@@ -42,6 +42,7 @@ let tailReveal=null;
 const awardFlights=new Set(),seenAwardFlights=new Set();
 import {auctionDeckMarkup,revealAuctionCard,cancelAuctionReveal} from '/auction-deck.js';
 import {commanderAbilityStats,COMMANDER_START_ENERGY} from '/commander-ability-rules.js?v=commander-attack-fix-20261021';
+import {normalizeSeriesLength,seriesBonusGold,SERIES_GOLD_FACTOR,SERIES_DUST_CHANCE,SERIES_DIAMOND_CHANCE} from '/series-rules.js';
 import {bondChipsMarkup,bondInfoButtonMarkup} from '/team-bonds.js';
 import {installBondMatrixDialog} from '/bond-matrix-dialog.js';
 import {abilityImpact} from '/hero-ability-text.js?v=ability-amounts-20261021';
@@ -747,7 +748,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 async function act(url,extra){const current=session,auth=login?.authToken;try{const j=await post(url,{...current,...extra});if(session===current&&login?.authToken===auth)show(j.room)}catch(e){if(session===current&&login?.authToken===auth)notify(e.message)}}
 
-$('create').onclick=async()=>{if(!await validateLogin())return;try{const j=await post('/api/create',{...gameIdentity(),name:$('name').value,universe:world});save(j.token,j.room)}catch(e){notify(e.message)}};
+$('create').onclick=async()=>{if(!await validateLogin())return;try{const j=await post('/api/create',{...gameIdentity(),name:$('name').value,universe:world,seriesLength:Number($('room-series')?.value||3)});save(j.token,j.room)}catch(e){notify(e.message)}};
 $('join').onclick=async()=>{if(webInvite?.pending)return;if(!await validateLogin())return;try{const j=await post('/api/join',{...gameIdentity(),name:$('name').value,code:$('roomcode').value.trim().toUpperCase()});save(j.token,j.room)}catch(e){notify(e.message)}};
 async function enterBotGame(url,difficulty,currentRoom=null,campaignStage=null){
  if(botEntryBusy)return;botInfo.close();botEntryBusy=true;
@@ -761,7 +762,7 @@ async function enterBotGame(url,difficulty,currentRoom=null,campaignStage=null){
   const consent=await botEntryConsent.request(scope,difficulty);if(!consent)return;
   if(login?.authToken!==auth||session!==current)return;
   const firstIntro=campaignStage===null&&newPlayerIntro.pending()&&url==='/api/bot'&&difficulty==='easy';
-  const j=await post(url,{...(currentRoom?{...current,expectedMatchId:currentRoom.matchId||auctionMatchKey(currentRoom)}:{}),name:$('name').value,universe:world,...consent,...(campaignStage!==null?{commanderCampaignStage:campaignStage}:{})});
+  const j=await post(url,{...(currentRoom?{...current,expectedMatchId:currentRoom.matchId||auctionMatchKey(currentRoom)}:{}),name:$('name').value,universe:world,...consent,...(url==='/api/rematch'||campaignStage!==null?{}:{seriesLength:Number($('bot-series')?.value||3)}),...(campaignStage!==null?{commanderCampaignStage:campaignStage}:{})});
   botEntryConsent.complete(scope);
   if(login?.authToken!==auth||session!==current)return;
   if(firstIntro&&j.room?.mode==='bot')recordFirstBotMatch(localStorage,login.user.sub,j.room);
@@ -771,6 +772,7 @@ async function enterBotGame(url,difficulty,currentRoom=null,campaignStage=null){
 }
 $('bot').onclick=()=>enterBotGame('/api/bot',newPlayerIntro.pending()?'easy':$('bot-difficulty').value);
 $('bot-difficulty').onchange=()=>renderBotEconomy();
+if($('bot-series'))$('bot-series').onchange=()=>renderBotEconomy();
 function renderBotEconomy(){
  const english=document.documentElement.lang==='en';
  const difficulty=$('bot-difficulty').value;
@@ -782,12 +784,15 @@ function renderBotEconomy(){
   label.textContent=english?'Currently unavailable.':'Şu anda kullanılamıyor.';
   return;
  }
- const gold=english?terms.gold+' gold':terms.gold+' altın';
+ const length=normalizeSeriesLength($('bot-series')?.value);
+ const total=length>1&&SERIES_GOLD_FACTOR[difficulty]?terms.gold+seriesBonusGold(length,difficulty):terms.gold;
+ const gold=english?total+' gold':total+' altın';
  const dust=english?' magic dust':' büyü tozu';
- label.textContent=terms.magicDust?gold+' + '+terms.magicDust+dust:gold;
+ const chance=SERIES_DIAMOND_CHANCE[length]?(english?' · chance of dust and a diamond':' · şansla büyü tozu ve elmas'):SERIES_DUST_CHANCE[length]?(english?' · chance of dust':' · şansla büyü tozu'):'';
+ label.textContent=(terms.magicDust?gold+' + '+terms.magicDust+dust:gold)+chance;
 }
 
-$('match').onclick=async()=>{if(newPlayerIntro.pending()){newPlayerIntro.showStart();return;}if(!await validateLogin())return;try{const j=await post('/api/match',{...gameIdentity(),name:$('name').value,universe:world});save(j.token,j.room)}catch(e){notify(e.message)}};
+$('match').onclick=async()=>{if(newPlayerIntro.pending()){newPlayerIntro.showStart();return;}if(!await validateLogin())return;try{const j=await post('/api/match',{...gameIdentity(),name:$('name').value,universe:world,seriesLength:3});save(j.token,j.room)}catch(e){notify(e.message)}};
 setInterval(()=>{if(room?.phase==='auction'&&room.deadline){const el=$('turntimer');if(el)el.textContent='⏱ '+Math.max(0,Math.ceil((room.deadline-Date.now())/1000))+' saniye'}},250);
 const inviteSharer=createInviteSharer({origin:location.origin,navigator,notify,
  showLink:link=>window.prompt('Davet bağlantısını kopyalayıp WhatsApp sohbetine yapıştır:',link)
