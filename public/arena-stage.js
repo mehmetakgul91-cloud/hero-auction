@@ -50,6 +50,17 @@ export function footprintPush(a,b){
 export function cameraMatrix({x,y,z},{width,height},shake={x:0,y:0}){
  return {z,tx:width/2-x*z+shake.x,ty:height/2-y*z+shake.y};
 }
+// Where the camera wants to be. The view stays still through the whole fight:
+// specials, hits and commanders never zoom or pan it, because a camera that
+// moves in and out between blows makes people dizzy. Only the final blow gets
+// one slow, small push in, and none at all with reduced motion.
+export const FINALE_ZOOM=1.18,CAMERA_EASE=1.6,FINALE_EASE=1.4,SHAKE_LIMIT=2;
+export function arenaCameraGoal({width,height,finale=null,reduced=false}){
+ const centre={x:width/2,y:height/2,z:1,k:CAMERA_EASE};
+ if(!finale||reduced)return centre;
+ const {who}=finale;
+ return {x:lerp(centre.x,who.x,.35),y:lerp(centre.y,who.y-who.size*.3,.35),z:FINALE_ZOOM,k:FINALE_EASE};
+}
 export function castTiming(time,{special=false,splash=false,self=false,reducedMotion=false}={}){
  return heroAttackTiming(time,{special:special||splash,self:false,settled:reducedMotion||self&&!special});
 }
@@ -64,8 +75,8 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
  const g=ground.getContext?.('2d'),a=air.getContext?.('2d');
  const actors=new Map(),byCard=new WeakMap(),casts=new Map(),timers=new Set();
  const effects=[],particles=[],glows=new Map(),worlds=new Map();
- const camera={x:0,y:0,z:1,fx:0,fy:0,fz:1,shake:0},shots=[];
- let sun=null,active=false,failed=!g||!a,frame=0,last=0,clock=0,width=0,height=0,dpr=1,quality=2,slow=1,dim=0,dimTarget=0,finale=null,cheering=null,reduced=false,slowFrames=0,frames=0,lockedAt=0,locked=false,observer=null;
+ const camera={x:0,y:0,z:1,fx:0,fy:0,fz:1,shake:0};
+ let sun=null,active=false,failed=!g||!a,frame=0,last=0,clock=0,width=0,height=0,dpr=1,quality=2,slow=1,dim=0,dimTarget=0,finale=null,cheering=null,reduced=false,slowFrames=0,frames=0,observer=null;
 
  /* ---------- assets ---------- */
  function loadImage(src){return new Promise((resolve,reject)=>{const image=new view.Image();image.decoding='async';image.onload=()=>resolve(image);image.onerror=()=>reject(Error('art '+src));image.src=src;});}
@@ -138,7 +149,7 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
    const portrait=actor.card.querySelector('.arena-portrait');if(!portrait)return;
    const at=offset(portrait);actor.card.style.translate=`${(spot.x-at.x-portrait.offsetWidth/2).toFixed(1)}px ${(spot.y-at.y-portrait.offsetHeight).toFixed(1)}px`;
   }));
-  if(resized&&!shots.length){camera.x=camera.fx=w/2;camera.y=camera.fy=h/2;}
+  if(resized&&!finale){camera.x=camera.fx=w/2;camera.y=camera.fy=h/2;}
  }
  // Called after every committed render. Creates, moves or updates the fighters.
  function sync(teams){
@@ -173,9 +184,8 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
  const api={get clock(){return clock;},get width(){return width;},get height(){return height;},get quality(){return quality;},glow,
   effect(life,layer,draw,delay=0){if(effects.length<160)effects.push({at:clock+delay,life,layer,draw});},
   at(delay,run){effects.push({at:clock+delay,life:0,layer:'once',run});},
-  spray(o){spray(o);},shake(v){if(!reduced)camera.shake=Math.max(camera.shake,v);},chest,
+  spray(o){spray(o);},shake(v){if(!reduced)camera.shake=Math.max(camera.shake,Math.min(SHAKE_LIMIT,v*.4));},chest,
   foes:side=>[...actors.values()].filter(t=>t.side!==side&&!t.dead),allies:side=>[...actors.values()].filter(t=>t.side===side&&!t.dead)};
- function shot(o){if(!reduced&&!finale)shots.push({...o,until:clock+o.ms/1000});}
  function later(fn,ms){const id=setTimer(()=>{timers.delete(id);fn();},ms);timers.add(id);}
 
  function cast({actorCard,targetCard,hero,kind,special=false,splash=false,critical=false,label='',time=850,reducedMotion=false,castKey,onContact=()=>{}}){
@@ -192,10 +202,8 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
   if(body){
    actor.cast={at:now,arrival:timing.arrival/1000||.36,special,target,dir:scene.dir,still:friendly||actor.profile.stationary===true};
    if(special){
-    dimTarget=.32;later(()=>{dimTarget=0;},timing.arrival+420);
+    dimTarget=.18;later(()=>{dimTarget=0;},timing.arrival+420);
     scene.targets=friendly?[target]:actor.profile.effect==='splash'?api.foes(actor.side):[target];
-    // One slow framing that holds both fighters; the view never jumps between them.
-    if(scene.targets.length===1&&spec.scene!=='quake')shot({mid:[actor,target],z:1.14,ms:timing.arrival+520,k:2.6});
     if(!group?.staged)playAbility(scene);
    }
   }
@@ -215,7 +223,7 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
     if(actor.cast&&actor.cast.target===target)actor.cast.stop=stop;
     if(!reducedMotion){
      if(!splash)playStrike(scene);
-     if(!splash)api.shake(strong?5:1.8);
+     // Ordinary blows move the fighters, never the view.
     }else ring(target,'#fff');
    }
    number(target,label,{kind:friendly?kind:'damage',critical,small:splash});
@@ -231,7 +239,7 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
  function commander({kind,side,targetSide=side,targetId=null,ms=2200,reducedMotion=false}){
   preloadCommanders([kind]);const sheet=commanders.get(kind);if(!active||!sheet||finale)return false;
   reduced=reducedMotion;const target=targetId===null?null:actors.get(targetSide+':'+targetId)||null,all=[...actors.values()];
-  if(!reducedMotion){dimTarget=.16;later(()=>{dimTarget=0;},ms-250);}
+  if(!reducedMotion){dimTarget=.12;later(()=>{dimTarget=0;},ms-250);}
   if(target)target.spotUntil=clock+ms/1000;
   playCommander({stage:api,sheet,kind,side,target,team:api.allies(side),foes:api.foes(side),size:all.reduce((n,t)=>n+t.size,0)/all.length,seconds:ms/1000,reduced:reducedMotion});
   return true;
@@ -408,18 +416,10 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
   for(const e of effects){if(e.layer!==layer)continue;const p=(clock-e.at)/e.life;if(p<0||p>=1)continue;ctx.save();try{e.draw(ctx,p);}finally{ctx.restore();}}
  }
  function aim(dt){
-  if(clock-lockedAt>.2){lockedAt=clock;locked=!!root.querySelector('.magic-target-available')||(view.heroCommanderEffectUntil||0)>Date.now();}
-  for(let i=shots.length-1;i>=0;i--)if(shots[i].until<clock)shots.splice(i,1);
-  let x=width/2,y=height/2,z=1,k=4.5;
-  if(finale){x=finale.who.x;y=finale.who.y-finale.who.size*.3;z=finale.zoom;k=finale.k;}
-  else if(!locked&&!reduced&&shots.length){
-   const s=shots[shots.length-1],p=s.wide?{x,y}:s.mid?{x:(s.mid[0].x+s.mid[1].x)/2,y:(s.mid[0].y+s.mid[1].y)/2-s.mid[0].size*.4}:{x:s.who.x,y:s.who.y-s.who.size*.48};
-   const pull=s.mid?.4:.86;x=lerp(x,p.x,pull);y=lerp(y,p.y,pull);z=s.z;k=s.k;
-  }
-  const f=1-Math.exp(-k*1.7*dt),q=1-Math.exp(-k*2.4*dt);
-  camera.fx+=(x-camera.fx)*f;camera.fy+=(y-camera.fy)*f;camera.fz+=(z-camera.fz)*f;
+  const goal=arenaCameraGoal({width,height,finale,reduced}),f=1-Math.exp(-goal.k*dt),q=1-Math.exp(-goal.k*1.4*dt);
+  camera.fx+=(goal.x-camera.fx)*f;camera.fy+=(goal.y-camera.fy)*f;camera.fz+=(goal.z-camera.fz)*f;
   camera.x+=(camera.fx-camera.x)*q;camera.y+=(camera.fy-camera.y)*q;camera.z+=(camera.fz-camera.z)*q;
-  camera.shake*=Math.exp(-8*dt);if(camera.shake<.1)camera.shake=0;
+  camera.shake*=Math.exp(-10*dt);if(camera.shake<.1)camera.shake=0;
  }
  function tick(time){
   frame=view.requestAnimationFrame(tick);
@@ -457,14 +457,15 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
  }
  function clear(){
   painted.length=0;
-  for(const id of timers)clearTimer(id);timers.clear();casts.clear();effects.length=0;particles.length=0;shots.length=0;dimTarget=0;
+  for(const id of timers)clearTimer(id);timers.clear();casts.clear();effects.length=0;particles.length=0;dimTarget=0;
   for(const t of actors.values()){t.cast=null;t.hit=null;t.actingUntil=t.aimedUntil=t.spotUntil=t.incoming=0;}
  }
  // After the committed result only: slow the picture around the last fallen hero.
  function playFinale({card,winner}){
   const who=byCard.get(card);if(!active)return false;
-  const contactFx=effects.splice(0).filter(x=>x.layer!=='text');clear();effects.push(...contactFx);reduced=false;
-  if(who){who.dying=false;who.dead=true;who.fall=0;who.landed=false;finale={who,zoom:2.35,k:8,dim:.5};slow=.3;camera.shake=16;
+  const contactFx=effects.splice(0).filter(x=>x.layer!=='text');clear();effects.push(...contactFx);
+  reduced=!!view.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if(who){who.dying=false;who.dead=true;who.fall=0;who.landed=false;finale={who,dim:.4};slow=reduced?1:.3;
    spray({x:who.x,y:who.y-who.size*.45,n:46,color:'#ffb347',speed:who.size*4.6,life:1,size:who.size*.09,gravity:who.size*2,shape:'spark'});
    api.effect(.5,'air',(c,p)=>{const r=who.size*(.3+1.5*ease(p));c.globalCompositeOperation='lighter';c.globalAlpha=(1-p)*.95;c.drawImage(glow('#ffc56b'),who.x-r,who.y-who.size*.45-r,r*2,r*2);c.globalAlpha=1-p;c.strokeStyle='#ffe6b0';c.lineWidth=5*(1-p)+1;c.beginPath();c.arc(who.x,who.y-who.size*.45,r*.8,0,TAU);c.stroke();});
    later(()=>{slow=1;finale=null;cheering=winner;},1950);
