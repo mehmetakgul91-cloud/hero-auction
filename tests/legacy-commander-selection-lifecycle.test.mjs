@@ -29,7 +29,7 @@ function fixture({mode='friend',profiles,lookup}={}){
   markRoom:()=>marks++,databaseReady:true,previewGuestMode:false,previewCommanderProfiles:new Map(),
   database:{async query(sql,args){queries.push({sql,args});assert.equal(sql,'SELECT profile FROM hero_auction_commanders WHERE account_id=$1','legacy fallback is read-only');return lookup?lookup(args[0]):{rows:stored.has(args[0])?[{profile:stored.get(args[0])}]:[]};}},
   buildDefaultFormation:()=>structuredClone(formation),liveArenaMatchKeys:new Map(),prepareLiveArenaTeams:(a,b)=>[a,b],createLiveCommanderAbilities:()=>({}),createLiveCommanderCombat:input=>input,
-  liveArenaLifecycle:{begin:input=>starts.push(input),snapshot:()=>({round:0,teams})},chooseBotFormation:()=>structuredClone(formation),assignBotCommander:r=>{r.botCommander=createCommanderProfile('defense');},
+  liveArenaLifecycle:{begin:input=>starts.push(input),snapshot:()=>({round:0,teams})},chooseBotNormalStyle:()=>0,chooseBotFormation:()=>structuredClone(formation),assignBotCommander:r=>{r.botCommander=createCommanderProfile('defense');},
  });
  vm.runInContext(cancellationGuard+'\n'+helpers,context);
  const note=(seat,request=modern,input={})=>context.noteCommanderSelectionClient(room,seat,request,input);

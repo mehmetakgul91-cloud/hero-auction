@@ -24,7 +24,7 @@ export function stepParityStatSpecial(combat,{side,actorId,round=combat?.round,c
  const guarded=target.lane!=='front'&&enemies.some(u=>u.hp>0&&u.lane==='front');
  const weakened=commanderWeakenRate(actor,round);
  const raw=calculateHeroRawDamage({unit:actor,target,skill:actor.active,special:true,critical,guarded,weakened,round});
- const {damage,absorbed,guardTriggered,lastStandTriggeredRound,lastStandImmortalUntilRound,arcaneTransfer}=applyHeroDamage(target,raw,{round,allies:enemies});
+ const {damage,absorbed,guardTriggered,lastStandTriggeredRound,lastStandImmortalUntilRound,arcaneTransfer,thorns}=applyHeroDamage(target,raw,{attacker:actor,round,allies:enemies});
  actor.damage=(actor.damage||0)+damage;
  const killed=target.hp===0;
  if(killed)actor.kills=(actor.kills||0)+1;
@@ -34,7 +34,7 @@ export function stepParityStatSpecial(combat,{side,actorId,round=combat?.round,c
  else{const before=actor.speed;actor.speed=Math.max(before,Math.min(150,before+abilityValue(actor.active,'hasteAmount')));action='haste';value=actor.speed-before;recipient=actor.id;}
  const events=[
   {round,side,actor:actorId,action,target:recipient,value},
-  {round,side,actor:actorId,action:actor.active.name||'special',target:target.id,value:damage,absorbed,critical,rawDamage:raw,damageType:'special',...(guardTriggered?{guardTriggered:true}:{}),...(lastStandImmortalUntilRound?{lastStandTriggeredRound,lastStandImmortalUntilRound}:{}),...(arcaneTransfer?{arcaneTransfer}:{})}
+  {round,side,actor:actorId,action:actor.active.name||'special',target:target.id,value:damage,absorbed,critical,rawDamage:raw,damageType:'special',...(guardTriggered?{guardTriggered:true}:{}),...(lastStandImmortalUntilRound?{lastStandTriggeredRound,lastStandImmortalUntilRound}:{}),...(arcaneTransfer?{arcaneTransfer}:{}),...(thorns?{thorns}:{})}
  ];
  const splashDeaths=applyEnergySpecialSplash({actor,enemies,target,raw,round,side,events});
  const thornsShield=applyAttackThorns(actor,{enabled:allowThornsPassive});

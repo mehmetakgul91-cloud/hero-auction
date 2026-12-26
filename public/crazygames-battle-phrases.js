@@ -1,4 +1,5 @@
 import {commanderMagicNormalDescription} from './commander-magic-presentation.js';
+import {commanderTimingText} from './commander-timing.js';
 import {commanderUltimatePhrases} from './commander-ultimate-presentation.js';
 // Presentation-only copy for formation, live combat, and hero abilities.
 // Hero identities and battle rules are intentionally not changed.
@@ -48,6 +49,10 @@ export const battlePhrases = {
  'Av Emri hedefi':'Hunt Order target',
  'Rakip seç':'Select an enemy',
  'Yaşayan rakip yok':'No living enemy',
+ 'Rakibin ultisi dolmak üzere':'Rival ultimate almost charged',
+ '⚠ Rakibin ultisi hazır':'⚠ Rival ultimate ready',
+ 'Doğru an':'Right moment',
+ 'Beceri tabanı':'Ability base',
  'Ulti dolu · uygun hedef yok':'Ultimate charged · no eligible target',
  'Ulti hedefi:':'Select an ultimate target:',
  'Rakip ulti hedefi seçiyor:':'Opponent is choosing an ultimate target:',
@@ -236,7 +241,7 @@ export function translateCommanderDescription(text) {
   .replace(/Normal: (\d+) \+ \(%([\d,]+) × savaş başındaki savaşçı ve suikastçıların toplam saldırısı\) kadar toplam hasar yaşayan düşmanlara bölünür\./g,(_,base,n)=>`Normal: ${base} + (${percent(n)}% × total fighter and assassin attack at battle start) damage is split among living enemies.`)
   .replace(/Normal: (\d+) \+ \(%([\d,]+) × savaş başındaki tankların toplam savunması\) kadar toplam kalkan yaşayan müttefiklere paylaştırılır\./g,(_,base,n)=>`Normal: ${base} + (${percent(n)}% × total tank defense at battle start) shield is shared among living allies.`)
   .replace(/Normal: (\d+) \+ \(%([\d,]+) × savaş başındaki desteklerin toplam ham şifa gücü\) kadar toplam şifa verir\. Ham şifa gücü = saldırı × temel şifa oranı; komutan şifa bonusu dahil değildir\. Can oranı en düşük kahraman önceliklidir\./g,(_,base,n)=>`Normal: provides ${base} + (${percent(n)}% × total raw support healing power at battle start) healing. Raw healing power = attack × base healing rate, excluding the commander healing bonus. Prioritizes the hero with the lowest health ratio.`)
-  .replace(/Normal: (\d+) \+ \(%([\d,]+) × savaş başındaki desteklerin toplam ham şifa gücü\) kadar şifayı can oranı en düşük yaşayan müttefike, yarısını diğer yaşayan müttefiklerin her birine verir\. Ham şifa gücü = saldırı × temel şifa oranı; komutan şifa bonusu dahil değildir\./g,(_,base,n)=>`Normal: heals the living ally with the lowest health ratio for ${base} + (${percent(n)}% × total raw support healing power at battle start), and each other living ally for half. Raw healing power = attack × base healing rate, excluding the commander healing bonus.`)
+  .replace(/Normal: (\d+) \+ \(%([\d,]+) × savaş başındaki desteklerin toplam ham şifa gücü\) kadar şifayı can oranı en düşük yaşayan müttefike, yarısını diğer yaşayan müttefiklerin her birine verir; canı dolan kahramana fazla gelen şifanın yarısı kalkana dönüşür\. Ham şifa gücü = saldırı × temel şifa oranı; komutan şifa bonusu dahil değildir\./g,(_,base,n)=>`Normal: heals the living ally with the lowest health ratio for ${base} + (${percent(n)}% × total raw support healing power at battle start), and each other living ally for half; half of any excess healing becomes a shield. Raw healing power = attack × base healing rate, excluding the commander healing bonus.`)
   .replace(/Savaş başındaki değerler sabitlenir; sonraki ölümler, güçlendirmeler ve zayıflatmalar bu hesabı değiştirmez\./g,'Battle-start values are fixed; later deaths, buffs and debuffs do not change this basis.')
   .replace(/Normal: savaş başındaki takım saldırısının %([\d,]+)'i kadar toplam hasar düşmanlara bölünür\./g,(_,n)=>`Normal: deals ${percent(n)}% of starting team attack, split between enemies.`)
   .replace(/Normal: yaşayan takımın azami canının %([\d,]+)'i kadar toplam kalkan paylaşılır\./g,(_,n)=>`Normal: shares a total shield equal to ${percent(n)}% of living allies' maximum health.`)
@@ -248,5 +253,6 @@ export function translateCommanderDescription(text) {
   .replace(/Normal beceri (\d+) normal enerji harcar; ulti dolumu azalmaz\./g,'Normal abilities spend $1 normal energy; ultimate charge is unaffected.')
   .replace(/Nihai \((\d+) ulti dolumu\):/g,'Ultimate ($1 ultimate charge):');
  for(const [tr,en]of Object.entries(commanderUltimatePhrases).sort((a,b)=>b[0].length-a[0].length))translated=translated.split(tr).join(en);
+ for(const id of ['attack','defense','magic','support'])translated=translated.split(commanderTimingText(id)).join(commanderTimingText(id,{english:true}));
  return translated;
 }

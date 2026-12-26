@@ -14,10 +14,10 @@ test('ordinary server hero hit updates shared HP and version',()=>{
  assert.equal(c.teams[1][0].hp,80);
  assert.equal(c.version,1);
 });
-test('next-round hero event adds twelve energy automatically',()=>{
+test('next-round hero event adds round energy automatically',()=>{
  const c=setup();
  applyBattleLogHeroEvent(c,{round:2,side:0,actor:'0-0',target:'1-0',action:'attack',value:10,absorbed:0,rawDamage:10,damageType:'normal'});
- assert.deepEqual(c.abilities.energy,[12,12]);
+ assert.deepEqual(c.abilities.energy,[15,15]);
  assert.equal(c.round,2);
 });
 test('unverifiable shielded logs and commander events fail closed',()=>{

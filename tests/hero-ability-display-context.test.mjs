@@ -50,7 +50,7 @@ async function gallery(){
  get('hero-role').value='all';
  const context={
   document:{documentElement:{lang:'tr'},getElementById:get,createElement:tag=>new Element(tag),createDocumentFragment:()=>new Element('#fragment')},
-  abilityImpact:(ability,options)=>{calls.push({ability,options});return abilityImpact(ability,options);},
+  heroBond:()=>null,abilityImpact:(ability,options)=>{calls.push({ability,options});return abilityImpact(ability,options);},
   heroStoryParagraphs:hero=>[hero.name+' hikâyesi'],heroStoryOverview:hero=>[hero.name+' story'],
   window:{},fetch:async url=>{assert.equal(url,'/api/heroes');return {ok:true,json:async()=>({heroes:roster})};}
  };

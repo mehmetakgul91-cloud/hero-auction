@@ -6,7 +6,8 @@ import {consumeCommanderStun,consumeCommanderActionStun,expireCommanderStun,clea
 import {commanderWeakenRate,consumeCommanderWeaken,expireCommanderWeaken} from './commander-weaken-status.js';
 import {applyHeroDamage,expireLastStandGuards} from './battle-hp-damage.js';
 import {expireCommanderUltimateStatuses} from './commander-ultimate-status.js';
-import {commanderRoundEnergy,getCommanderAbilityCost} from './public/commander-ability-rules.js';
+import {stealCommanderEnergy} from './commander-energy-steal.js';
+import {commanderRoundEnergy,commanderComebackEnergy,getCommanderAbilityCost} from './public/commander-ability-rules.js';
 import {commanderNormalPower} from './commander-normal-power.js';
 import {applyLiveCommanderEffect} from './commander-live-effects.js';
 import {consumeCommanderFocus,expireCommanderFocus,clearCommanderFocus} from './battle-commander-focus.js';
@@ -17,6 +18,7 @@ import {orderHeroActions} from './battle-action-scheduler.js';
 import {selectBattleTarget} from './battle-target-selection.js';
 import {initializeCenterDefenseBonus} from './battle-center-defense.js';
 import {applyAssassinStartingAttackBonus} from './battle-assassin-attack.js';
+import {applyTeamBonds} from './public/team-bonds.js';
 import {calculateHeroRawDamage} from './battle-damage-formula.js';
 import {calculateSplashRawDamage,resolveSpecialHealing} from './battle-special-formulas.js';
 import {abilityValue} from './public/hero-ability-rules.js';
@@ -45,7 +47,7 @@ export function fighterFromCard(card,position=0){
 function isFront(unit){return unit.lane==='front'}
 
 // Manual commander commands are validated against actual round energy; no command means no active ability.
-export function simulateBattle(cardsA,cardsB,{seed='hero-auction',maxRounds=15,remainingCredits=[0,0],commanders=[null,null],commanderActions=[],partial=false,heroActionClockVersion=1,commanderStunVersion=2}={}){
+export function simulateBattle(cardsA,cardsB,{seed='hero-auction',maxRounds=15,remainingCredits=[0,0],commanders=[null,null],commanderActions=[],partial=false,heroActionClockVersion=1,commanderStunVersion=2,teamBonds=true}={}){
   if(!Array.isArray(remainingCredits)||remainingCredits.length!==2||remainingCredits.some(v=>!Number.isSafeInteger(v)||v< -10000||v>10000))throw Error('Invalid auction remaining credits');
   if(!Array.isArray(cardsA)||!Array.isArray(cardsB)||cardsA.length!==5||cardsB.length!==5)throw Error('Each team must contain exactly five cards.');
   if(!Number.isInteger(maxRounds)||maxRounds<1||maxRounds>100)throw Error('Invalid round limit.');
@@ -93,6 +95,7 @@ export function simulateBattle(cardsA,cardsB,{seed='hero-auction',maxRounds=15,r
     if(p.effect==='evasion'||p.effect==='momentum')u.speed=Math.round(u.speed*(1+p.value));
   }
   for(const team of teams){applyAssassinStartingAttackBonus(team);initializeCenterDefenseBonus(team);}
+  if(teamBonds)applyTeamBonds(teams,Array.isArray(commanders)?commanders:[null,null]);
   const initialShields=shieldSnapshot();
   const commanderNormalBasis=teams.map(commanderNormalPower);
   const commanderMagicPower=teams.map(captureMagicNormalPower);
@@ -122,15 +125,16 @@ export function simulateBattle(cardsA,cardsB,{seed='hero-auction',maxRounds=15,r
     const effect=applyLiveCommanderEffect(teams,{side,ability,commanderId:id,commanderProfile:commander,normalBasis:commanderNormalBasis[side],magicPower:commanderMagicPower[side],enemyFormation:commanderFormations[1-side],round,targetIds,revivalUsed:revivalUsed[side],stunVersion:commanderStunVersion});
     pool[side]-=cost;revivalUsed[side]=effect.revivalUsed;if(ability==='ultimate')ultimateUsed[side]=true;
     teams[0]=effect.teams[0];teams[1]=effect.teams[1];
-    for(const event of effect.log)record({...event,energy:commanderEnergy[side],ultimateEnergy:commanderUltimateEnergy[side],ultimateUsed:ultimateUsed[side]});
+    const stolen=stealCommanderEnergy({energy:commanderEnergy,ultimateEnergy:commanderUltimateEnergy,ultimateUsed},side,effect.energySteal);
+    for(const event of effect.log)record({...event,...(stolen&&event.impacts?{energySteal:stolen}:{}),energy:commanderEnergy[side],ultimateEnergy:commanderUltimateEnergy[side],ultimateUsed:ultimateUsed[side]});
   };
   for(let round=1;round<=maxRounds;round++){
     actionId=null;
     expireLastStandGuards(teams,round);expireCommanderUltimateStatuses(teams,round);expireCommanderFocus(teams,round);expireCommanderHunt(teams);
     expireCommanderWeaken(teams,round);expireCommanderStun(teams,round);
     for(let side=0;side<2;side++){
-      commanderEnergy[side]=commanderRoundEnergy(commanderEnergy[side],round,commanders?.[side]);
-      if(!ultimateUsed[side])commanderUltimateEnergy[side]=commanderRoundEnergy(commanderUltimateEnergy[side],round,commanders?.[side]);
+      commanderEnergy[side]=commanderRoundEnergy(commanderEnergy[side]+(round===1?0:commanderComebackEnergy(teams,side)),round,commanders?.[side]);
+      if(!ultimateUsed[side])commanderUltimateEnergy[side]=commanderRoundEnergy(commanderUltimateEnergy[side]+(round===1?0:commanderComebackEnergy(teams,side)),round,commanders?.[side]);
     }
     for(const team of teams)for(const u of team){
       if(u.hp<=0||!u.passive||commanderPassivesSuppressed(u,round))continue;
@@ -176,11 +180,11 @@ export function simulateBattle(cardsA,cardsB,{seed='hero-auction',maxRounds=15,r
       const guarded=!isFront(target)&&enemies.some(x=>x.hp>0&&isFront(x));
       const weakened=commanderWeakenRate(unit,round);
       const raw=calculateHeroRawDamage({unit,target,skill,special,critical,guarded,weakened,round});
-      const hit=applyHeroDamage(target,raw,{round,allies:teams[1-side],executeThreshold:skill?.effect==='execute'?abilityValue(skill,'executeThreshold'):0});
+      const hit=applyHeroDamage(target,raw,{attacker:unit,round,allies:teams[1-side],executeThreshold:skill?.effect==='execute'?abilityValue(skill,'executeThreshold'):0});
       const {absorbed,damage,executedDamage}=hit;
       unit.damage+=damage+executedDamage;
       if(target.hp===0){unit.kills++;commanderEnergy[1-side]=Math.min(100,commanderEnergy[1-side]+10);if(!ultimateUsed[1-side])commanderUltimateEnergy[1-side]=Math.min(100,commanderUltimateEnergy[1-side]+10);}
-      if(skill?.effect==='drain'){const healed=Math.min(unit.maxHp-unit.hp,Math.floor(damage*abilityValue(skill,'drainRate')));unit.hp+=healed;unit.healing+=healed;if(healed)record({round,side,actor:unit.id,action:'heal',target:unit.id,value:healed});}
+      if(skill?.effect==='drain'){const healed=Math.min(unit.maxHp-unit.hp,Math.floor(damage*abilityValue(skill,'drainRate')));unit.hp+=healed;unit.healing+=healed;if(healed){record({round,side,actor:unit.id,action:'heal',target:unit.id,value:healed,...(hit.thorns?{thorns:hit.thorns}:{})});delete hit.thorns;}}
       if(skill?.effect==='shield'){const amount=Math.round(unit.defense*abilityValue(skill,'shieldRate'));unit.shield+=amount;record({round,side,actor:unit.id,action:'shield',target:unit.id,value:amount});}
       // Historical kits also included the caster in their front-line distribution.
       if(unit.role==='tank'&&special)for(const ally of allies.filter(x=>x.hp>0&&isFront(x)&&(!skill?.singleSelfShield||x!==unit)))ally.shield+=Math.max(1,Math.round(unit.defense*abilityValue(skill,'frontShieldRate')));
@@ -188,8 +192,8 @@ export function simulateBattle(cardsA,cardsB,{seed='hero-auction',maxRounds=15,r
       if(skill?.effect==='weaken'){target.attack=Math.max(5,Math.floor(target.attack*(1-abilityValue(skill,'weakenRate'))));record({round,side,actor:unit.id,action:'weaken',target:target.id,value:0});}
       if(skill?.effect==='haste'){const before=unit.speed;unit.speed=Math.max(before,Math.min(150,before+abilityValue(skill,'hasteAmount')));record({round,side,actor:unit.id,action:'haste',target:unit.id,value:unit.speed-before});}
       // Log primary settlement before secondary deaths so status transfer replay is chronological.
-      record({round,side,actor:unit.id,action:skill?.name|| (special?'special':'attack'),target:target.id,value:damage,critical,absorbed,rawDamage:raw,damageType:special?'special':'normal',executedDamage,...(unit.commanderHuntNextAttack===true?{huntAttackConsumed:true}:{}),...(hit.guardTriggered?{guardTriggered:true}:{}),...(hit.lastStandImmortalUntilRound?{lastStandTriggeredRound:hit.lastStandTriggeredRound,lastStandImmortalUntilRound:hit.lastStandImmortalUntilRound}:{}),...(hit.arcaneTransfer?{arcaneTransfer:hit.arcaneTransfer}:{})});
-      if(skill?.effect==='splash'||unit.role==='energy'&&special)for(const other of enemies.filter(x=>x!==target&&x.hp>0)){const splashRaw=calculateSplashRawDamage(raw,{skill,role:unit.role,special});const splashHit=applyHeroDamage(other,splashRaw,{round,allies:teams[1-side]});const splashAbsorbed=splashHit.absorbed,extra=splashHit.damage;unit.damage+=extra;if(other.hp===0){unit.kills++;commanderEnergy[1-side]=Math.min(100,commanderEnergy[1-side]+10);if(!ultimateUsed[1-side])commanderUltimateEnergy[1-side]=Math.min(100,commanderUltimateEnergy[1-side]+10);}record({round,side,actor:unit.id,action:'splash',target:other.id,value:extra,absorbed:splashAbsorbed,rawDamage:splashRaw,damageType:'splash',...(splashHit.guardTriggered?{guardTriggered:true}:{}),...(splashHit.lastStandImmortalUntilRound?{lastStandTriggeredRound:splashHit.lastStandTriggeredRound,lastStandImmortalUntilRound:splashHit.lastStandImmortalUntilRound}:{}),...(splashHit.arcaneTransfer?{arcaneTransfer:splashHit.arcaneTransfer}:{})});}
+      record({round,side,actor:unit.id,action:skill?.name|| (special?'special':'attack'),target:target.id,value:damage,critical,absorbed,rawDamage:raw,damageType:special?'special':'normal',executedDamage,...(unit.commanderHuntNextAttack===true?{huntAttackConsumed:true}:{}),...(hit.guardTriggered?{guardTriggered:true}:{}),...(hit.lastStandImmortalUntilRound?{lastStandTriggeredRound:hit.lastStandTriggeredRound,lastStandImmortalUntilRound:hit.lastStandImmortalUntilRound}:{}),...(hit.arcaneTransfer?{arcaneTransfer:hit.arcaneTransfer}:{}),...(hit.thorns?{thorns:hit.thorns}:{})});
+      if(skill?.effect==='splash'||unit.role==='energy'&&special)for(const other of enemies.filter(x=>x!==target&&x.hp>0)){const splashRaw=calculateSplashRawDamage(raw,{skill,role:unit.role,special});const splashHit=applyHeroDamage(other,splashRaw,{attacker:unit,round,allies:teams[1-side]});const splashAbsorbed=splashHit.absorbed,extra=splashHit.damage;unit.damage+=extra;if(other.hp===0){unit.kills++;commanderEnergy[1-side]=Math.min(100,commanderEnergy[1-side]+10);if(!ultimateUsed[1-side])commanderUltimateEnergy[1-side]=Math.min(100,commanderUltimateEnergy[1-side]+10);}record({round,side,actor:unit.id,action:'splash',target:other.id,value:extra,absorbed:splashAbsorbed,rawDamage:splashRaw,damageType:'splash',...(splashHit.guardTriggered?{guardTriggered:true}:{}),...(splashHit.lastStandImmortalUntilRound?{lastStandTriggeredRound:splashHit.lastStandTriggeredRound,lastStandImmortalUntilRound:splashHit.lastStandImmortalUntilRound}:{}),...(splashHit.arcaneTransfer?{arcaneTransfer:splashHit.arcaneTransfer}:{}),...(splashHit.thorns?{thorns:splashHit.thorns}:{})});}
       if(unit.passive?.effect==='thorns'&&unit.hp>0)unit.shield+=Math.floor(unit.defense*unit.passive.value);
       if(unit.role==='tank'&&special&&!skill?.singleSelfShield)unit.shield+=Math.round(unit.defense*abilityValue(skill,'tankShieldRate'));
       consumeCommanderWeaken(unit);consumeCommanderHunt(unit);completeHeroAction(unit,round);finishHeroDelay(unit,round);consumeCommanderFocus(unit);expireCommanderFocus(teams,round);expireCommanderHunt(teams);

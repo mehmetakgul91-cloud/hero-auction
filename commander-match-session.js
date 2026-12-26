@@ -1,4 +1,4 @@
-import {commanderRoundEnergy} from './public/commander-ability-rules.js';
+import {commanderComebackEnergy,commanderRoundEnergy} from './public/commander-ability-rules.js';
 // Isolated authoritative commander match session. Not wired to production routes.
 import {replayCommanderTranscript} from './commander-transcript.js';
 import {validateTurnCommand,validateCommanderTurnTargets} from './commander-turns.js';
@@ -18,9 +18,9 @@ export function submitCommanderMatchTurn(session,{side,round,command,targetIds})
  if(round!==session.round)throw Error('Stale or future turn');
  // A pending choice may be revised until both players have committed the round.
  // Validate against engine-owned energy before storing any choice.
- const energy=commanderRoundEnergy(session.result?.commanderEnergy?.[side]??0,session.round,session.commanders[side]);
+ const energy=commanderRoundEnergy((session.result?.commanderEnergy?.[side]??0)+commanderComebackEnergy(session.result?.teams,side),session.round,session.commanders[side]);
  const ultimateUsed=!!session.result?.ultimateUsed?.[side];
- const ultimateEnergy=ultimateUsed?(session.result?.commanderUltimateEnergy?.[side]??0):commanderRoundEnergy(session.result?.commanderUltimateEnergy?.[side]??0,session.round,session.commanders[side]);
+ const ultimateEnergy=ultimateUsed?(session.result?.commanderUltimateEnergy?.[side]??0):commanderRoundEnergy((session.result?.commanderUltimateEnergy?.[side]??0)+commanderComebackEnergy(session.result?.teams,side),session.round,session.commanders[side]);
  validateTurnCommand(command,{side,round,energy,ultimateEnergy,ultimateUsed,commanderId:session.commanders[side]?.commanderId,targetIds});
  validateCommanderTurnTargets(command,{commanderId:session.commanders[side]?.commanderId,targetIds,teams:session.result?.teams,side});
  const nextPending=[...session.pending];

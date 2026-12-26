@@ -72,7 +72,7 @@ for(const english of [false,true])test(`pending badge and fixed-level skill card
  assert.equal(card.classes.has('cast'),false);assert.equal(card.classes.has('hit'),false);
  delete unit.commanderStunNextAttack;update();assert.equal(badge.hidden,true);
  unit.commanderStunNextAttack=true;unit.hp=0;update();assert.equal(badge.hidden,true);
- for(const level of [0,20,40]){const skills=new Element();renderCommanderSkills(skills,{commanderId:'magic',levels:{magic:level}},{document,english});const normal=skills.children[0];assert.match(normal.textContent,english?/5%.*Stun/:/%5.*Sersemletme/);assert.match(normal.textContent,english?/25%.*next action/:/%25.*sonraki eylem/);assert.doesNotMatch(normal.textContent,/Weaken|Zayıflat/);}
+ for(const level of [0,20,40]){const skills=new Element();renderCommanderSkills(skills,{commanderId:'magic',levels:{magic:level}},{document,english});const normal=skills.children[0];assert.match(normal.textContent,english?/7%.*Stun/:/%7.*Sersemletme/);assert.match(normal.textContent,english?/25%.*next action/:/%25.*sonraki eylem/);assert.doesNotMatch(normal.textContent,/Weaken|Zayıflat/);}
 });
 
 test('3D replay never creates an attack actor, target or projectile for a skipped attack',()=>{

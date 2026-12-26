@@ -52,7 +52,7 @@ export function createBattleReplayHealth(teams){
    if(impact.kind==='focus'&&impact.untilDeath===true&&index>=0&&health[targetSide][index]>0)statuses[targetSide][index].commanderFocusUntilDeath=true;
   }
   // Grant only from explicit new-rule metadata; historical focus-only logs stay unchanged.
-  if(entry.action==='commander-attack-ultimate'&&[0,1].includes(entry.side))for(const impact of entry.impacts||[]){
+  if(['commander-attack-ultimate','commander-support-normal'].includes(entry.action)&&[0,1].includes(entry.side))for(const impact of entry.impacts||[]){
    const index=teams[entry.side].findIndex(hero=>hero.id===impact.target);
    if(impact.kind==='hunt-buff'&&impact.nextAttack===true&&impact.value===20&&index>=0&&health[entry.side][index]>0)statuses[entry.side][index].commanderHuntNextAttack=true;
   }
@@ -94,6 +94,11 @@ export function createBattleReplayHealth(teams){
   if(![0,1].includes(side))return copy();
   const actor=teams[side].find(hero=>hero.id===entry.actor);
   const namedLegacyAttack=typeof actor?.active?.name==='string'&&entry.action===actor.active.name&&!['heal','passive-heal','shield','delay','haste','armor-break','weaken','rage','tank-front-shield','tank-self-shield'].includes(entry.action);
+  // A thorn shield stings the attacker inside the same event, never lethally.
+  if(entry.thorns&&amount(entry.thorns.value)>0){
+   const index=teams[side].findIndex(hero=>hero.id===entry.thorns.target);
+   if(index>=0&&health[side][index]>0)health[side][index]=Math.max(1,health[side][index]-amount(entry.thorns.value));
+  }
   if(entry.action==='revive'||entry.action==='commander-revive'){
    const index=teams[side].findIndex(hero=>hero.id===entry.target);
    if(index>=0)health[side][index]=Math.min(teams[side][index].maxHp,amount(entry.value));

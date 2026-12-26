@@ -8,7 +8,7 @@ import {battleRoster} from '../battle-roster.js';
 import {createLiveCommanderAbilities} from '../commander-live-abilities.js';
 import {createLiveCommanderCombat,castLiveCommanderCombat,beginServerCombatRound} from '../commander-live-combat.js';
 const teams=()=>[0,1].map(side=>Array.from({length:5},(_,i)=>({id:side+'-'+i,hp:2500,maxHp:5000,attack:1000,defense:100,shield:0,speed:50,position:i,lane:i<2?'front':'back'})));
-for(const [difficulty,level,gain] of [['easy',15,19],['medium',25,24],['hard',40,32]])for(const id of COMMANDER_STATS){
+for(const [difficulty,level,gain] of [['easy',15,16],['medium',25,18],['hard',40,20]])for(const id of COMMANDER_STATS){
  test(`${difficulty} ${id}: legal independent branches, UI rules, live energy and all abilities`,()=>{
   const profile=createBotCommanderProfile(id,difficulty);
   let earned=createCommanderProfile(id),cost=0;
@@ -36,7 +36,7 @@ for(const [difficulty,level,gain] of [['easy',15,19],['medium',25,24],['hard',40
   }
   const combat=createLiveCommanderCombat({abilities:createLiveCommanderAbilities({matchKey:'energy',now:0}),teams:teams(),commanders:[createCommanderProfile('attack'),profile]});
   assert.deepEqual(combat.abilities.energy,[30,30]);beginServerCombatRound(combat,2);
-  assert.deepEqual(combat.abilities.energy,[42,30+gain]);
+  assert.deepEqual(combat.abilities.energy,[45,30+gain]);
   for(const ability of ['normal','ultimate']){
    const castAt=p=>{
     const castTeams=teams();if(id==='support'&&ability==='ultimate')castTeams[1][4].hp=0;
@@ -48,7 +48,7 @@ for(const [difficulty,level,gain] of [['easy',15,19],['medium',25,24],['hard',40
    const base=castAt(createCommanderProfile(id)),upgraded=castAt(profile);
    assert.equal(upgraded.events.at(-1).commanderLevel,level);
    assert.equal(upgraded.events.at(-1).abilityBonusPercent,level);
-   if(id==='magic'&&ability==='normal'){assert.equal(upgraded.teams[0][0].commanderStunNextAction,true);assert.equal(upgraded.teams[0][0].commanderWeaken,undefined);assert.deepEqual(upgraded.events.at(-1).impacts.filter(i=>i.kind==='stun'),base.events.at(-1).impacts.filter(i=>i.kind==='stun'),'normal stun is one skipped action at every difficulty');assert.equal(upgraded.events[0].rawDamage,base.events[0].rawDamage+level);assert.ok(upgraded.events.slice(1,-1).every(e=>e.rawDamage===Math.round(level*.25)));}
+   if(id==='magic'&&ability==='normal'){assert.equal(upgraded.teams[0][0].commanderStunNextAction,true);assert.equal(upgraded.teams[0][0].commanderWeaken,undefined);assert.deepEqual(upgraded.events.at(-1).impacts.filter(i=>i.kind==='stun'),base.events.at(-1).impacts.filter(i=>i.kind==='stun'),'normal stun is one skipped action at every difficulty');assert.equal(upgraded.events[0].rawDamage,base.events[0].rawDamage+Math.round(level*.4));assert.ok(upgraded.events.slice(1,-1).every(e=>e.rawDamage===Math.round(Math.round(level*.4)*.25)));}
    else if(ability==='ultimate'&&id==='magic'){
     assert.equal(upgraded.teams[1][0].attack,1000);assert.equal(upgraded.teams[1][0].arcaneSurgeBonusAttack,1000);assert.equal(upgraded.teams[1][0].arcaneSurgeFromRound,1);assert.equal(upgraded.teams[1][0].arcaneSurgeUntilRound,3);
     assert.equal(upgraded.events.at(-1).value,base.events.at(-1).value,'surge utility duration and snapshot multiplier do not grow with level');
@@ -70,7 +70,7 @@ test('selection applies difficulty to every archetype, excludes previous, and re
   const ids=new Set();
   for(let n=0;n<4;n++){
    const p=chooseBotCommander(undefined,()=>n/4,difficulty);ids.add(p.commanderId);
-   assert.deepEqual(p,createBotCommanderProfile(p.commanderId,difficulty));
+   assert.deepEqual(p.levels,createBotCommanderProfile(p.commanderId,difficulty).levels);
    assert.notEqual(chooseBotCommander(p.commanderId,()=>0,difficulty).commanderId,p.commanderId);
    p.levels.attack=-1;assert.notEqual(createBotCommanderProfile(p.commanderId,difficulty).levels.attack,-1);
   }
@@ -90,7 +90,7 @@ test('nonzero human profile and its prepared stats survive bot creation, difficu
   assert.deepEqual(human,saved);assert.deepEqual(prepared[0],baseline);
   const combat=createLiveCommanderCombat({abilities:createLiveCommanderAbilities({matchKey:'human',now:0}),teams:prepared,commanders:[human,bot]});
   assert.deepEqual(combat.commanders[0],saved);
-  beginServerCombatRound(combat,2);assert.equal(combat.abilities.energy[0],47);
+  beginServerCombatRound(combat,2);assert.equal(combat.abilities.energy[0],46);
   assert.deepEqual(human,saved);
  }
 });

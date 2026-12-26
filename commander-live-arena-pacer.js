@@ -18,7 +18,7 @@ export function createLiveArenaPacer({registry,matchKey,intervalMs=900,clock=()=
    // Read-only server snapshot determines boundaries; never infer them from arbitrary errors.
    const state=registry.snapshot({matchKey,token,now});
    const activeWall=state.activeWallTime??now;
-   if(state.ultimateTargeting||activeWall<nextAt)return {advanced:false,running,finished,nextAt};
+   if(state.ultimateTargeting||state.cinematicHoldMs>0||activeWall<nextAt)return {advanced:false,running,finished,nextAt};
    if(state.finished||state.round>=15&&!state.nextHero){
     running=false;finished=true;nextAt=null;
     return {advanced:false,running,finished,nextAt};

@@ -12,7 +12,7 @@ export function heroSpriteProfile(hero={}) {
  return MELEE_SPRITES[hero.id] || CASTER_SPRITES[hero.id] || null;
 }
 export function casterEmissionPoint(profile,{from,to,width,special=false}){
- const size=Math.max(110,Math.min(190,width*2.15)),direction=to.x>=from.x?1:-1;
+ const size=Math.max(110,Math.min(220,width*2.7)),direction=to.x>=from.x?1:-1;
  const hand=special?profile.specialContact:profile.contact;
  return {x:from.x+direction*(width*.6+(hand[0]-.5)*size),y:from.y+width*.18+(hand[1]-.5)*size};
 }
@@ -53,12 +53,17 @@ export function drawMeleeSprite(ctx, image, profile, {progress=0,special=false,s
    cellWidth, cellHeight, 0, 0, size, size);
  }
  ctx.save();
- // Hold each painted pose and cross-fade briefly. Additive blending keeps the
- // body fully opaque, so a hero never turns into a translucent double image.
- const blend = ease((pose.blend - .35) / .3);
- if(blend < 1)draw(pose.from, 1 - blend);
- ctx.globalCompositeOperation = 'lighter';
- if(blend > 0)draw(pose.to, blend);
+ // Adjacent painted poses retain their distinct hand, elbow and torso shapes.
+ if(pose.blend < 1)draw(pose.from, 1 - pose.blend);
+ if(pose.blend > 0)draw(pose.to, pose.blend);
+ ctx.globalAlpha = 1;
+ ctx.globalCompositeOperation = 'destination-in';
+ const mask = ctx.createLinearGradient(0, 0, size, 0);
+ mask.addColorStop(0, 'rgba(0,0,0,.18)');
+ mask.addColorStop(.28, 'rgba(0,0,0,.68)');
+ mask.addColorStop(.58, '#000');
+ mask.addColorStop(1, '#000');
+ ctx.fillStyle = mask;ctx.fillRect(0, 0, size, size);
  ctx.restore();
 }
 export function preloadMeleeSprite(document, hero) {
@@ -121,7 +126,7 @@ export function appendHeroSprite({document,effects,hero,from,to,width,arrival,ch
  const node = document.createElement('span');
  node.className = 'hero-melee-sprite' + (special ? ' is-special' : '');
  node.setAttribute('aria-hidden','true');
- const size = Math.max(110,Math.min(190,width*2.15));
+ const size = Math.max(110,Math.min(220,width*2.7));
  node.style.width=size+'px';node.style.height=size+'px';node.append(canvas);
  canvas.width=canvas.height=384;
  const direction=to.x>=from.x?1:-1,started=clock(),fadeMs=special?430:260,total=arrival+fadeMs;
@@ -135,16 +140,11 @@ export function appendHeroSprite({document,effects,hero,from,to,width,arrival,ch
   if(!active||!valid())return;
   const elapsed=clock()-started,p=clamp(elapsed/poseAt),out=ease(p/.3),approach=ease((p-.22)/.78);
   const endX=to.x-direction*(hand[0]-.5)*size,endY=to.y-(hand[1]-.5)*size;
-  // Grow out of the idle figure, strike at full size exactly at contact, then
-  // leap home and shrink into the idle figure. The body never fades away.
-  const home=ease(((elapsed-arrival)/fadeMs-.43)/.57),away=1-home;
-  const castX=profile.stationary?direction*width*.6*out:(endX-from.x)*approach;
-  const castY=profile.stationary?width*.18*out:(endY-from.y)*approach;
-  const hop=profile.stationary?0:width*(.3*Math.sin(Math.PI*approach)+.22*Math.sin(Math.PI*home));
-  const idle=width/size,scale=idle+(1-idle)*ease(p/.55)*away;
-  node.style.left=(from.x+castX*away)+'px';node.style.top=(from.y+castY*away-hop)+'px';
-  node.style.opacity='1';
-  node.style.transform='translate(-50%,-50%) scale('+direction*scale+','+scale+')';
+  const x=profile.stationary?from.x+direction*width*.6*out:from.x+(endX-from.x)*approach;
+  const y=profile.stationary?from.y+width*.18*out:from.y+(endY-from.y)*approach;
+  node.style.left=x+'px';node.style.top=y+'px';
+  node.style.opacity=String(out*(special?.94:.84)*(1-ease((elapsed-arrival)/fadeMs)));
+  node.style.transform='translate(-50%,-50%) scaleX('+direction+')';
   if(entry.ready){
    drawMeleeSprite(ctx,entry.image,profile,{progress:p,special,size:384});
    if(special&&profile.stationary)drawCasterChannel(ctx,profile,{x:hand[0]*384,y:hand[1]*384,progress:elapsed/poseAt,size:384});

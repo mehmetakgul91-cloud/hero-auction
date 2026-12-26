@@ -25,15 +25,16 @@ export function stepParityShieldDrain(combat,{side,actorId,round=combat?.round,c
  const guarded=target.lane!=='front'&&enemies.some(u=>u.hp>0&&u.lane==='front');
  const weakened=commanderWeakenRate(actor,round);
  const raw=calculateHeroRawDamage({unit:actor,target,skill:actor.active,special:true,critical,guarded,weakened,round});
- const {damage,absorbed,guardTriggered,lastStandTriggeredRound,lastStandImmortalUntilRound,arcaneTransfer}=applyHeroDamage(target,raw,{round,allies:enemies});
+ const {damage,absorbed,guardTriggered,lastStandTriggeredRound,lastStandImmortalUntilRound,arcaneTransfer,thorns}=applyHeroDamage(target,raw,{attacker:actor,round,allies:enemies});
  actor.damage=(actor.damage||0)+damage;
  const killed=target.hp===0;
  if(killed)actor.kills=(actor.kills||0)+1;
- const events=[];
+ const events=[];let sting=thorns;
  if(effect==='drain'){
   const healed=Math.min(actor.maxHp-actor.hp,Math.floor(damage*abilityValue(actor.active,'drainRate')));
   actor.hp+=healed;actor.healing=(actor.healing||0)+healed;
-  if(healed)events.push({round,side,actor:actorId,action:'heal',target:actorId,value:healed});
+  // The sting precedes the drain, so it travels with the first logged event.
+  if(healed){events.push({round,side,actor:actorId,action:'heal',target:actorId,value:healed,...(sting?{thorns:sting}:{})});sting=null;}
  }else{
   const amount=Math.round(actor.defense*abilityValue(actor.active,'shieldRate'));
   actor.shield=(actor.shield||0)+amount;
@@ -44,7 +45,7 @@ export function stepParityShieldDrain(combat,{side,actorId,round=combat?.round,c
   ally.shield=(ally.shield||0)+amount;
   events.push({round,side,actor:actorId,action:'tank-front-shield',target:ally.id,value:amount});
  }
- events.push({round,side,actor:actorId,action:actor.active.name||'special',target:target.id,value:damage,critical,absorbed,rawDamage:raw,damageType:'special',...(guardTriggered?{guardTriggered:true}:{}),...(lastStandImmortalUntilRound?{lastStandTriggeredRound,lastStandImmortalUntilRound}:{}),...(arcaneTransfer?{arcaneTransfer}:{})});
+ events.push({round,side,actor:actorId,action:actor.active.name||'special',target:target.id,value:damage,critical,absorbed,rawDamage:raw,damageType:'special',...(guardTriggered?{guardTriggered:true}:{}),...(lastStandImmortalUntilRound?{lastStandTriggeredRound,lastStandImmortalUntilRound}:{}),...(arcaneTransfer?{arcaneTransfer}:{}),...(sting?{thorns:sting}:{})});
  if(actor.role==='tank'&&!actor.active.singleSelfShield){
   const amount=Math.round(actor.defense*abilityValue(actor.active,'tankShieldRate'));
   actor.shield=(actor.shield||0)+amount;

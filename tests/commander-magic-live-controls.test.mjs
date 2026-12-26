@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {getCommanderAbilityCost} from '../public/commander-ability-rules.js';
 import {commanderTargetMode,requiredMagicTargets} from '../public/commander-magic-target-picker.js';
+import {commanderTimingReady,commanderTimingText,COMMANDER_TIMING_BONUS} from '../public/commander-timing.js';
 import {commanderUltimateName,commanderUltimateDescription} from '../public/commander-ultimate-presentation.js';
 import {createMagicCastControls} from '../public/commander-magic-cast-controls.js';
 import {createLiveCommanderAbilities} from '../commander-live-abilities.js';
@@ -40,7 +41,7 @@ function harness(side=0,commanderId='magic'){
   enemyRoot.cards=event.detail.teams[1-side].map(hero=>{const card=new Node();card.dataset.heroId=hero.id;return card});
  });
  window.addEventListener('heroarena:commander-round',event=>visuals.push(...event.detail.events));
- runInNewContext(source,{getCommanderAbilityCost,commanderTargetMode,requiredMagicTargets,commanderUltimateName,commanderUltimateDescription,createMagicCastControls,window,document,location:{search:'?commanderTest=1&auctionCode=ui&auctionToken=test'},URLSearchParams,CustomEvent:DetailEvent,AbortSignal,crypto:{randomUUID:()=>`magic_request_${++uuid}`},
+ runInNewContext(source,{commanderTimingReady,commanderTimingText,COMMANDER_TIMING_BONUS,getCommanderAbilityCost,commanderTargetMode,requiredMagicTargets,commanderUltimateName,commanderUltimateDescription,createMagicCastControls,window,document,location:{search:'?commanderTest=1&auctionCode=ui&auctionToken=test'},URLSearchParams,CustomEvent:DetailEvent,AbortSignal,crypto:{randomUUID:()=>`magic_request_${++uuid}`},
   fetch:(url,options)=>new Promise(resolve=>requests.push({url,options,resolve})),setInterval:fn=>{intervals.set(++intervalId,fn);return intervalId},clearInterval:id=>intervals.delete(id)});
  const respond=async(index,data,ok=true)=>{requests[index].resolve({ok,json:async()=>data});await flush()};
  return {window,panel,enemyRoot,allyRoot,nodes,requests,visuals,c,snapshot,respond,

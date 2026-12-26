@@ -13,11 +13,11 @@ const quantities=text=>(text.match(/\d+(?:[.,]\d+)?/g)||[]).map(n=>Number(n.repl
 test('all 100 full descriptions match the authorized personal-clock, tank balance and stun-copy snapshot in both languages',()=>{
  const full=roster.map(h=>({id:h.id,...Object.fromEntries(['active','passive'].flatMap(k=>[[k,abilityImpact(h[k])],[k+'English',abilityImpact(h[k],{english:true})]]))}));
  assert.equal(crypto.createHash('sha256').update(JSON.stringify(full)).digest('hex'),
-  '28250dc76cd6342cdd34c9f1fdda8a8b3ff6a3ffb8624293e8df6e7573d8fe52');
+  'f0fb06aeb30a9a3ca48d50fbcf9d1c9c25987a863188fd4b635a5baa14cb0714');
  // Removing only the approved cadence and stun-trigger wording recovers the
  // tank-balanced snapshot without cadence/stun changes.
  const previous=JSON.stringify(full).replaceAll('Tamamlanan her 3 eylemde: ','Her 3 turda: ').replaceAll('Every 3 completed actions: ','Every 3 rounds: ').replaceAll('; sersemken tetiklenmez','').replaceAll('; cannot trigger while stunned','');
- assert.equal(crypto.createHash('sha256').update(previous).digest('hex'),'65cc01758b3e62ed07adb69a671c506c02cef0617bec99de1c37f54c0f517efe');
+ assert.equal(crypto.createHash('sha256').update(previous).digest('hex'),'b880460a099afd5935a55aa31f54ae294f166417ab17408748ed4aee72e686f9');
  for(const h of roster)for(const kind of ['active','passive'])assert.equal(abilityImpact(h[kind]),abilityImpact(h[kind],{compact:false}));
 });
 
@@ -41,7 +41,7 @@ test('all 100 gameplay summaries are shorter, retain every quantity and translat
 
 test('tank summary keeps separately rounded shield rates, own-defense basis and duration',()=>{
  assert.equal(compact(hero('Obsidyen Muhafız').active),
-  'Her 3 eylemde: Kendi savunmasından kendine %39, diğer ön safa +%9 kalkan (tükenene dek)');
+  'Her 3 eylemde: Kendi savunmasından kendine %27, diğer ön safa +%6 kalkan (tükenene dek)');
  assert.equal(compact({effect:'shield',shieldRate:.4}),
   'Her 3 eylemde: Kendine savunması × %40 kalkan; tükenene dek kalır');
  assert.match(abilityImpact(hero('Obsidyen Muhafız').active),/her yaşayan ön saf müttefikine ek kalkan/);

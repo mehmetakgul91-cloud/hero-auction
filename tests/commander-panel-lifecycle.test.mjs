@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {getCommanderAbilityCost} from '../public/commander-ability-rules.js';
 import {commanderTargetMode,requiredMagicTargets} from '../public/commander-magic-target-picker.js';
+import {commanderTimingReady,commanderTimingText,COMMANDER_TIMING_BONUS} from '../public/commander-timing.js';
 import {commanderUltimateName,commanderUltimateDescription} from '../public/commander-ultimate-presentation.js';
 
 const source=readFileSync(new URL('../public/commander-experimental.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
@@ -21,7 +22,7 @@ function harness(){
  panel.querySelector=selector=>nodes.get(selector);
  document.getElementById=()=>panel;
  const requests=[],intervals=new Map();let intervalId=0;
- runInNewContext(source,{getCommanderAbilityCost,commanderTargetMode,requiredMagicTargets,commanderUltimateName,commanderUltimateDescription,window,document,location:{search:'?commanderTest=1&auctionCode=test&auctionToken=test'},URLSearchParams,CustomEvent:DetailEvent,AbortSignal,
+ runInNewContext(source,{commanderTimingReady,commanderTimingText,COMMANDER_TIMING_BONUS,getCommanderAbilityCost,commanderTargetMode,requiredMagicTargets,commanderUltimateName,commanderUltimateDescription,window,document,location:{search:'?commanderTest=1&auctionCode=test&auctionToken=test'},URLSearchParams,CustomEvent:DetailEvent,AbortSignal,
   fetch:(url,options)=>new Promise(resolve=>requests.push({url,options,resolve})),
   setInterval:fn=>{intervals.set(++intervalId,fn);return intervalId;},clearInterval:id=>intervals.delete(id)});
  return {window,document,panel,requests,intervals,normal:nodes.get('[data-command="normal"]'),ultimate:nodes.get('[data-command="ultimate"]'),energy:nodes.get('[data-energy]'),

@@ -8,7 +8,8 @@ import {consumeCommanderWeaken,expireCommanderWeaken} from './commander-weaken-s
 import {expireCommanderFocus} from './battle-commander-focus.js';
 import {expireCommanderUltimateStatuses} from './commander-ultimate-status.js';
 import {applyHeroDamage,expireLastStandGuards} from './battle-hp-damage.js';
-import {commanderEnergyPerRound} from './public/commander-ability-rules.js';
+import {stealCommanderEnergy} from './commander-energy-steal.js';
+import {commanderEnergyPerRound,commanderComebackEnergy} from './public/commander-ability-rules.js';
 // Server-owned atomic commander cast and snapshot update.
 // Keep this adapter isolated until hero attacks are driven by the same live session.
 import {grantLiveCommanderEnergy,castLiveCommanderAbility} from './commander-live-abilities.js';
@@ -39,7 +40,9 @@ export function castLiveCommanderCombat(combat,{side,ability,requestId,matchKey,
  combat.teams=effect.teams;
  combat.revivalUsed??=[false,false];combat.revivalUsed[side]=effect.revivalUsed;
  combat.version++;
- const events=effect.log.map(entry=>({...entry,energy:cast.energy,ultimateEnergy:cast.ultimateEnergy,ultimateUsed:cast.ultimateUsed,version:combat.version,sequence:cast.cast.sequence,at:now,effectUntil:cast.effectUntil}));
+ const stolen=stealCommanderEnergy(combat.abilities,side,effect.energySteal);
+ if(stolen)cast.ultimateEnergy=combat.abilities.ultimateEnergy[side];
+ const events=effect.log.map(entry=>({...entry,...(stolen&&entry.impacts?{energySteal:stolen}:{}),energy:cast.energy,ultimateEnergy:cast.ultimateEnergy,ultimateUsed:cast.ultimateUsed,version:combat.version,sequence:cast.cast.sequence,at:now,effectUntil:cast.effectUntil}));
  combat.events.push(...events);
  combat.finished=effect.finished;
  combat.abilities.finished=effect.finished;
@@ -82,9 +85,9 @@ export function applyServerHeroAction(combat,{side,actorId,targetId,action='atta
  if(action==='passive-heal'&&commanderPassivesSuppressed(actor,round))return {version:combat.version,event:null,events:[],teams:structuredClone(combat.teams),finished:combat.finished,suppressed:true};
  const special=isHeroSpecialTurn(actor,round);
  if(action!=='passive-heal'){const skipped=applyServerStunSkip(combat,{side,actorId,round,attacking:action==='attack'});if(skipped)return skipped;}
- let applied=0,absorbed=0,guardTriggered=false,lastStandTriggeredRound,lastStandImmortalUntilRound,arcaneTransfer;
+ let applied=0,absorbed=0,guardTriggered=false,lastStandTriggeredRound,lastStandImmortalUntilRound,arcaneTransfer,thorns;
  if(action==='attack'){
-  ({damage:applied,absorbed,guardTriggered,lastStandTriggeredRound,lastStandImmortalUntilRound,arcaneTransfer}=applyHeroDamage(target,value,{round,allies:next[targetSide]}));
+  ({damage:applied,absorbed,guardTriggered,lastStandTriggeredRound,lastStandImmortalUntilRound,arcaneTransfer,thorns}=applyHeroDamage(target,value,{attacker:actor,round,allies:next[targetSide]}));
   actor.damage=(actor.damage||0)+applied;
   if(target.hp===0)actor.kills=(actor.kills||0)+1;
  }else if(action==='shield'){
@@ -105,7 +108,7 @@ export function applyServerHeroAction(combat,{side,actorId,targetId,action='atta
  if(action!=='passive-heal')completeHeroAction(actor,round);
  combat.teams=next;
  combat.version++;
- const event={round,side,actor:actorId,action,target:targetId,value:applied,absorbed,version:combat.version,...(action!=='passive-heal'?heroActionMetadata(actor,round,special):{}),...(huntAttackConsumed?{huntAttackConsumed:true}:{}),...(guardTriggered?{guardTriggered:true}:{}),...(lastStandImmortalUntilRound?{lastStandTriggeredRound,lastStandImmortalUntilRound}:{}),...(arcaneTransfer?{arcaneTransfer}:{})};
+ const event={round,side,actor:actorId,action,target:targetId,value:applied,absorbed,version:combat.version,...(action!=='passive-heal'?heroActionMetadata(actor,round,special):{}),...(huntAttackConsumed?{huntAttackConsumed:true}:{}),...(guardTriggered?{guardTriggered:true}:{}),...(lastStandImmortalUntilRound?{lastStandTriggeredRound,lastStandImmortalUntilRound}:{}),...(arcaneTransfer?{arcaneTransfer}:{}),...(thorns?{thorns}:{})};
  if(applyThorns&&action==='attack'&&actor.passive?.effect==='thorns')event.thornsShield=Math.floor(actor.defense*actor.passive.value);
  combat.events.push(event);
  // Preserve the existing per-casualty energy bonus once, per affected side.
@@ -123,7 +126,7 @@ export function beginServerCombatRound(combat,round){
  expireCommanderFocus(combat.teams,round);expireCommanderHunt(combat.teams);
  expireCommanderWeaken(combat.teams,round);
  expireCommanderStun(combat.teams,round);
- for(let side=0;side<2;side++)grantLiveCommanderEnergy(combat.abilities,side,commanderEnergyPerRound(combat.commanders[side]));
+ for(let side=0;side<2;side++)grantLiveCommanderEnergy(combat.abilities,side,commanderEnergyPerRound(combat.commanders[side])+commanderComebackEnergy(combat.teams,side));
  combat.version++;
  const event={round,action:'round-start',energy:[...combat.abilities.energy],ultimateEnergy:[...combat.abilities.ultimateEnergy],version:combat.version};
  combat.events.push(event);

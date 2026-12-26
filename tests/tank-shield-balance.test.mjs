@@ -7,9 +7,16 @@ import {stepParityShieldDrain} from '../commander-parity-shield-drain.js';
 import {abilityImpact} from '../public/hero-ability-text.js';
 
 const rates = [
- ['Demir Sur',25,7], ['Brunn',29,8], ['Çan Muhafızı',30,8], ['Kara Siper',30,8],
- ['Kaya Titanı',32,8], ['Kadim Meşe',33,8], ['Buz Kalesi',34,8],
- ['Obsidyen Muhafız',39,9], ['Altın Muhafız',39,10], ['Drogar',40,9]
+ ['Demir Sur',18,5],
+ ['Brunn',20,6],
+ ['Çan Muhafızı',21,6],
+ ['Kara Siper',21,6],
+ ['Kaya Titanı',22,6],
+ ['Kadim Meşe',23,6],
+ ['Buz Kalesi',24,6],
+ ['Obsidyen Muhafız',27,6],
+ ['Altın Muhafız',27,7],
+ ['Drogar',28,6]
 ];
 
 function unit(id,position,extra={}){

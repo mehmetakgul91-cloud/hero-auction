@@ -21,6 +21,7 @@ export function createCommanderProfile(commanderId){
 }
 export function validateCommanderProfile(profile){
  if(!profile||!resolveCommander(profile.commanderId))throw Error('Geçersiz komutan profili');
+ if(![undefined,0,1,2].includes(profile.normalStyle))throw Error('Geçersiz komutan becerisi');
  if(!profile.levels||COMMANDER_STATS.some(stat=>!Number.isInteger(profile.levels[stat])||profile.levels[stat]<0||profile.levels[stat]>COMMANDER_SPECIALTY_MAX_LEVEL))throw Error('Geçersiz komutan seviyesi');
  return profile;
 }

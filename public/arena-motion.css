@@ -1,108 +1,48 @@
-/* Arena movement and grounding. Loaded before the theme; decoration only, no layout changes. */
-.hero-melee-sprite canvas{filter:brightness(1.18) saturate(1.4) contrast(1.06) drop-shadow(0 3px 3px #000a)}
-.hero-melee-sprite::before{content:"";position:absolute;left:20%;bottom:-1%;width:60%;height:11%;border-radius:50%;background:radial-gradient(closest-side,#000b,#0006 55%,transparent)}
-.battle-arena .arena-silhouette .arena-portrait::before{background:radial-gradient(closest-side,#000c,#0007 60%,#0000)}
-.battle-arena .arena-silhouette[data-team=red] .arena-portrait::before{background:radial-gradient(closest-side,#000c,#0007 60%,#0000)}
-.arena-silhouette-body{transform-origin:50% 96%}
-
-@keyframes arenaIdleBreathe{0%,100%{scale:1 1}50%{scale:.985 1.045}}
-@keyframes arenaIdleFloat{0%,100%{translate:0 0}50%{translate:0 -4px}}
-@keyframes arenaIdleSway{0%,100%{rotate:-1.6deg;scale:1 1}50%{rotate:1.8deg;scale:1 1.03}}
-@keyframes arenaFallBlue{0%{rotate:0deg;translate:0 0}70%{rotate:-88deg;translate:14px -15px}84%{rotate:-79deg;translate:14px -19px}100%{rotate:-86deg;translate:14px -15px}}
-@keyframes arenaFallRed{0%{rotate:0deg;translate:0 0}70%{rotate:88deg;translate:-14px -15px}84%{rotate:79deg;translate:-14px -19px}100%{rotate:86deg;translate:-14px -15px}}
-@keyframes arenaDustPuff{0%{opacity:.85;scale:.35 .5}100%{opacity:0;scale:1.5 1.25;translate:0 -5px}}
-@keyframes arenaLowHealth{0%,100%{box-shadow:0 0 0 1px #071322}50%{box-shadow:0 0 0 1px #071322,0 0 8px 2px #ff4c5c}}
-
-@media(prefers-reduced-motion:no-preference){
- body:has(#motion:checked) .arena-silhouette:not(.dead) .arena-silhouette-body{animation:arenaIdleBreathe 2.6s ease-in-out infinite}
- body:has(#motion:checked) .arena-silhouette:is([data-role=energy],[data-role=support]):not(.dead) .arena-silhouette-body{animation:arenaIdleFloat 3.1s ease-in-out infinite}
- body:has(#motion:checked) .arena-silhouette[data-role=assassin]:not(.dead) .arena-silhouette-body{animation:arenaIdleSway 1.9s ease-in-out infinite}
- body:has(#motion:checked) .arena-silhouette:nth-child(2) .arena-silhouette-body{animation-delay:-.7s!important}
- body:has(#motion:checked) .arena-silhouette:nth-child(3) .arena-silhouette-body{animation-delay:-1.3s!important}
- body:has(#motion:checked) .arena-silhouette:nth-child(4) .arena-silhouette-body{animation-delay:-1.9s!important}
- body:has(#motion:checked) .arena-silhouette:nth-child(5) .arena-silhouette-body{animation-delay:-2.3s!important}
- .arena-hero:not(.dead)>.hp.low-health{animation:arenaLowHealth 1.1s ease-in-out infinite}
-}
-.battle-arena .arena-silhouette.dead .arena-silhouette-body{rotate:-86deg;translate:14px -15px;opacity:1}
-.battle-arena .arena-side .arena-hero.arena-silhouette.dead{opacity:.8;filter:grayscale(.8) brightness(.72)}
-.battle-arena .arena-silhouette[data-team=red].dead .arena-silhouette-body{rotate:86deg;translate:-14px -15px}
-@media(prefers-reduced-motion:no-preference){
- body:has(#motion:checked) .battle-arena .arena-silhouette.dead .arena-silhouette-body{animation:arenaFallBlue .62s cubic-bezier(.5,0,.8,.6) 0s 1 both!important}
- body:has(#motion:checked) .battle-arena .arena-silhouette[data-team=red].dead .arena-silhouette-body{animation-name:arenaFallRed!important}
-}
+/* The battle scene is drawn by arena-stage.js; this file places its canvases,
+   lets the DOM cards ride on top and styles the words over the fight. */
+#battle-arena.arena-engine{overflow:hidden;background:#0a0d14!important;touch-action:manipulation}
+#battle-arena.arena-engine::before,#battle-arena.arena-engine::after{display:none!important}
+.arena-canvas{position:absolute!important;inset:0;width:100%!important;height:100%!important;pointer-events:none;border-radius:inherit}
+.arena-canvas-ground{z-index:-2}.arena-canvas-air{z-index:3}
+.arena-engine .arena-silhouette-body,.arena-engine .arena-portrait-image,.arena-engine .arena-portrait>.portrait-fallback{visibility:hidden}
+.battle-arena.arena-engine .arena-silhouette .arena-portrait::before,.battle-arena.arena-engine .arena-silhouette .arena-portrait::after{display:none}
+.arena-engine .arena-side,.arena-engine .arena-side .team{overflow:visible!important}
+.battle-arena.arena-engine .arena-side .arena-hero.arena-silhouette{filter:none;opacity:1;animation:none}
+.battle-arena.arena-engine .arena-side .arena-hero.arena-silhouette.dead>:is(.arena-hero-label,.hp,.arena-shield){opacity:.38}
+.arena-engine .arena-hero-label{border-radius:5px}
 
 /* Recently lost health drains a moment after the hit. */
 .arena-hero .hp{position:relative}
 .arena-hero .hp>span{position:relative;z-index:1}
 .arena-hero .hp::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--hp-trail,100%);border-radius:inherit;background:#ffe3a1;transition:width .55s ease-out .32s}
-
-.arena-dust-puff{position:absolute;left:0;bottom:-6%;width:100%;height:34%;pointer-events:none;border-radius:50%;background:radial-gradient(circle at 22% 60%,#e6d2ab 0 9%,transparent 24%),radial-gradient(circle at 50% 72%,#d8c29a 0 12%,transparent 30%),radial-gradient(circle at 78% 58%,#e6d2ab 0 9%,transparent 24%);animation:arenaDustPuff .56s ease-out both}
-.arena-dust-puff.is-strong{height:48%;width:130%;left:-15%}
-
-/* Melt the painting into its side panorama instead of ruling a line across it. */
-html body:has(#battle-arena) #battle-arena:is([data-arena-theme="ruins"],[data-arena-theme="savanna"])[data-arena-scene-layout="ready"]::before{background:linear-gradient(#0d0f0bc4,#0d0f0b00 7%,#0d0f0b00 93%,#0d0f0bc4);box-shadow:0 0 16px 9px #0d0f0bb8}
-@media(forced-colors:active){html body:has(#battle-arena) #battle-arena[data-arena-scene-layout="ready"]::before{background:none;box-shadow:none}}
-
-/* Whose turn it is, and who they are aiming at. */
-.battle-arena .arena-silhouette.arena-acting .arena-portrait::before{border:2px solid #ffd873;background:radial-gradient(closest-side,#ffd873aa,#ffc24a55 60%,#0000);box-shadow:0 0 14px 3px #ffcf5cb3}
-.battle-arena .arena-silhouette.arena-targeted .arena-portrait::before{border:2px solid #ff5a62;background:radial-gradient(closest-side,#ff46509e,#ff46504d 60%,#0000);box-shadow:0 0 12px 2px #ff4650a6}
-.battle-arena .arena-silhouette.arena-supported .arena-portrait::before{border:2px solid #7df0b0;background:radial-gradient(closest-side,#6cf0a88c,#0000);box-shadow:0 0 12px 2px #6cf0a88c}
-.arena-hero.arena-acting>.arena-hero-label{outline:1.5px solid #ffd873;border-radius:4px}
-.arena-hero.arena-targeted>.arena-hero-label{outline:1.5px solid #ff6a70;border-radius:4px}
-.battle-arena .arena-silhouette.arena-targeted:not(.dead) .arena-portrait::after{content:"";display:block;position:absolute;inset:auto;left:50%;top:-15px;width:16px;height:12px;margin-left:-8px;border:0;border-radius:0;opacity:1;background:#ff5a62;box-shadow:none;clip-path:polygon(0 0,100% 0,50% 100%);filter:drop-shadow(0 1px 1px #000);z-index:3}
+@keyframes arenaLowHealth{0%,100%{box-shadow:0 0 0 1px #071322}50%{box-shadow:0 0 0 1px #071322,0 0 8px 2px #ff4c5c}}
 @media(prefers-reduced-motion:no-preference){
- .battle-arena .arena-silhouette.arena-targeted:not(.dead) .arena-portrait::after{animation:arenaAim .5s ease-in-out infinite alternate}
+ .arena-hero:not(.dead)>.hp.low-health{animation:arenaLowHealth 1.1s ease-in-out infinite}
 }
-@keyframes arenaAim{to{translate:0 5px}}
 
-/* Special ability moment. */
-.arena-special-dim{position:absolute;inset:0;z-index:4;pointer-events:none;background:#040814;animation:arenaDim var(--special-ms) ease both}
-@keyframes arenaDim{0%,100%{opacity:0}16%,72%{opacity:.56}}
-.battle-arena .arena-hero.arena-spotlight{position:relative;z-index:5}
-.arena-special-banner{position:absolute;z-index:21;left:0;right:0;top:4%;display:grid;gap:1px;justify-items:center;padding:7px 12px 9px;pointer-events:none;color:#fff;text-align:center;text-shadow:0 2px 5px #000;background:linear-gradient(90deg,#0000,var(--banner) 22% 78%,#0000);animation:arenaBannerIn var(--special-ms) cubic-bezier(.2,.8,.3,1) both}
-.arena-special-banner.is-blue{--banner:#0d4f8fe0;--from:-46px}.arena-special-banner.is-red{--banner:#8a1f33e0;--from:46px}
+.arena-special-banner{position:absolute;z-index:21;left:0;right:0;top:0;display:grid;gap:1px;justify-items:center;padding:4px 12px 5px;pointer-events:none;color:#fff;text-align:center;text-shadow:0 2px 5px #000;background:linear-gradient(90deg,#0000,var(--banner) 22% 78%,#0000);animation:arenaBannerIn var(--special-ms) cubic-bezier(.2,.8,.3,1) both}
+.arena-special-banner.is-blue{--banner:#0d4f8fb8;--from:-46px}.arena-special-banner.is-red{--banner:#8a1f33b8;--from:46px}
 .arena-special-banner small{font:700 12px/1.2 system-ui,sans-serif;color:#f3e6c0}
-.arena-special-banner strong{font:900 clamp(20px,5.6vw,30px)/1.1 system-ui,sans-serif}
+.arena-special-banner strong{font:900 clamp(16px,4.4vw,24px)/1.1 system-ui,sans-serif}
 @keyframes arenaBannerIn{0%{opacity:0;translate:var(--from) 0}16%,76%{opacity:1;translate:0 0}100%{opacity:0;translate:0 -8px}}
 
-/* Weapon traces. */
-.arena-mark{position:absolute;inset:-22%;width:144%;height:144%;overflow:visible;pointer-events:none;z-index:4;fill:none;stroke-linecap:round;stroke-linejoin:round;transform:rotate(var(--mark-turn)) scaleX(var(--mark-flip));animation:arenaMark .5s ease-out both}
-.arena-mark.is-strong{inset:-40%;width:180%;height:180%}
-.arena-mark .edge{fill:var(--mark);stroke:#fff;stroke-width:1.5}.arena-mark .core{stroke:#fff;stroke-width:4}.arena-mark .wave{stroke:var(--mark);stroke-width:4;transform-box:fill-box;transform-origin:center;animation:arenaMarkWave .5s ease-out both}
-.mark-blade{--mark:#ffd9a0}.mark-dagger{--mark:#ee8fd8}.mark-hammer{--mark:#ffcf7a}.mark-magic{--mark:#c08bff}.mark-lightning{--mark:#8fe6ff}.mark-light{--mark:#ffeaa0}.mark-arrow{--mark:#c8f08a}
-.mark-hammer{z-index:-1;animation:arenaCrack 1.45s ease-out both}.mark-hammer .crack{stroke:#1a0f08;stroke-width:4.5;filter:drop-shadow(0 0 2px #ff9a3c)}
-.mark-arrow{animation:arenaArrow .95s ease-out both}.mark-arrow .shaft{stroke:#4a2f18;stroke-width:5}.mark-arrow .feather{fill:#e6f5c4;stroke:#46602a;stroke-width:1.5}
-@keyframes arenaMark{0%{opacity:0;scale:.5}18%{opacity:1;scale:1.05}55%{opacity:1}100%{opacity:0;scale:1.16}}
-@keyframes arenaMarkWave{from{scale:.3;opacity:1}to{scale:1.35;opacity:0}}
-@keyframes arenaCrack{0%{opacity:0;scale:.3}10%,60%{opacity:1;scale:1}100%{opacity:0}}
-@keyframes arenaArrow{0%{opacity:1}70%{opacity:1}100%{opacity:0}}
 
-/* Final blow, then the surviving team celebrates in place. */
-.arena-finale-label{position:absolute;z-index:30;left:0;right:0;text-align:center;pointer-events:none;color:#ffe9b0;font:900 clamp(26px,8vw,46px)/1 system-ui,sans-serif;text-shadow:0 3px 10px #000,0 0 2px #000;animation:arenaFinaleLabel 1.4s ease-out both}
-@keyframes arenaFinaleLabel{0%{opacity:0;scale:1.7}14%,72%{opacity:1;scale:1}100%{opacity:0;scale:.98}}
-@keyframes arenaCheer{0%,100%{translate:0 0;scale:1.04 .96}45%{translate:0 -15px;scale:.97 1.05}}
-.arena-win-blue .arena-blue .arena-silhouette:not(.dead) .arena-portrait::before,.arena-win-red .arena-red .arena-silhouette:not(.dead) .arena-portrait::before{border:2px solid #ffd873;box-shadow:0 0 16px 4px #ffcf5cb3}
-@media(prefers-reduced-motion:no-preference){
- body:has(#motion:checked) .arena-win-blue .arena-blue .arena-silhouette:not(.dead) .arena-silhouette-body.arena-silhouette-body,body:has(#motion:checked) .arena-win-red .arena-red .arena-silhouette[data-team=red]:not(.dead) .arena-silhouette-body.arena-silhouette-body{animation:arenaCheer .52s ease-in-out infinite}
-}
-
-/* Living scenery: mirrored edges of the same painting, light and frozen breath. */
-.arena-ambience{position:absolute!important;inset:0;z-index:-1;overflow:hidden;border-radius:inherit;pointer-events:none}
-.arena-mirror,.arena-ray{display:none;position:absolute}
-[data-arena-theme=fjord][data-viking-layout=ready] .arena-mirror{display:block;background-image:url('/images/arena-themes/fjord-ground-v2.webp');background-size:var(--arena-viking-art-width) var(--arena-viking-art-height);background-repeat:repeat;filter:brightness(.82)}
-[data-arena-theme=fjord] .mirror-left{left:0;top:var(--arena-viking-art-top);width:var(--arena-viking-art-left);height:var(--arena-viking-art-height);transform:scaleX(-1);background-position:left top}
-[data-arena-theme=fjord] .mirror-right{right:0;top:var(--arena-viking-art-top);width:var(--arena-viking-art-left);height:var(--arena-viking-art-height);transform:scaleX(-1);background-position:right top}
-[data-arena-theme=fjord] .mirror-top{top:0;left:var(--arena-viking-art-left);height:var(--arena-viking-art-top);width:var(--arena-viking-art-width);transform:scaleY(-1);background-position:left top}
-[data-arena-theme=fjord] .mirror-bottom{bottom:0;left:var(--arena-viking-art-left);height:var(--arena-viking-art-top);width:var(--arena-viking-art-width);transform:scaleY(-1);background-position:left bottom}
-[data-arena-theme=ruins] .arena-ray,[data-arena-theme=savanna] .arena-ray{display:block;top:-12%;left:calc(4% + var(--ray)*21%);width:19%;height:105%;transform-origin:top;transform:rotate(calc(-24deg + var(--ray)*3deg));background:linear-gradient(#ffeaa859,#ffe39a24 55%,#0000);clip-path:polygon(38% 0,62% 0,100% 100%,0 100%);opacity:.5;mix-blend-mode:screen}
-[data-arena-theme=savanna] .arena-ray{background:linear-gradient(#ffcf7a52,#ffbe5c1f 55%,#0000)}
-@keyframes arenaRay{0%,100%{opacity:.25}50%{opacity:.85}}
-@keyframes arenaBreath{0%,58%{opacity:0;translate:0 0;scale:.4}68%{opacity:.75}100%{opacity:0;translate:var(--breath) -9px;scale:1.5}}
-@media(prefers-reduced-motion:no-preference){
- .arena-ray{animation:arenaRay calc(6s + var(--ray)*1.7s) ease-in-out calc(var(--ray)*-2.3s) infinite}
- [data-arena-theme=fjord] .arena-silhouette:not(.dead):not(.arena-targeted):not(.silhouette-performing) .arena-portrait::after{--breath:13px;content:"";display:block;position:absolute;inset:auto;left:54%;top:14%;width:15px;height:10px;border:0;border-radius:50%;box-shadow:none;opacity:0;background:radial-gradient(closest-side,#ffffffd9,#fff0);animation:arenaBreath 3.4s ease-out infinite;z-index:3}
- [data-arena-theme=fjord] .arena-silhouette[data-team=red] .arena-portrait::after{--breath:-13px!important;left:26%}
- [data-arena-theme=fjord] .arena-silhouette:nth-child(even) .arena-portrait::after{animation-delay:-1.5s}
- [data-arena-theme=fjord] .arena-silhouette:nth-child(3n) .arena-portrait::after{animation-delay:-2.4s}
-}
-@media(prefers-reduced-motion:reduce){.arena-special-dim,.arena-special-banner,.arena-mark,.arena-finale-label{display:none}}
+/* Final blow: cinema bars and the slam of the title; then the triumph. */
+.arena-stage{position:absolute;inset:0;z-index:30;overflow:hidden;border-radius:inherit;pointer-events:none;display:grid;justify-items:center;text-align:center;color:#fff;font-family:system-ui,sans-serif}
+.arena-blow{align-content:end;padding:0 10px 15%;animation:arenaStageOut 2.1s linear both;box-shadow:inset 0 0 90px 30px #000c}
+.arena-blow::before,.arena-blow::after{content:"";position:absolute;left:0;right:0;height:13%;background:#000;z-index:-1;animation:arenaBars 2.1s ease both}
+.arena-blow::before{top:0;--off:-100%}.arena-blow::after{bottom:0;--off:100%}
+.arena-blow strong{font-size:clamp(46px,14.5vw,92px);font-weight:950;line-height:.95;letter-spacing:-.02em;color:#fff3cf;text-shadow:0 0 28px #ff5a1f,0 5px 0 #8c1d0c,0 9px 22px #000;animation:arenaSlam .42s cubic-bezier(.15,.9,.3,1.25) .12s both}
+.arena-blow span{margin-top:10px;font-size:clamp(15px,4.3vw,24px);font-weight:800;text-shadow:0 2px 6px #000,0 0 12px #000;animation:arenaRiseIn .35s ease-out .5s both}
+@keyframes arenaStageOut{0%,86%{opacity:1}100%{opacity:0}}
+@keyframes arenaBars{0%,100%{translate:0 var(--off)}12%,84%{translate:0 0}}
+@keyframes arenaSlam{0%{opacity:0;scale:3.4;rotate:-7deg}100%{opacity:1;scale:1;rotate:-3deg}}
+@keyframes arenaRiseIn{from{opacity:0;translate:0 16px}to{opacity:1;translate:0 0}}
+.arena-triumph{align-content:start;padding:17% 10px 0;--team:#49b6ff}.arena-triumph.is-red{--team:#ff5d72}
+.arena-triumph::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 22%,color-mix(in srgb,var(--team) 34%,transparent),transparent 58%);animation:arenaRiseIn .5s both}
+.arena-triumph strong{font-size:clamp(50px,16vw,104px);font-weight:950;line-height:1;color:#fff;text-shadow:0 0 26px var(--team),0 5px 0 #0009,0 9px 20px #000;animation:arenaSlam .45s cubic-bezier(.15,.9,.3,1.25) both}
+.arena-triumph span{margin-top:8px;padding:5px 16px;border-radius:99px;background:#050a18c9;font-size:clamp(15px,4.2vw,22px);font-weight:800;animation:arenaRiseIn .4s .3s both}
+.arena-triumph i{position:absolute;top:-5%;left:var(--x);width:var(--s);height:calc(var(--s)*1.6);background:#ffd873;animation:arenaConfetti 1.7s cubic-bezier(.3,.2,.7,1) var(--d) both}
+.arena-triumph i:nth-of-type(3n){background:var(--team)}.arena-triumph i:nth-of-type(4n){background:#fff}
+@keyframes arenaConfetti{0%{opacity:1;translate:0 0;rotate:var(--r)}100%{opacity:.2;translate:18px 640px;rotate:calc(var(--r) + 620deg)}}
+@media(prefers-reduced-motion:reduce){.arena-special-banner,.arena-stage{animation:none}.arena-stage i,.arena-blow::before,.arena-blow::after{display:none}}

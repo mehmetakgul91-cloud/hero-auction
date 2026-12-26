@@ -23,10 +23,10 @@ test('hero casualty grants energy once and preserves max cap',()=>{
  assert.throws(()=>applyServerHeroAction(c,{side:0,actorId:'0-0',targetId:'1-0',value:200}),/target/);
  assert.equal(c.abilities.energy[1],50);
 });
-test('round start adds twelve energy without forcing any ability',()=>{
+test('round start adds round energy without forcing any ability',()=>{
  const c=make();
  const next=beginServerCombatRound(c,2);
- assert.deepEqual(next.energy,[52,52]);
+ assert.deepEqual(next.energy,[55,55]);
  assert.equal(c.abilities.casts.length,0);
  assert.throws(()=>beginServerCombatRound(c,2),/Invalid/);
 });

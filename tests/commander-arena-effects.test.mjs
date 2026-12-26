@@ -1,6 +1,7 @@
 import test from 'node:test';
 import {runInNewContext} from 'node:vm';
 import assert from 'node:assert/strict';
+import {COMMANDER_ENTRANCE_MS} from '../public/commander-timing.js';
 import {readFileSync} from 'node:fs';
 const effect=readFileSync(new URL('../public/commander-arena-effects.js',import.meta.url),'utf8');
 const css=readFileSync(new URL('../public/battle-preview.css',import.meta.url),'utf8');
@@ -50,7 +51,7 @@ function effectHarness({english=false,dockWidth=null}={}){
  const dispatch=(name,detail)=>{for(const fn of handlers.get(name)||[])fn({type:name,detail})};
  const window={addEventListener:on,dispatchEvent:event=>dispatch(event.type,event.detail),location:{search:english?'?platform=crazygames':''}};
  const document={hidden:false,documentElement:{lang:english?'en':'tr',dataset:{}},addEventListener:on,getElementById:id=>body.querySelector('#'+id),querySelector:selector=>body.querySelector(selector),body,createElement:makeElement};
- runInNewContext(effect,{window,document,URLSearchParams,Date:{now:()=>now},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail}},setTimeout:(fn,delay)=>{timers.set(++id,{fn,at:now+delay});return id},clearTimeout:id=>timers.delete(id)});
+ runInNewContext(effect.replace(/^import .*;\n/gm,''),{COMMANDER_ENTRANCE_MS,window,document,URLSearchParams,Date:{now:()=>now},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail}},setTimeout:(fn,delay)=>{timers.set(++id,{fn,at:now+delay});return id},clearTimeout:id=>timers.delete(id)});
  return {window,document,elements,teams,headings,portraits,commanders,timers,dispatch,
   cues:()=>elements.filter(el=>el.className?.split(' ').includes('commander-cast-cue')),targetFx:()=>elements.filter(el=>el.className?.split(' ').includes('commander-target-fx')),impacts:()=>elements.filter(el=>el.className?.split(' ').includes('commander-hero-impact')),
   emit:entry=>dispatch('heroarena:commander-round',{events:[entry]}),reset:()=>dispatch('heroarena:ready'),hide:()=>{document.hidden=true;dispatch('visibilitychange')},
@@ -63,15 +64,15 @@ test('duplicate cues do not replay and successive local cues never overlap',()=>
  assert.equal(h.cues().length,1);assert.equal(h.cues()[0].querySelectorAll('img').length,0);
  h.advance(1199);assert.notEqual(h.cues()[0].removed,true);
  h.advance(1200);assert.equal(h.cues()[0].removed,true);assert.equal(h.cues().length,2);
- h.advance(2400);assert.equal(h.cues()[1].removed,true);assert.equal(h.window.heroCommanderEffectUntil,0);
+ h.advance(1200+COMMANDER_ENTRANCE_MS-1);assert.notEqual(h.cues()[1].removed,true);h.advance(1200+COMMANDER_ENTRANCE_MS);assert.equal(h.cues()[1].removed,true);assert.equal(h.window.heroCommanderEffectUntil,0);
 });
-test('local cue holds the unchanged visual lock for exactly 1.2 seconds',()=>{
+test('a normal cue holds the unchanged visual lock for exactly 1.2 seconds',()=>{
  const h=effectHarness();h.emit({action:'commander-magic-normal',side:0,sequence:1});
  assert.equal(h.window.heroCommanderEffectUntil,1200);
  h.advance(1199);assert.notEqual(h.cues()[0].removed,true);
  h.advance(1200);assert.equal(h.cues()[0].removed,true);assert.equal(h.window.heroCommanderEffectUntil,0);
 });
-test('matchup retains portraits but cast effects never create a portrait or fullscreen cinematic',()=>{
+test('matchup retains portraits but ordinary cast effects never create a portrait; only the ultimate entrance module does',()=>{
  const client=readFileSync(new URL('../public/battle-preview.js',import.meta.url),'utf8');
  assert.match(client,/arena-commander-portrait/);
  assert.doesNotMatch(effect,/createElement\(['"]img['"]\)|commander-cinematic/);
@@ -156,12 +157,12 @@ test('shield and weakening effects do not falsely show healing',()=>{
 test('English cue and committed impact numbers are localized without Turkish fallback',()=>{
  const h=effectHarness({english:true});h.emit({action:'commander-magic-ultimate',side:1,sequence:1,impacts:[{target:'same',kind:'weaken',value:31.8}]});
  assert.doesNotMatch(textOf(h.cues()[0]),/RAKİBİN|KOMUTANI|YETENEK|BÜYÜ/);assert.match(textOf(h.cues()[0]),/commander/i);
- h.advance(1200);assert.match(textOf(h.impacts()[0]),/31\.8/);assert.doesNotMatch(textOf(h.impacts()[0]),/SALDIRI/);
+ h.advance(COMMANDER_ENTRANCE_MS);assert.match(textOf(h.impacts()[0]),/31\.8/);assert.doesNotMatch(textOf(h.impacts()[0]),/SALDIRI/);
 });
 test('finale allows the last cast and impacts to finish, then removes their nodes and timers',()=>{
  const h=effectHarness();h.emit({action:'commander-attack-ultimate',side:0,sequence:1,impacts:[{target:'same',kind:'damage',value:50}]});
- h.dispatch('heroarena:battle-finished');assert.equal(h.window.heroCommanderEffectUntil,1200);assert.notEqual(h.cues()[0].removed,true);
- h.advance(1200);assert.equal(h.impacts().length,1);h.advance(2400);assert.equal(h.impacts()[0].removed,true);assert.equal(h.timers.size,0);
+ h.dispatch('heroarena:battle-finished');assert.equal(h.window.heroCommanderEffectUntil,COMMANDER_ENTRANCE_MS);assert.notEqual(h.cues()[0].removed,true);
+ h.advance(COMMANDER_ENTRANCE_MS);assert.equal(h.impacts().length,1);h.advance(COMMANDER_ENTRANCE_MS+1200);assert.equal(h.impacts()[0].removed,true);assert.equal(h.timers.size,0);
 });
 
 test('effects never intercept taps and reduced motion replaces animation with static cues',()=>{
@@ -186,7 +187,7 @@ test('one target receives one decorative effect even when multiple impacts are c
 for(const side of [0,1])test('fitted arena side '+side+' anchors its cue on the visible commander dock, not hidden heading',()=>{
  const h=effectHarness({dockWidth:120});h.headings[side].getBoundingClientRect=()=>({width:0,height:0});
  h.emit({action:'commander-magic-ultimate',side,sequence:1});assert.equal(h.cues()[0].parentElement,h.commanders[side]);assert.equal(h.headings[side].children.length,0);
- h.advance(1200);assert.equal(h.cues()[0].removed,true);assert.equal(h.commanders[side].children.length,0);
+ h.advance(COMMANDER_ENTRANCE_MS);assert.equal(h.cues()[0].removed,true);assert.equal(h.commanders[side].children.length,0);
 });
 for(const side of [0,1])test('hidden commander dock on side '+side+' falls back to team heading',()=>{
  const h=effectHarness({dockWidth:0});h.emit({action:'commander-defense-normal',side,sequence:1});
@@ -194,7 +195,7 @@ for(const side of [0,1])test('hidden commander dock on side '+side+' falls back 
 });
 for(const [commander,kind,targetSide,expected]of [['magic','buff',0,'+1 HIT POWER · 3 ROUNDS'],['defense','guard',0,'SURVIVE AT 1 HP'],['attack','focus',1,'TARGET'],['support','revive',0,'+30 HP']])test(`new ${commander} ultimate ${kind} is a status on the authoritative side`,()=>{
  const h=effectHarness({english:true});h.emit({action:'commander-'+commander+'-ultimate',side:0,sequence:1,impacts:[{target:'same',kind,value:kind==='revive'?30:1}]});
- assert.equal(h.targetFx().length,1);assert.equal(h.targetFx()[0].parentElement,h.portraits[targetSide][0]);h.advance(1200);
+ assert.equal(h.targetFx().length,1);assert.equal(h.targetFx()[0].parentElement,h.portraits[targetSide][0]);h.advance(COMMANDER_ENTRANCE_MS);
  assert.equal(h.impacts().length,1);assert.equal(h.impacts()[0].style.left,targetSide*200+'px');assert.ok(textOf(h.impacts()[0]).includes(expected));assert.doesNotMatch(textOf(h.impacts()[0]),/HP DAMAGE|HEALING/);
 });
 
@@ -204,7 +205,7 @@ for(const english of [false,true])test(`mage normal committed impact labels next
 
 for(const english of [false,true])test(`Hunt Order committed until-death impact explains duration (${english?'EN':'TR'})`,()=>{
  const h=effectHarness({english});h.emit({action:'commander-attack-ultimate',side:0,sequence:1,focusUntilDeath:true,impacts:[{target:'same',kind:'focus',value:5,untilDeath:true}]});
- h.advance(1200);assert.equal(h.impacts().length,1);const description=textOf(h.impacts()[0]);
+ h.advance(COMMANDER_ENTRANCE_MS);assert.equal(h.impacts().length,1);const description=textOf(h.impacts()[0]);
  assert.match(description,english?/UNTIL TARGET DIES/:/HEDEF ÖLÜNCEYE KADAR/);
  assert.equal(h.impacts()[0].querySelectorAll('.focus-until-death').length,1);
  assert.match(css,/strong\.focus-until-death\{[^}]*max-width:90px[^}]*font-size:11px[^}]*white-space:normal/);
@@ -223,15 +224,24 @@ for(const english of [false,true])test(`mage stun impact uses authoritative enem
 for(const english of [false,true])for(const side of [0,1])test(`Hunt Order shows selected enemy focus and own next-attack bonus separately (${english?'EN':'TR'}, seat ${side})`,()=>{
  const h=effectHarness({english}),entry={action:'commander-attack-ultimate',side,sequence:1,focusUntilDeath:true,impacts:[{target:'same',kind:'focus',value:2,untilDeath:true},{target:'same',kind:'hunt-buff',value:20,nextAttack:true},{target:'other',kind:'hunt-buff',value:20,nextAttack:true}]};
  h.emit(entry);h.emit(entry);assert.equal(h.targetFx().length,3);assert.equal(h.targetFx()[0].parentElement,h.portraits[1-side][0]);assert.equal(h.targetFx()[1].parentElement,h.portraits[side][0]);assert.equal(h.targetFx()[2].parentElement,h.portraits[side][1]);
- h.advance(1200);assert.equal(h.impacts().length,3);const own=h.impacts().filter(e=>e.style.left===side*200+'px');assert.equal(own.length,2);
+ h.advance(COMMANDER_ENTRANCE_MS);assert.equal(h.impacts().length,3);const own=h.impacts().filter(e=>e.style.left===side*200+'px');assert.equal(own.length,2);
  for(const impact of own){assert.match(textOf(impact),english?/\+20% ATTACK · NEXT ATTACK/:/\+%20 SALDIRI · TEK SALDIRI/);assert.doesNotMatch(textOf(impact),/HP DAMAGE|CAN HASARI|3 ROUNDS|3 TUR/);assert.equal(impact.querySelectorAll('.hunt-next-attack').length,1);}
- assert.match(css,/strong\.hunt-next-attack\{[^}]*white-space:normal/);h.advance(2400);assert.equal(h.timers.size,0);
+ assert.match(css,/strong\.hunt-next-attack\{[^}]*white-space:normal/);h.advance(COMMANDER_ENTRANCE_MS+1200);assert.equal(h.timers.size,0);
 });
 test('Hunt Order cosmetic bonus requires explicit next-attack metadata, not an inferred focus mark',()=>{
- const h=effectHarness();h.emit({action:'commander-attack-ultimate',side:0,sequence:1,impacts:[{target:'same',kind:'hunt-buff',value:20},{target:'other',kind:'hunt-buff',value:40,nextAttack:true}]});assert.equal(h.targetFx().length,0);h.advance(1200);assert.equal(h.impacts().length,0);
+ const h=effectHarness();h.emit({action:'commander-attack-ultimate',side:0,sequence:1,impacts:[{target:'same',kind:'hunt-buff',value:20},{target:'other',kind:'hunt-buff',value:40,nextAttack:true}]});assert.equal(h.targetFx().length,0);h.advance(COMMANDER_ENTRANCE_MS);assert.equal(h.impacts().length,0);
 });
 
 for(const english of [false,true])test(`new mage stun impact labels the next whole action (${english?'EN':'TR'})`,()=>{
  const h=effectHarness({english});h.emit({action:'commander-magic-normal',side:1,sequence:1,impacts:[{target:'same',kind:'stun',value:1,nextAction:true}]});h.advance(1200);
  assert.equal(h.impacts().length,1);assert.match(textOf(h.impacts()[0]),english?/NEXT ACTION SKIPPED/:/SONRAKİ EYLEM ATLANIR/);assert.doesNotMatch(textOf(h.impacts()[0]),/NEXT ATTACK|SONRAKİ SALDIRI/);
+});
+
+test('the stage replaces target frames only when it really shows the commander',()=>{
+ for(const shown of [true,false]){
+  const h=effectHarness(),seenDetails=[];h.window.addEventListener('heroarena:commander-entrance',({detail})=>{seenDetails.push(detail);detail.shown=shown;});
+  h.emit({action:'commander-attack-ultimate',side:0,sequence:1,impacts:[{target:'other',kind:'focus',value:5,untilDeath:true}]});
+  assert.equal(seenDetails.length,1);assert.equal(seenDetails[0].targetId,'other');assert.equal(seenDetails[0].targetSide,1);assert.equal(h.targetFx().length,shown?0:1);
+  h.emit({action:'commander-attack-normal',side:0,sequence:2,impacts:[]});h.advance(COMMANDER_ENTRANCE_MS);assert.equal(seenDetails.length,1,'normal abilities never call the commander');
+ }
 });

@@ -1,4 +1,5 @@
-import {arenaImpactReaction,arenaImpactMark,arenaSpecialMoment,arenaTurnMarkers,createArenaFinale,mountArenaAmbience} from './arena-motion.js';
+import {showSpecialBanner,createArenaFinale} from './arena-motion.js';
+import {createArenaStage} from './arena-stage.js';
 import {createArenaSfx} from './arena-sfx.js';
 import {abilityName,abilityEffects} from './hero-ability-text.js';
 import {campaignResultCopy,campaignNextStageId,startCampaignNext} from '/commander-campaign-ui.js?v=campaign-entry-20261224';
@@ -492,7 +493,7 @@ if(auctionMode)$('apply-roles').textContent=document.documentElement.lang==='en'
 if(arenaMode){document.body.classList.add('arena-room');document.querySelector('.formation').hidden=true;$('battle-arena').hidden=true;$('play').textContent='▶ SAVAŞI BAŞLAT';mountCommanderDock()}else{renderBoard();if(!auctionMode)startPreparation();else{$('apply-roles').disabled=true;$('prep-clock').textContent='--:--';$('prep-note').textContent='Açık artırma kartları doğrulanıyor…'}}
 const combatEffects=createCombatEffects({document});
 const heroAttacks=createHeroAttackPlayer({document});
-function clearCombatPresentation(){combatEffects.clear();heroAttacks.clear();}
+function clearCombatPresentation(){combatEffects.clear();heroAttacks.clear();if(!arenaStage.busy)arenaStage.clear();}
 for(const event of ['pagehide','popstate','heroarena:route-change','heroarena:connection-lost','heroarena:ready'])window.addEventListener(event,()=>clearCombatPresentation());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearCombatPresentation()});
 $('motion').addEventListener('change',()=>{if(!$('motion').checked)clearCombatPresentation()});
@@ -502,18 +503,30 @@ const duration=()=>Number($('speed').value);
 
 const arenaTeamRenderer=createArenaTeamRenderer({document,loadArt:unit=>podiumPortrait(unit),onDefeated:card=>{lastDefeatedCard=card;arenaSfx.play('fall');showHeroSoul(card);}});
 // Combat sounds share the arena's existing sound button and platform mute.
-let lastDefeatedCard=null;
+let lastDefeatedCard=null,lastStrike='';
 const arenaSfx=createArenaSfx({canPlay:()=>!window.HeroPlatform?.muteAudio&&arenaMusicEnabled&&!document.hidden&&!leavingBattle});
+window.addEventListener('heroarena:commanders',({detail})=>arenaStage.preloadCommanders(detail.kinds));
+window.addEventListener('heroarena:commander-entrance',({detail})=>{
+ const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches||!$('motion').checked;
+ if(!arenaStage.commander({...detail,reducedMotion}))return;
+ detail.shown=true;
+ showSpecialBanner({arena:$('battle-arena'),effects:combatEffects,side:detail.side,heroName:detail.owner,skillName:detail.skill,ms:detail.ms-420});
+ arenaSfx.play('fall',{pitch:.9});setTimeout(()=>arenaSfx.play('charge',{pitch:.85}),460);
+ setTimeout(()=>arenaSfx.play({attack:'blade',defense:'hammer',magic:'magic',support:'light'}[detail.kind],{pitch:.85}),980);
+});
 for(const gesture of ['pointerup','keydown'])window.addEventListener(gesture,()=>arenaSfx.unlock(),{passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)arenaSfx.silence();else arenaSfx.unlock();});
 window.addEventListener('pagehide',()=>{arenaSfx.silence();arenaFinale.clear();});
-mountArenaAmbience($('battle-arena'));
+const arenaStage=createArenaStage({root:$('battle-arena')});
 const arenaFinale=createArenaFinale({arena:$('battle-arena')});
 function playArenaFinale(){
  if(!motion())return;
  const winner=[0,1].includes(finalResult?.winner)?finalResult.winner:null;
- const played=arenaFinale.play({fallen:lastDefeatedCard?.classList.contains('dead')?lastDefeatedCard:null,winner,label:document.documentElement.lang==='en'?'FINAL BLOW':'SON DARBE',onVictory:()=>arenaSfx.play('victory')});
- if(played)arenaSfx.play('finale');
+ const english=document.documentElement.lang==='en',fallen=lastDefeatedCard?.classList.contains('dead')?lastDefeatedCard:null;
+ const played=arenaFinale.play({blow:!!fallen,winner,label:english?'FINAL BLOW':'SON DARBE',strike:lastStrike,
+  victory:winner===0?(english?'VICTORY!':'ZAFER!'):(english?'DEFEAT':'YENİLGİ'),team:winner===0?(english?'Blue team wins':'Mavi takım kazandı'):(english?'Red team wins':'Kırmızı takım kazandı'),
+  confetti:winner===0,onVictory:()=>{if(winner===0)arenaSfx.play('victory');},onDone:()=>{arenaFinaleActive=false;}});
+ if(played){arenaFinaleActive=true;combatEffects.clear();heroAttacks.clear();arenaStage.finale({card:fallen,winner});arenaSfx.play('finale');}
 }
 function specialSkillName(id,side){
  const english=document.documentElement.lang==='en',active=states[side]?.find(unit=>unit.id===id)?.active;
@@ -523,6 +536,7 @@ function specialSkillName(id,side){
 }
 function floatingArenaEffect(target,className,text,lifetime=1600){
  if(!target||document.hidden)return;
+ if(arenaStage.active&&className==='arena-floating-damage'){arenaStage.note(target,text);return;}
  const rect=target.getBoundingClientRect();
  const effect=document.createElement('span');effect.className=className;
  effect.textContent=text;effect.setAttribute('aria-hidden','true');
@@ -530,7 +544,7 @@ function floatingArenaEffect(target,className,text,lifetime=1600){
  combatEffects.node(effect,document.body,lifetime);
 }
 function showHeroSoul(card){
- if(!motion())return;
+ if(!motion()||arenaStage.active)return;
  floatingArenaEffect(card,'arena-rising-soul','✦',2200);
 }
 
@@ -562,21 +576,29 @@ function animateMove(e,onContact){
  const ranged=splash||stationaryArenaAction(hero,e);
  const time=duration();
  const signature=heroAttackSignature(hero,kind);
- // Hero signatures replace the old center-screen comic banners.
- // Capture portrait centers before the cosmetic actor lunge changes bounds.
- const onImpact=()=>{if(Number(e.value)>0)floatingArenaEffect(target,'arena-floating-damage'+(!heal&&!shield?' contact-synced':'')+(heal?' healing':shield?' shielding':e.critical?' critical':'')+(splash?' area-hit':''),(heal||shield?'+':'−')+Math.round(Number(e.value))+(e.critical?'!':''));onContact?.();if(!heal&&!shield&&!reducedMotion)arenaImpactReaction({actor,target,effects:combatEffects,arena:$('battle-arena'),strong:!!e.critical||special,splash});if(!splash){arenaSfx.play(signature,{pitch:special?.88:1});if(e.critical||special)arenaSfx.play('critical');if(!heal&&!shield&&!reducedMotion)arenaImpactMark({actor,target,effects:combatEffects,signature,strong:!!e.critical||special});}};
- const timing=heroAttacks.play({actor,target,hero,kind,special,splash,time,reducedMotion,onImpact:heal||shield?undefined:onImpact,castKey:e.version??e.actionId??`${e.round}:${e.side}:${e.actorId}`});
- if(heal||shield)onImpact();
- if(!splash&&!reducedMotion&&target&&timing){
-  const windup=timing.arrival>0?timing.arrival:heal||shield?600:0;
-  if(windup>0){
-   arenaTurnMarkers({actor,target,effects:combatEffects,friendly:heal||shield,ms:windup});
-   if(special&&!e.passive&&!String(e.action).startsWith('passive')){
-    arenaSpecialMoment({arena:$('battle-arena'),actor,target,effects:combatEffects,side:e.side===1?1:0,heroName:actor.querySelector('.arena-hero-label')?.textContent||'',skillName:specialSkillName(hero.id,e.side===1?1:0),ms:windup});
+ if(!target)return;
+ const amount=Number(e.value)>0?(heal||shield?'+':'−')+Math.round(Number(e.value))+(e.critical?'!':''):'';
+ const castKey=e.version??e.actionId??`${e.round}:${e.side}:${e.actorId}`,side=e.side===1?1:0;
+ const strikeSound=()=>{if(splash)return;arenaSfx.play(signature,{pitch:special?.88:1});if(e.critical||special)arenaSfx.play('critical');};
+ if(!heal&&!shield&&!splash)lastStrike=[actor,target].map(card=>card.querySelector('.arena-hero-label')?.textContent||'').filter(Boolean).join(' → ');
+ if(arenaStage.active){
+  const timing=arenaStage.cast({actorCard:actor,targetCard:target,hero,kind,special,splash,critical:!!e.critical,label:amount,time,reducedMotion,castKey,
+   onContact:()=>{strikeSound();if(Number(e.thorns?.value)>0)arenaStage.note(actor,(document.documentElement.lang==='en'?'THORNS −':'DİKEN −')+e.thorns.value);if(!heal&&!shield)onContact?.();}});
+  if(timing){
+   if(heal||shield)onContact?.();
+   if(special&&timing.arrival>0&&!String(e.action).startsWith('passive')){
+    showSpecialBanner({arena:$('battle-arena'),effects:combatEffects,side,heroName:actor.querySelector('.arena-hero-label')?.textContent||'',skillName:specialSkillName(hero.id,side),ms:timing.arrival});
     arenaSfx.play('charge');
    }
+   combatEffects.mark(target,[splash?'splash-target':'primary-target'],timing.total);
+   return timing;
   }
  }
+ // Without a canvas or its artwork, the original card animations still tell the story.
+ // Capture portrait centers before the cosmetic actor lunge changes bounds.
+ const onImpact=()=>{if(amount)floatingArenaEffect(target,'arena-floating-damage'+(!heal&&!shield?' contact-synced':'')+(heal?' healing':shield?' shielding':e.critical?' critical':'')+(splash?' area-hit':''),amount);strikeSound();onContact?.();};
+ const timing=heroAttacks.play({actor,target,hero,kind,special,splash,time,reducedMotion,onImpact:heal||shield?undefined:onImpact,castKey});
+ if(heal||shield)onImpact();
  const settled=actor.classList.contains('dead')||target?.classList.contains('dead');
  if(target&&!heal&&!shield){
   if(!splash&&!settled&&!reducedMotion&&timing?.arrival>0){
@@ -611,6 +633,7 @@ function renderArenaCommanderMatchup(profiles){
  const panel=$('arena-commander-matchup');if(!panel)return;
  panel.hidden=!Array.isArray(profiles)||!profiles.some(Boolean);
  if(panel.hidden)return;
+ window.dispatchEvent(new CustomEvent('heroarena:commanders',{detail:{kinds:profiles.map(profile=>profile?.commanderId).filter(Boolean)}}));
  for(let side=0;side<2;side++){
   const target=$(side===0?'arena-commander-left':'arena-commander-right');
   target.replaceChildren();
@@ -633,7 +656,7 @@ async function build(overrideResult){
  $('battle-arena').hidden=true;
  arenaWeatherReady=false;arenaWeather.clear();arenaSceneLayout.clear();
  document.body.classList.remove('arena-results');document.querySelector('.controls').hidden=false;
- clearCombatPresentation();stop();if(victoryPendingTimer!==null){clearTimeout(victoryPendingTimer);victoryPendingTimer=null}resetArenaClock();$('round').textContent='0';arenaFinale.clear();lastDefeatedCard=null;arenaTeamRenderer.reset();battlePresentationFinished=false;cursor=0;events=[];$('arena-score').hidden=true;if($('battle-summary'))$('battle-summary').hidden=true;victoryRevealDone=false;if(victoryRevealTimer!==null){clearTimeout(victoryRevealTimer);victoryRevealTimer=null}if($('arena-victory-reveal'))$('arena-victory-reveal').hidden=true;$('next').disabled=true;$('play').disabled=true;
+ clearCombatPresentation();stop();if(victoryPendingTimer!==null){clearTimeout(victoryPendingTimer);victoryPendingTimer=null}resetArenaClock();$('round').textContent='0';arenaFinale.clear();lastDefeatedCard=null;arenaStage.reset();arenaTeamRenderer.reset();battlePresentationFinished=false;cursor=0;events=[];$('arena-score').hidden=true;if($('battle-summary'))$('battle-summary').hidden=true;victoryRevealDone=false;if(victoryRevealTimer!==null){clearTimeout(victoryRevealTimer);victoryRevealTimer=null}if($('arena-victory-reveal'))$('arena-victory-reveal').hidden=true;$('next').disabled=true;$('play').disabled=true;
  $('message').textContent='Sunucudan gerçek savaş sonucu alınıyor…';
  try{
   let result=overrideResult;
@@ -789,6 +812,7 @@ function render(flash,displayRound){
   $('team-hp-'+suffix+'-track').setAttribute('aria-valuenow',String(Math.round(percent)));
   $('team-hp-'+suffix+'-track').setAttribute('aria-valuetext',Math.round(remainingHp)+' / '+Math.round(maxHp)+' HP');
  }
+ arenaStage.sync(states);
  syncArenaWeather();arenaSceneLayout.refresh();arenaWeather.refresh();
  $('round').textContent=String(round);
  $('next').disabled=cursor>=events.length;

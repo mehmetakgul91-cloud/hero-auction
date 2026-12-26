@@ -37,6 +37,7 @@ export const phrases = {
 "Her dal · 40 seviye":"Every branch · 40 levels",
 "DAL SEVİYESİ":"BRANCH LEVEL",
 "Bu dal tamamlandı.":"This branch is complete.",
+"Her 8 seviyede tur enerjisi +1.":"Every 8 levels add 1 energy per round.",
 "Her 2 seviyede tur enerjisi +1.":"Every 2 levels add 1 energy per round.",
 "Sonraki seviyede tur enerjisi +1.":"The next level adds 1 energy per round.",
 "Komutan gelişimi yükleniyor…":"Loading commander development…",

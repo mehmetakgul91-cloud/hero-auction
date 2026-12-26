@@ -1,3 +1,4 @@
+import {commanderNormalName} from './commander-timing.js';
 // Read-only descriptions of committed server events, shared by replay and live UI.
 export function describeBattleEvent(event, {english=false, names=new Map()}={}) {
  const e=event||{}, action=String(e.action||'');
@@ -37,6 +38,10 @@ export function describeBattleEvent(event, {english=false, names=new Map()}={}) 
  else if(action.startsWith('commander-attack-'))effect=t('Komutan saldırısı','Commander attack')+' · '+amount+' '+t('toplam hasar','total damage');
  else effect=t('Yetenek etkisi','Ability effect');
  if(action==='commander-attack-ultimate'&&e.impacts?.some(impact=>impact.kind==='hunt-buff'&&impact.nextAttack===true&&impact.value===20))effect+=' · '+t('Kullanım anında yaşayan her müttefike sonraki tek saldırı için +%20 saldırı','Every ally alive when cast gains +20% attack for its next attack only');
+ if([1,2].includes(e.normalStyle))effect=commanderNormalName(action.split('-')[1],e.normalStyle,english)+' · '+effect;
+ if(e.energySteal)effect+=' · '+t('Rakipten '+Math.max(e.energySteal.normal,e.energySteal.ultimate)+' enerji çalındı',Math.max(e.energySteal.normal,e.energySteal.ultimate)+' rival energy stolen');
+ if(Number(e.thorns?.value)>0)effect+=' · '+t('Dikenler saldırana '+e.thorns.value+' hasar verdi','Thorns dealt '+e.thorns.value+' damage to the attacker');
+ if(e.timing===true)effect+=' · '+t('Doğru an!','Right moment!');
  if(guardedAlly)effect+=' → '+name(guardedAlly.target);
  if(action.startsWith('commander-')&&action!=='commander-hit')effect=t(action.endsWith('-ultimate')?'Nihai beceri':'Normal beceri',action.endsWith('-ultimate')?'Ultimate ability':'Normal ability')+' · '+effect;
  if(e.arcaneTransfer?.targetId)effect+=' · '+t('Aşırı Yük aktarımı','Arcane Surge transfer')+' → '+name(e.arcaneTransfer.targetId)+' · +'+e.arcaneTransfer.bonusAttack+' '+t('vuruş gücü; süre yenilenmez','hit power; duration is not reset');

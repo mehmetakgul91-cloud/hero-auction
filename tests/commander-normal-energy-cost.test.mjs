@@ -80,8 +80,8 @@ for(const [kind,cost] of Object.entries(costs))test(`${kind}: turn validation, n
  assert.throws(()=>validateTurnCommand('normal',{...options,energy:cost-1,cost:0}),/Insufficient/);
  assert.equal(validateTurnCommand('normal',{...options,energy:cost,cost:0}).ability,'normal');
  assert.throws(()=>calculateNextTurnEnergy(cost-1,{ability:'normal',cost:0},{commanderProfile}),/unaffordable/);
- assert.equal(calculateNextTurnEnergy(cost,{ability:'normal',cost:0},{commanderProfile}),12);
- assert.equal(calculateNextTurnUltimateEnergy(70,{ability:'normal'},{commanderProfile}),82);
+ assert.equal(calculateNextTurnEnergy(cost,{ability:'normal',cost:0},{commanderProfile}),15);
+ assert.equal(calculateNextTurnUltimateEnergy(70,{ability:'normal'},{commanderProfile}),85);
  const button=()=>({textContent:'',addEventListener(){},removeEventListener(){}}),normalButton=button(),ultimateButton=button();
  const state={commanderId:kind,energy:cost-1,ultimateEnergy:100,ultimateTargetAvailable:true,canUseNormal:true};
  const controls=createLiveArenaCommanderControls({normalButton,ultimateButton,energyLabel:button(),statusLabel:button(),readState:()=>state,onCast:async()=>{}});
@@ -92,7 +92,7 @@ for(const [kind,cost] of Object.entries(costs))test(`${kind}: turn validation, n
 test('room views and submissions use the saved mage cost, not client 40-energy data',()=>{
  const room={code:'normal-cost',phase:'finished',created:100,matchNumber:1,players:[{token:'alice'},{token:'bob'}]};
  const bound=createRoomCommanderSession(room,{cardsA:cards('a'),cardsB:cards('b'),commanders:[createCommanderProfile('magic'),createCommanderProfile('attack')]});
- bound.session.round=4;bound.session.result={commanderEnergy:[47,28],commanderUltimateEnergy:[60,60]};
+ bound.session.round=4;bound.session.result={commanderEnergy:[44,25],commanderUltimateEnergy:[57,57]};
  assert.equal(viewRoomCommanderSession(room,bound,'alice').energy,59);assert.equal(viewRoomCommanderSession(room,bound,'alice').canUseNormal,false);
  assert.equal(viewRoomCommanderSession(room,bound,'bob').canUseNormal,true);
  assert.throws(()=>submitRoomCommanderTurn(room,bound,{token:'alice',round:4,command:'normal',energy:100,cost:40,commanderId:'attack'}),/Insufficient/);

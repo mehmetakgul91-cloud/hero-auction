@@ -1,0 +1,23 @@
+/* Team bonds: one quiet chip per lineage; it fills in as the bond grows. */
+.bond-chips{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0}
+.bond-chip{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border:1px solid color-mix(in srgb,var(--bond) 45%,transparent);border-radius:99px;background:color-mix(in srgb,var(--bond) 9%,#fff);color:#2a3442;font-size:11px;line-height:1.45;font-weight:650;white-space:nowrap}
+.bond-chip b{font-weight:800}
+.bond-chip[data-tier="1"]{border-color:var(--bond);background:color-mix(in srgb,var(--bond) 22%,#fff)}
+.bond-chip[data-tier="2"]{border-color:var(--bond);background:color-mix(in srgb,var(--bond) 78%,#1c2430);color:#fff}
+.bond-offer{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:2px 8px;margin:6px auto;padding:6px 10px;max-width:440px;border:1px solid var(--bond);border-radius:10px;background:color-mix(in srgb,var(--bond) 13%,#fff);color:#1f2a38;font-size:13px;line-height:1.4;text-align:center}
+.bond-offer strong{font-weight:800}.bond-offer small{font-size:12px;color:#4b5765}
+.bond-offer em{flex-basis:100%;font-style:normal;font-weight:750;font-size:12px}
+.bond-offer em.is-key{color:#9a3b12}
+.bond-panel{margin:0 0 10px;padding:10px 12px;border:1px solid #c8cfd2;border-radius:12px;background:#f8f7f3;color:#203047}
+.bond-panel h2{margin:0 0 6px;font-size:15px}.bond-panel p{margin:4px 0;font-size:13px;line-height:1.45}
+.bond-panel ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:13px}
+
+/* The auction table and the preparation screen are dark surfaces. */
+#game .bond-offer{background:color-mix(in srgb,var(--bond) 24%,#141d22);color:#f3f0e6}
+#game .bond-offer small{color:#cdd6d4}#game .bond-offer em.is-key{color:#ffd98a}
+#game .bond-chip,.combined-preparation .bond-chip{background:color-mix(in srgb,var(--bond) 20%,#141d22);color:#eef1ec}
+#game .bond-chip[data-tier="1"]{background:color-mix(in srgb,var(--bond) 42%,#141d22)}
+#game .bond-chip[data-tier="2"]{background:color-mix(in srgb,var(--bond) 80%,#141d22);color:#fff}
+.combined-preparation .bond-panel{border:0;border-radius:0;background:none;color:#e9ece6;padding:8px 16px;margin:0}
+.combined-preparation .bond-panel h2{color:#f0dcae}.combined-preparation .bond-panel p{color:#c9d0cc}
+.gallery-card-body .bond-chip{margin-left:6px}

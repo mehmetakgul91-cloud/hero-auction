@@ -25,5 +25,6 @@ test('hard bot uses ready ultimate during normal cooldown but cannot evade norma
  const view=now=>({...viewLiveCommanderCombat(c),abilities:[viewLiveCommanderAbilities(c.abilities,0,now),{}]});
  assert.deepEqual(chooseBotCast(view(1500),'attack','hard',{side:0,now:1500,lastCastAt:0,startedAt:0}),{ability:'ultimate',targetIds:['b']});execute('ultimate',1500,'bot_ultimate_001');
  assert.equal(chooseBotCast(view(3000),'attack','hard',{side:0,now:3000,lastCastAt:1500,startedAt:0}),null);
+ c.teams[1][0].hp=300; // right moment for an attack
  assert.deepEqual(chooseBotCast(view(5000),'attack','hard',{side:0,now:5000,lastCastAt:1500,startedAt:0}),{ability:'normal'});
 });

@@ -5,8 +5,10 @@ import {getCommanderAbilityCost} from './public/commander-ability-rules.js';
 // Server-owned decisions, restricted to information a player can observe.
 // Difficulty changes choices, reaction time and the temporary commander profile.
 // Combat bonuses/energy still follow the same progression rules as human profiles.
+import {commanderTimingReady,recommendedCommanderStyle} from './public/commander-timing.js';
 import {COMMANDERS,COMMANDER_STATS,createCommanderProfile,commanderLevelCap} from './arena-commanders.js';
 import {battleRoster} from './battle-roster.js';
+import {heroBond,countBonds} from './public/team-bonds.js';
 import {preferredLane} from './public/preparation-formation.js';
 
 const difficultyOf=value=>['easy','medium','hard'].includes(value)?value:'medium';
@@ -14,6 +16,8 @@ const quality={common:1,advanced:2,rare:3,legendary:4};
 const heroFor=card=>battleRoster.find(hero=>hero.id===card.id||hero.name===card.name);
 const roleFor=card=>heroFor(card)?.role||card.role||'fighter';
 const laneFor=card=>preferredLane({role:roleFor(card),laneModifiers:heroFor(card)?.laneModifiers||card.laneModifiers});
+// Third hero of a lineage is the strong bonus; deny it to the rival as well.
+const bondValue=(card,bot,human)=>{const id=heroBond(card.id);if(!id)return 0;return ({1:.5,2:2}[countBonds(bot.team)[id]]||0)+(countBonds(human.team||[])[id]===2?1:0);};
 const sample=(rng,count)=>Math.min(count-1,Math.max(0,Math.floor(rng()*count)));
 
 export const BOT_COMMANDER_LEVELS=Object.freeze({easy:15,medium:25,hard:40});
@@ -26,6 +30,12 @@ export function createBotCommanderProfile(commanderId,difficulty){
  return profile;
 }
 
+// Both drafted teams are public here. Easy bots keep the plain ability, medium
+// bots pick any, hard bots read the rosters like a player following the hint.
+export function chooseBotNormalStyle(commanderId,own,rival,difficulty,rng=Math.random){
+ const level=difficultyOf(difficulty),roles=team=>team.map(card=>({role:roleFor(card)}));
+ return level==='easy'?0:level==='medium'?sample(rng,3):recommendedCommanderStyle(commanderId,roles(own),roles(rival));
+}
 export function chooseBotCommander(previousId,rng=Math.random,difficulty){
  const available=COMMANDERS.filter(c=>c.id!==previousId);
  return createBotCommanderProfile(available[sample(rng,available.length)].id,difficulty);
@@ -46,7 +56,7 @@ function campaignBid({stage,card,bot,human,round,offer,slots,rank}){
  const cardsLeft=10-round,scarce=cardsLeft<=slots+1;
  const reserve=Math.max(0,slots-1)*(scarce?1:2);
  const denial=stage>=4&&rank>=3&&human.credits<=offer+1&&human.team.length<5;
- const value=rank+1+(fillsFront||fillsSupport?2:0)+(fillsDamage?1:0)+(denial?1:0)-(count>=2?2:0)+(stage>=8&&rank===4?1:0);
+ const value=rank+1+(fillsFront||fillsSupport?2:0)+(fillsDamage?1:0)+(denial?1:0)-(count>=2?2:0)+(stage>=8&&rank===4?1:0)+(stage>=4?bondValue(card,bot,human):0);
  const cap=Math.min(bot.credits-reserve,Math.max(1,value),stage<=3?6:stage<=7?7:8);
  return offer<=cap&&(rank>=2||fillsFront||fillsSupport||fillsDamage||scarce||offer===1);
 }
@@ -65,7 +75,7 @@ export function chooseBotBid({difficulty,card,bot,human,round=0,topBid=0,campaig
  const duplicatePenalty=roles.filter(r=>r===role).length>=2?1:0;
  const scarcity=cardsLeft<=slots+1;
  const deny=rank>=3&&human.team.length<5&&human.credits<=offer+1;
- const value=rank+1+(fillsGap?1:0)+(deny?1:0)-duplicatePenalty;
+ const value=rank+1+(fillsGap?1:0)+(deny?1:0)-duplicatePenalty+bondValue(card,bot,human);
  const cap=Math.min(bot.credits,spending,Math.max(1,value));
  return offer<=cap&&(rank>=2||fillsGap||scarcity||offer===1);
 }
@@ -122,6 +132,8 @@ export function chooseBotCast(snapshot,commanderId,difficulty,{now=Date.now(),la
 
   }
  }
+ // Harder bots hold a normal ability for the right moment until energy is nearly full.
+ if(cast==='normal'&&(level==='hard'||tactics)&&['attack','defense'].includes(commanderId)&&Number.isFinite(ability.energy)&&ability.energy<85&&!commanderTimingReady({commanderId,teams:snapshot.teams,side,round:snapshot.round}))return null;
  const result={ability:cast};
  if(cast==='ultimate'&&commanderId==='attack')result.targetIds=[chooseCommanderFocusEnemy(enemies).id];
  else if(cast==='ultimate'&&friendlyTarget)result.targetIds=[friendlyTarget.id];

@@ -42,8 +42,9 @@ test('authoritative pauses freeze both seats and the combat clock, without delay
  assert.equal(read(2250).ultimateTargeting,null);
  assert.equal(read(2250).abilities[0].ultimateEnergy,15);
  assert.equal(cast(2251,'selection01',['a0']).duplicate,true);
- assert.equal(pacer.tick(2399).advanced,false);
- assert.equal(pacer.tick(2400).advanced,true);
+ // The commander then stands on the field for 2200 ms of frozen combat time.
+ assert.equal(pacer.tick(4599).advanced,false);
+ assert.equal(pacer.tick(4600).advanced,true);
 });
 
 test('three timeouts enforce ten seconds of resumed play, keep energy, and lock only the requesting seat',()=>{

@@ -63,7 +63,8 @@ test('difficulty has measurable reaction timing and respects cooldown, effect lo
 });
 
 test('hard spends useful normal energy without draining ultimate charge',()=>{
- assert.deepEqual(chooseBotCast(state(),'attack','hard',options),{ability:'normal'});
+ assert.equal(chooseBotCast(state(),'attack','hard',options),null,'hard bot waits for the right moment');
+ const full=state();full.abilities[1].energy=90;assert.deepEqual(chooseBotCast(full,'attack','hard',options),{ability:'normal'},'but never sits on nearly full energy');
  assert.deepEqual(chooseBotCast(state(),'attack','medium',options),{ability:'normal'});
  const s=state();s.teams[0][0].hp=2;
  assert.deepEqual(chooseBotCast(s,'attack','hard',options),{ability:'normal'});
@@ -120,7 +121,7 @@ test('hard magic uses an opening debuff then really accumulates round energy to 
   }
  }
  assert.equal(casts.filter(x=>x==='ultimate').length,1);
- assert.equal(castRounds[casts.indexOf('ultimate')],7);
+ assert.equal(castRounds[casts.indexOf('ultimate')],6);
  assert.ok(casts.filter(x=>x==='normal').length>=2);
  assert.equal(combat.abilities.ultimateEnergy[1],0);
 });

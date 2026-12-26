@@ -8,6 +8,7 @@ import {calculateShieldAbsorption} from './battle-shield-absorption.js';
 // Saved three-round effects keep their original recorded duration.
 const validFollowingRounds=rounds=>rounds===1||rounds===2;
 const validRound=round=>Number.isInteger(round)&&round>=1;
+export const COMMANDER_THORNS_RATE=.6;
 const lastStandFields=['lastStandReady','lastStandPersistent','lastStandUntilRound','lastStandImmortalRounds','lastStandTriggeredRound','lastStandImmortalUntilRound'];
 const clearLastStand=target=>{for(const field of lastStandFields)delete target[field];};
 const living=target=>target&&Number.isFinite(target.hp)&&target.hp>0;
@@ -33,7 +34,7 @@ export function expireLastStandGuards(teams,round){
  if(!Array.isArray(teams)||teams.some(team=>!Array.isArray(team))||!validRound(round))throw Error('Invalid last stand expiry');
  for(const team of teams)for(const target of team)if(!isLastStandActive(target,round))clearLastStand(target);
 }
-export function applyHeroDamage(target,raw,{round,executeThreshold=0,allies}={}){
+export function applyHeroDamage(target,raw,{round,executeThreshold=0,allies,attacker=null}={}){
  if(!target||!Number.isFinite(target.hp)||target.hp<0||!Number.isFinite(raw)||raw<0||!Number.isInteger(round)||round<1||!Number.isFinite(executeThreshold)||executeThreshold<0||executeThreshold>1)throw Error('Invalid hero damage');
  if(executeThreshold&&(!Number.isFinite(target.maxHp)||target.maxHp<=0))throw Error('Invalid execute target');
  if(target.hp===0)return {damage:0,executedDamage:0,absorbed:0,rawDamage:raw,guardTriggered:false};
@@ -55,7 +56,16 @@ export function applyHeroDamage(target,raw,{round,executeThreshold=0,allies}={})
   }
  }
  target.hp=oldHp-damage-executedDamage;
+ // Thorn shields sting whoever strikes them. They never defeat the attacker, so
+ // no second death, energy grant or victory can hide inside one hit.
+ let thorns=null;
+ if(target.commanderThorns>0&&absorbed>0){
+  const spent=Math.min(target.commanderThorns,absorbed);target.commanderThorns-=spent;if(!target.commanderThorns)delete target.commanderThorns;
+  const value=attacker?.hp>1?Math.min(attacker.hp-1,Math.round(spent*COMMANDER_THORNS_RATE)):0;
+  if(value>0){attacker.hp-=value;thorns={target:attacker.id,value};}
+ }
+ if(target.hp===0)delete target.commanderThorns;
  if(target.hp===0){clearLastStand(target);delete target.commanderFocusUntilDeath;clearHeroCommanderStun(target);delete target.commanderHuntNextAttack;breakCenterProtectionOnDeath(target,allies);}
  const arcaneTransfer=target.hp===0&&allies?transferArcaneSurgeOnDeath(target,allies,round):null;
- return {damage,executedDamage,absorbed,rawDamage:raw,guardTriggered,...(guardTriggered&&isLastStandImmortal(target,round)?{lastStandTriggeredRound:target.lastStandTriggeredRound,lastStandImmortalUntilRound:target.lastStandImmortalUntilRound}:{}),...(arcaneTransfer?{arcaneTransfer}:{})};
+ return {damage,executedDamage,absorbed,rawDamage:raw,guardTriggered,...(guardTriggered&&isLastStandImmortal(target,round)?{lastStandTriggeredRound:target.lastStandTriggeredRound,lastStandImmortalUntilRound:target.lastStandImmortalUntilRound}:{}),...(arcaneTransfer?{arcaneTransfer}:{}),...(thorns?{thorns}:{})};
 }

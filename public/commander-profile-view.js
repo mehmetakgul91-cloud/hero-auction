@@ -1,4 +1,5 @@
 import {commanderMagicNormalDescription} from './commander-magic-presentation.js';
+import {COMMANDER_NORMAL_STYLES,commanderTimingText} from './commander-timing.js';
 import {commanderGoldUpgradeCost} from './commander-economy.js';
 import {commanderAbilityStats,getCommanderAbilityCost} from './commander-ability-rules.js';
 import {commanderUltimateName,commanderUltimateDescription} from './commander-ultimate-presentation.js';
@@ -12,12 +13,12 @@ export const COMMANDER_BRANCHES=Object.freeze([
 ]);
 const normalNames={attack:['Güçlü Darbe','Power Strike'],defense:['Koruyucu Kalkan','Protective Shield'],magic:['Sersemletme','Stun'],support:['Şifa Dokunuşu','Healing Touch']};
 const normalDetails={
- attack:['Toplam hasar = komutan seviyesi + savaş başındaki savaşçı ve suikastçıların toplam saldırısının %10’u. Yaşayan düşmanlara bölünür.','Total damage = commander level + 10% of total fighter and assassin attack at battle start. Split among living enemies.'],
- defense:['Toplam kalkan = komutan seviyesi + savaş başındaki tankların toplam savunmasının %20’si. Yaşayan müttefiklere paylaştırılır.','Total shield = commander level + 20% of total tank defense at battle start. Shared among living allies.'],
+ attack:['Toplam hasar = seviye tabanı + savaş başındaki savaşçı ve suikastçıların toplam saldırısının %20’si. Yaşayan düşmanlara bölünür.','Total damage = level base + 20% of total fighter and assassin attack at battle start. Split among living enemies.'],
+ defense:['Toplam kalkan = seviye tabanı + savaş başındaki tankların toplam savunmasının %17’si. Yaşayan müttefiklere paylaştırılır.','Total shield = level base + 17% of total tank defense at battle start. Shared among living allies.'],
  magic:[commanderMagicNormalDescription(),commanderMagicNormalDescription({english:true})],
- support:['Şifa miktarı = komutan seviyesi + savaş başındaki desteklerin toplam ham şifa gücünün %5’i. Can oranı en düşük yaşayan müttefik bu miktarın tamamını, diğer yaşayan müttefiklerin her biri yarısını alır. Ham şifa gücü = saldırı × temel şifa oranı; komutan şifa bonusu dahil değildir.','Healing amount = commander level + 5% of total raw support healing power at battle start. The living ally with the lowest health ratio receives the full amount; each other living ally receives half. Raw healing power = attack × base healing rate, excluding the commander healing bonus.']
+ support:['Şifa miktarı = seviye tabanı + savaş başındaki desteklerin toplam ham şifa gücünün %20’si. Can oranı en düşük yaşayan müttefik bu miktarın tamamını, diğer yaşayan müttefiklerin her biri yarısını alır. Canı dolan kahramana fazla gelen şifanın yarısı kalkana dönüşür. Ham şifa gücü = saldırı × temel şifa oranı; komutan şifa bonusu dahil değildir.','Healing amount = level base + 20% of total raw support healing power at battle start. The living ally with the lowest health ratio receives the full amount; each other living ally receives half. Half of any excess healing becomes a shield. Raw healing power = attack × base healing rate, excluding the commander healing bonus.']
 };
-const normalBasisNote=['Savaş başındaki değerler sabitlenir; sonraki ölümler, güçlendirmeler ve zayıflatmalar bu hesabı değiştirmez. Her seviye tabana +1 ekler; oran sabittir.','Battle-start values are fixed; later deaths, buffs and debuffs do not change this basis. Each level adds +1 to the flat base; the percentage stays fixed.'];
+const normalBasisNote=['Savaş başındaki değerler sabitlenir; sonraki ölümler, güçlendirmeler ve zayıflatmalar bu hesabı değiştirmez. Seviye tabanı = seviye × 0,4 (yuvarlanır); oran sabittir.','Battle-start values are fixed; later deaths, buffs and debuffs do not change this basis. Level base = level × 0.4 (rounded); the percentage stays fixed.'];
 const normalFormula=(stats,english)=>number(stats.normalBase,english)+' + '+percent(stats.normalRate*100,english);
 const number=(value,english)=>value.toLocaleString(english?'en-US':'tr-TR',{maximumFractionDigits:2});
 const percent=(value,english)=>english?number(value,english)+'%':'%'+number(value,english);
@@ -68,7 +69,7 @@ export function renderCommanderSkills(root,profile,{english=false,document=root.
   const top=el('div','cp-skill-top');
   top.append(el('span','',ultimate?pick(['NİHAİ BECERİ','ULTIMATE']):pick(['NORMAL BECERİ','NORMAL ABILITY'])),el('b','',getCommanderAbilityCost(id,ability)+' '+(ultimate?pick(['ULTİ DOLUMU','ULTIMATE CHARGE']):pick(['NORMAL ENERJİ','NORMAL ENERGY']))));
   const main=el('div','cp-skill-main');
-  if(!ultimate&&id==='magic')main.append(el('strong','',number(stats.normalBase,english)+' + '+percent(5,english)));
+  if(!ultimate&&id==='magic')main.append(el('strong','',number(stats.normalBase,english)+' + '+percent(stats.normalRate*100,english)));
   else if(!ultimate)main.append(el('strong','',normalFormula(stats,english)));
   else if(id==='defense')main.append(el('strong','',percent(stats.ultimateRate*100,english)));
   main.append(el('span','',ultimate?commanderUltimateName(id,{english}):pick(normalNames[id])));
@@ -79,6 +80,8 @@ export function renderCommanderSkills(root,profile,{english=false,document=root.
    const details=el('details','cp-skill-details');details.append(el('summary','',pick(['Nasıl çalışır?','How it works'])),el('p','',commanderUltimateDescription(id,{english})));card.append(details);
   }else{
    card.append(el('p','',pick(normalDetails[id])));
+   for(const style of [1,2]){const other=COMMANDER_NORMAL_STYLES[id][style];card.append(el('p','',pick([other.tr+' (maç hazırlığında seçilebilir): '+other.trText,other.en+' (optional, picked before a match): '+other.enText])));}
+   card.append(el('p','',commanderTimingText(id,{english})));
    card.append(el('small','cp-normal-basis',pick(normalBasisNote)));
   }
   root.append(card);

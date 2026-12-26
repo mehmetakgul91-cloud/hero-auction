@@ -1,4 +1,4 @@
-import {commanderRoundEnergy} from './public/commander-ability-rules.js';
+import {commanderComebackEnergy,commanderRoundEnergy} from './public/commander-ability-rules.js';
 // Deterministic command transcript validator for isolated commander battles.
 // The combat engine, not the client, is authoritative for energy and casualties.
 // This is not yet a real-time battle runner or a production endpoint.
@@ -21,9 +21,9 @@ export function replayCommanderTranscript(cardsA,cardsB,{commanders,turns,seed='
    if(!entry||!['pass','normal','ultimate',null].includes(entry.command))throw Error('Invalid commander command');
    // Start energy and round regeneration use the same rules as the live arena.
    // Its previous result already includes casualty bonuses from that round.
-   const energy=commanderRoundEnergy(previous?.commanderEnergy[side]??0,round,commanders[side]);
+   const energy=commanderRoundEnergy((previous?.commanderEnergy[side]??0)+commanderComebackEnergy(previous?.teams,side),round,commanders[side]);
    const ultimateUsed=!!previous?.ultimateUsed?.[side];
-   const ultimateEnergy=ultimateUsed?(previous?.commanderUltimateEnergy?.[side]??0):commanderRoundEnergy(previous?.commanderUltimateEnergy?.[side]??0,round,commanders[side]);
+   const ultimateEnergy=ultimateUsed?(previous?.commanderUltimateEnergy?.[side]??0):commanderRoundEnergy((previous?.commanderUltimateEnergy?.[side]??0)+commanderComebackEnergy(previous?.teams,side),round,commanders[side]);
    submitTurnCommand(state,{side,round,command:entry.command,energy,ultimateEnergy,ultimateUsed,commanderId:commanders[side].commanderId,targetIds:entry.targetIds});
    validateCommanderTurnTargets(entry.command,{commanderId:commanders[side].commanderId,targetIds:entry.targetIds,teams:previous?.teams,side});
   }

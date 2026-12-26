@@ -55,7 +55,7 @@ test('recast keeps one pending stun without accumulating skipped attacks',()=>{
  beginServerCombatRound(c,2);beginServerCombatRound(c,3);
  castLiveCommanderCombat(c,{side:0,ability:'normal',requestId:'magic_again_01',targetIds:['1-0'],matchKey:'effects:1',now:7000});
  assert.equal(c.teams[1][0].commanderStunNextAction,true);
- assert.equal(c.abilities.energy[0],4,'two mage normals cost 120; two round gains restore 24');
+ assert.equal(c.abilities.energy[0],10,'two mage normals cost 120; two round gains restore 30');
  for(const round of [4,5,6])beginServerCombatRound(c,round);
  const before=c.teams[0][0].hp;
  assert.equal(applyServerHeroAction(c,{side:1,actorId:'1-0',targetId:'0-0',value:1}).event.action,'stun-skip');

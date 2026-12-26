@@ -38,7 +38,7 @@ test('healing stays in place even for a normally melee hero',()=>{
  assert.equal(heroCombatPresentation({id:'original:13',role:'fighter'}).projectile,'arrow');
 });
 
-test('classic arena applies the same range rule to the actual animation calls',()=>{
+test('classic fallback (without the canvas stage) applies the same range rule to the actual animation calls',()=>{
  const source=readFileSync(new URL('../public/battle-preview.js',import.meta.url),'utf8');
  const code=source.slice(source.indexOf('function animateMove(e'),source.indexOf("window.addEventListener('heroarena:experimental-move'"));
  for(const h of [...stationary,{id:'warrior',role:'fighter'}])for(const damageType of ['normal','special']){
@@ -47,7 +47,7 @@ test('classic arena applies the same range rule to the actual animation calls',(
   const actor=element(),target=element();actor.dataset={heroId:h.id,role:h.role};target.dataset.heroId='target';target.animate=()=>{};target.getBoundingClientRect=()=>({left:300,top:120,width:80,height:100});
   const document={querySelectorAll:()=>[actor,target],createElement:element,body:{append(){}}};
   const combatEffects=createCombatEffects({document,setTimer(){},clearTimer(){}});
-  const context=vm.createContext({heroActionDuration,HERO_SPECIAL_MS,heroAttacks:createHeroAttackPlayer({document,setTimer(){},clearTimer(){}}),playHeroAttack,combatEffectKind,combatEffectActors,combatEffects,heroCombatPresentation,stationaryArenaAction,heroClassMotion,motion:()=>true,heroAttackSignature,arenaTurnMarkers(){},arenaSpecialMoment(){},arenaImpactReaction(){},arenaImpactMark(){},arenaSfx:{play(){}},specialSkillName:()=>"",$:()=>null,duration:()=>600,setTimeout(){},floatingArenaEffect(){},document:{querySelectorAll:()=>[actor,target],createElement:element,body:{append(){}}}});
+  const context=vm.createContext({arenaStage:{active:false},arenaSfx:{play(){}},heroAttackSignature,showSpecialBanner(){},specialSkillName:()=>'',$:()=>({}),lastStrike:'',heroActionDuration,HERO_SPECIAL_MS,heroAttacks:createHeroAttackPlayer({document,setTimer(){},clearTimer(){}}),playHeroAttack,combatEffectKind,combatEffectActors,combatEffects,heroCombatPresentation,stationaryArenaAction,heroClassMotion,motion:()=>true,comicBattleCue(){},duration:()=>600,setTimeout(){},floatingArenaEffect(){},document:{querySelectorAll:()=>[actor,target],createElement:element,body:{append(){}}}});
   vm.runInContext(code+';animateMove('+JSON.stringify({actorId:h.id,targetId:'target',action:'attack',damageType,value:15})+');',context);
   assert.equal(classes.includes('special-cast'),damageType==='special','special visuals must not depend on the old 1900ms cadence');
   if(stationary.includes(h)){
@@ -55,4 +55,15 @@ test('classic arena applies the same range rule to the actual animation calls',(
    assert.ok(animations.every(frames=>frames.every(f=>!f.transform)),'ranged actor must never receive a travel transform');
   }else assert.ok(animations.some(frames=>frames.some(f=>f.transform?.includes('66'))));
  }
+});
+
+test('canvas stage owns the strike when active: one cast, one contact, no classic animation',()=>{
+ const source=readFileSync(new URL('../public/battle-preview.js',import.meta.url),'utf8');
+ const code=source.slice(source.indexOf('function animateMove(e'),source.indexOf("window.addEventListener('heroarena:experimental-move'"));
+ const card=(id,role)=>({dataset:{heroId:id,role},classList:{contains:()=>false,add(){},remove(){}},querySelector:()=>null,animate(){throw Error('classic animation must not run');}});
+ const actor=card('warrior','fighter'),target=card('target','tank'),casts=[];let contacts=0;
+ const document={querySelectorAll:()=>[actor,target],body:{append(){}}};
+ const context=vm.createContext({arenaStage:{active:true,cast(options){casts.push(options);options.onContact();return {arrival:300,total:600};}},arenaSfx:{play(){}},heroAttackSignature,showSpecialBanner(){},specialSkillName:()=>'',$:()=>({}),lastStrike:'',heroActionDuration,HERO_SPECIAL_MS,combatEffectKind,combatEffectActors,combatEffects:{mark(){}},stationaryArenaAction,motion:()=>true,duration:()=>600,document,contact(){contacts++;}});
+ vm.runInContext(code+";animateMove({actorId:'warrior',targetId:'target',action:'attack',damageType:'normal',value:15},contact);",context);
+ assert.equal(casts.length,1);assert.equal(casts[0].special,false);assert.equal(casts[0].label,'−15');assert.equal(contacts,1);
 });

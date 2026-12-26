@@ -42,7 +42,7 @@ test('persistent guard prevents mage transfer until true subsequent death',()=>{
 test('legacy simulation serializes a still-unused persistent guard at battle end and fresh match has none',async()=>{
  const{simulateBattle}=await import('../battle-engine.js');const team=prefix=>Array.from({length:5},(_,i)=>({id:prefix+i,power:100,role:'tank',lane:'front',passive:{effect:'regen',value:1}}));
  const options={seed:'persistent-legacy',maxRounds:15,commanders:[{commanderId:'defense',levels:{attack:0,defense:40,magic:0,support:0}},null]};
- const result=simulateBattle(team('a'),team('b'),{...options,commanderActions:[{side:0,round:3,ability:'ultimate',targetIds:['a0']}]});
+ const result=simulateBattle(team('a'),team('b'),{...options,commanderActions:[{side:0,round:4,ability:'ultimate',targetIds:['a0']}]});
  const snapshots=JSON.parse(JSON.stringify(result));assert.ok(snapshots.teams[0].some(u=>u.lastStandPersistent===true));assert.ok(snapshots.teams.flat().every(u=>u.lastStandUntilRound===undefined));
  const rematch=simulateBattle(team('a'),team('b'),options);assert.ok(rematch.teams.flat().every(u=>u.lastStandReady===undefined&&u.lastStandPersistent===undefined));assert.deepEqual(rematch.ultimateUsed,[false,false]);
 });

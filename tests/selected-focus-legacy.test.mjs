@@ -12,7 +12,7 @@ for(const side of [0,1])test(`legacy side${side} preserves explicitly selected e
  const result=simulateBattle(cards('a'),cards('b'),{seed:'selected-focus',maxRounds:5,commanders,commanderActions:[{round:5,side,ability:'ultimate',targetIds}]});
  const event=result.log.find(e=>e.action==='commander-attack-ultimate');assert.equal(event.impacts[0].target,targetIds[0]);assert.equal(event.side,side);
  const turns=Array.from({length:5},()=>[{command:'pass'},{command:'pass'}]);turns[4][side]={command:'ultimate',targetIds};
- const replay=replayCommanderTranscript(cards('a'),cards('b'),{heroActionClockVersion:1,seed:'selected-focus',commanders,turns});assert.deepEqual(replay.log,result.log);assert.equal(replay.commanderUltimateEnergy[side],3);
+ const replay=replayCommanderTranscript(cards('a'),cards('b'),{heroActionClockVersion:1,seed:'selected-focus',commanders,turns});assert.deepEqual(replay.log,result.log);assert.equal(replay.commanderUltimateEnergy[side],15);
 });
 test('turn target validation rejects omitted, duplicate, own, dead and missing enemy IDs',()=>{
  const teams=[[{id:'a0',hp:100}],[{id:'b0',hp:100},{id:'b1',hp:0}]];
@@ -27,7 +27,7 @@ test('room target ownership comes from token; invalid selections do not consume 
  for(const targetIds of [undefined,[],['b0'],['a0','a0'],['missing']]){const before=structuredClone(bound.session);assert.throws(()=>submitRoomCommanderTurn(room,bound,{token:'b-token',side:0,round:5,command:'ultimate',targetIds,ultimateEnergy:999}));assert.deepEqual(bound.session,before);}
  const targetIds=['a4'];submitRoomCommanderTurn(room,bound,{token:'b-token',side:0,round:5,command:'ultimate',targetIds});targetIds[0]='b0';
  const resolved=submitRoomCommanderTurn(room,bound,{token:'a-token',round:5,command:'pass'});
- const event=resolved.result.log.find(e=>e.action==='commander-attack-ultimate');assert.equal(event.side,1);assert.equal(event.impacts[0].target,'a4');assert.equal(viewRoomCommanderSession(room,bound,'b-token').ultimateEnergy,3);
+ const event=resolved.result.log.find(e=>e.action==='commander-attack-ultimate');assert.equal(event.side,1);assert.equal(event.impacts[0].target,'a4');assert.equal(viewRoomCommanderSession(room,bound,'b-token').ultimateEnergy,15);
  const before=structuredClone(bound.session);assert.throws(()=>submitRoomCommanderTurn(room,bound,{token:'b-token',round:5,command:'ultimate',targetIds:['a4']}),/Stale/);assert.deepEqual(bound.session,before);
  assert.throws(()=>submitRoomCommanderTurn(room,bound,{token:'b-token',round:6,command:'ultimate',targetIds:['a4']}),/already used/);assert.deepEqual(bound.session,before);
 });

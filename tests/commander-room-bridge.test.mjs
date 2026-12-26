@@ -41,7 +41,7 @@ test('current turn energy and skill availability are server owned',()=>{
  submitRoomCommanderTurn(r,bound,{token:'alice',round:1,command:'pass'});
  submitRoomCommanderTurn(r,bound,{token:'bob',round:1,command:'pass'});
  const second=viewRoomCommanderSession(r,bound,'alice');
- assert.equal(second.energy,42);
+ assert.equal(second.energy,45);
  assert.equal(second.canUseNormal,true);
 });
 test('unfinished battle view does not expose premature winner',()=>{
