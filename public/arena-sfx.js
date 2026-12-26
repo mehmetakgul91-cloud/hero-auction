@@ -1,6 +1,7 @@
-// Short recorded-style combat samples (original, generated for this game).
+// Combat samples. Blade, dagger, hammer, arrow and critical takes are layered
+// from Kenney's CC0 recordings (see audio/sfx/CREDITS.md); the rest are original.
 // Every caller passes its own mute/visibility rule; sound never affects timing.
-const SAMPLES=Object.freeze({blade:3,dagger:2,hammer:2,arrow:1,magic:2,lightning:1,light:1,heal:1,shield:1,critical:1,charge:1,fall:1,finale:1,victory:1});
+const SAMPLES=Object.freeze({blade:3,dagger:3,hammer:3,arrow:2,magic:2,lightning:1,light:1,heal:1,shield:1,critical:2,charge:1,fall:1,finale:1,victory:1});
 export const ARENA_SOUND_IDS=Object.freeze(Object.keys(SAMPLES));
 export const ARENA_SOUND_FILES=Object.freeze(ARENA_SOUND_IDS.flatMap(id=>Array.from({length:SAMPLES[id]},(_,i)=>id+'-'+(i+1)+'.mp3')));
 // How hard each kind of blow lands: drives the body thump and the crack.
