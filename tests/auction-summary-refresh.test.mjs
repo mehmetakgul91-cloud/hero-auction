@@ -38,7 +38,7 @@ function harness(){
   auctionMatchKey,isStaleAuctionSnapshot,isAuctionEntry,collectTailAwards,collectOfferedAwards,displaySeat,createRevealedTeams:()=>({teams:[[],[]],receive(){}}),
   newPlayerIntro:{sync(){}},firstBotLesson:{update(){}},dailyRewardOverlay:{defer(){}},storefrontUI:{close(){}},roomInvitesUI:{setRoom(){}},friendsUI:{setRoom(){}},
   cancelAwardFlights(){},cancelAuctionReveal(){},animateWonAuctionCard(){},refreshGold(){},commanderVisibility(){},loadAuctionTeamPortraits(){},
-  bondChipsMarkup:()=>'',displayPlayerName:p=>p.name,esc:String,specialtyLabel:()=>'',rarityLabel:r=>r,renderChat(){},
+  bondChipsMarkup:()=>'',auctionBondTrackerMarkup:()=>'',heroBondBadgeMarkup:()=>'',bondNews:()=>({fresh:[new Set(),new Set()],messages:[]}),bondUpdate:{fresh:[new Set(),new Set()],messages:[]},displayPlayerName:p=>p.name,esc:String,specialtyLabel:()=>'',rarityLabel:r=>r,renderChat(){},
   auctionCalculationMarkup:()=>'<div class="auction-calculation"></div>',worldNames:{mixed:'Mixed'},notify(){},
   setInterval:(callback,ms)=>intervals.push({callback,ms}),Date,URLSearchParams,
   post:async(url,body)=>{sent.push({url,body});return{room:context.next};}
