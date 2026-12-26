@@ -63,3 +63,13 @@
  #game[data-phase="auction"]:not(.auction-delivery-active) .side-hero-cost{grid-row:2;font-size:11px}
 }
 #game[data-phase="auction"]:not(.auction-delivery-active) .side-hero-portrait[data-portrait-state="missing"]{visibility:hidden}
+/* v12 team bonds on phones: the bond offer and the per-player chips stay one short line each,
+   so both players' five acquired cards still fit a 390x844 screen without scrolling. */
+@media(max-width:420px){
+ #game[data-phase="auction"]:not(.auction-delivery-active) .bond-offer{margin:4px auto;padding:3px 8px;gap:0 6px;font-size:11px;line-height:1.3}
+ #game[data-phase="auction"]:not(.auction-delivery-active) .bond-offer>span{display:none}
+ #game[data-phase="auction"]:not(.auction-delivery-active) .bond-offer small{font-size:10px}
+ #game[data-phase="auction"]:not(.auction-delivery-active) .bond-offer em{flex-basis:auto;font-size:11px}
+ #game[data-phase="auction"]:not(.auction-delivery-active) .player-side .bond-chips{flex-wrap:nowrap;overflow:hidden;gap:3px;margin:2px 0}
+ #game[data-phase="auction"]:not(.auction-delivery-active) .player-side .bond-chip{padding:0 5px;font-size:10px;line-height:1.4}
+}
