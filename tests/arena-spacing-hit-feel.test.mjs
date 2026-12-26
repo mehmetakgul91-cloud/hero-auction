@@ -45,7 +45,8 @@ test('every blow gets a punchy impact layer built in code, and mute still wins',
  assert.equal(sfx.impact('hammer',{critical:true}),true);
  assert.ok(made.some(n=>n.kind==='osc')&&made.some(n=>n.kind==='filter'),'thump and crack');
  assert.equal(sfx.impact('blade'),false,'two impacts in the same instant are merged');
- time+=100;assert.equal(sfx.hit('blade',{critical:true}),true);
+ time+=100;const before=made.filter(n=>n.kind==='osc').length;assert.equal(sfx.hit('blade',{critical:true}),true);
+ assert.equal(made.filter(n=>n.kind==='osc').length,before,'a landed blow plays recorded takes only, no synthetic thump');
  const take=made.filter(n=>n.kind==='source').find(n=>n.buffer&&String(n.buffer).startsWith('blade'));assert.ok(take,'the recorded take still plays');
  time+=100;allowed=false;assert.equal(sfx.impact('blade'),false);assert.equal(sfx.hit('blade'),false);
  const old=createArenaSfx({Context:class{state='running';destination={};createDynamicsCompressor(){return {connect(){}};}createGain(){return {connect(){},gain:{}};}}});old.unlock();
