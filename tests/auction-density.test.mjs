@@ -34,12 +34,13 @@ test('card delivery retains its original fixed receivers and reveal geometry ins
  assert.match(css,/#game\[data-phase="auction"\]:not\(\.auction-delivery-active\) \.player-side\{padding:8px;position:relative;top:auto\}/,'normal bidding keeps its approved compact layout');
  assert.match(css,/#game\[data-phase="auction"\]:not\(\.auction-delivery-active\) \.auction-deck-scene\{max-width:165px/,'compact card width must not leak into delivery');
 });
-test('active and passive ability explanations are always visible below the full main composition, with readable lane bonuses and no added lore',()=>{
+test('active and passive ability explanations are always visible below the full main composition, with a readable role tag and no added lore',()=>{
  const stage=app.slice(app.indexOf('stage.innerHTML=`<div class="auction-main">'),app.indexOf('if(enteredAuction)resetAuctionEntryViewport'));
  assert.match(stage,/<\/div><\/div><div class="auction-card-details"><div class="auction-abilities"/);
  for(const id of ['auction-active','auction-passive'])assert.equal((stage.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
  assert.match(css,/\.auction-card-details \.auction-abilities\{font-size:12px!important;line-height:1\.4!important/);
- assert.match(css,/#auction-lane-bonuses\{font-size:11px;[^}]*white-space:normal/);
+ assert.match(css,/#auction-role\{font-size:11px;[^}]*white-space:normal/);
+ assert.match(stage,/<span class="tag" id="auction-role">/);assert.doesNotMatch(stage,/auction-lane-bonuses|SAF BONUS/);
  assert.doesNotMatch(css,/\.auction-abilities[^{}]*\{[^}]*display:none|hero-description/);
  assert.doesNotMatch(stage,/<details|<summary|lore|hikâye/i);
 });
