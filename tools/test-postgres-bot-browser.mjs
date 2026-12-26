@@ -99,6 +99,8 @@ try{
  await start();browser=await chromium.launch({headless:true});
  for(const [index,difficulty] of ['easy','medium','hard'].entries()){
   const width=[320,390,1440][index],auth=await identity('Browser '+difficulty),{context,page}=await pageFor(auth,width);await lobby(page);
+  // One round keeps the fixed one-battle bot economy this test verifies.
+  await page.selectOption('#bot-series','1');
   await page.selectOption('#bot-difficulty',difficulty);const copy=await page.locator('#bot-economy').innerText(),rule=BOT_ECONOMY.difficulties[difficulty];
   assert.match(await page.locator('#bot-entry-fee').innerText(),/Ücretsiz giriş/);
   assert.equal(copy,rule.gold+' altın'+(rule.magicDust?' + '+rule.magicDust+' büyü tozu':''));

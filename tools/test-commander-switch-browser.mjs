@@ -93,10 +93,19 @@ try{
    await rewards.locator('summary').click();
    assert.match(await lobby.locator('#play-reward-odds').innerText(),/%40/);
    await rewards.locator('summary').click();
+   // Series length defaults to 3 rounds; one round keeps the original rewards.
+   assert.equal(await lobby.locator('#bot-series').inputValue(),'3');
+   await lobby.locator('#bot-series').selectOption('1');
    for(const [difficulty,amount] of [['easy','100 altın'],['medium','125 altın + 2 büyü tozu'],['hard','175 altın + 5 büyü tozu']]){
     await lobby.locator('#bot-difficulty').selectOption(difficulty);
     assert.equal(await lobby.locator('#bot-economy').innerText(),amount);
    }
+   for(const [length,amount] of [['3','250 altın + 2 büyü tozu · şansla büyü tozu'],['7','500 altın + 2 büyü tozu · şansla büyü tozu ve elmas']]){
+    await lobby.locator('#bot-difficulty').selectOption('medium');
+    await lobby.locator('#bot-series').selectOption(length);
+    assert.equal(await lobby.locator('#bot-economy').innerText(),amount);
+   }
+   await lobby.locator('#bot-series').selectOption('3');
    for(const [id,endpoint] of [['match','match'],['create','create'],['join','join']]){
     // Exercise the wired buttons without creating a room in the synthetic fixture.
     await page.route('**/api/'+endpoint,route=>route.fulfill({status:409,json:{error:'Oda işlemi sürüyor.'}}));
