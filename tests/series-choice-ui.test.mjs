@@ -115,9 +115,9 @@ test('team rows carry their bond and the replace step previews the swap',async()
  assert.ok(chips().some(n=>n.getAttribute('data-bond')==='ember'&&n.getAttribute('data-tier')==='2'));
  assert.match(f.root.text(),/Bağların/);
  modeCard(f,'replace').onclick();
- assert.match(f.root.text(),/Kor 2\/2 · bağ zaten tamam/);
+ assert.match(f.root.text(),/Kor güçlenir: %11/);
  f.root.all().filter(n=>n.className==='series-hero')[0].onclick();
  const details=f.root.all().filter(n=>n.className==='series-hero-detail').map(n=>n.textContent);
- assert.deepEqual(details.slice(0,3),['Bağlar değişmez','Bağlar değişmez','⚔️ Çelik 1/3, bonus gider']);
+ assert.deepEqual(details.slice(0,3),['Bağlar değişmez','Bağlar değişmez','🔥 Kor güçlenir: %11 · ⚔️ Çelik 1/3, bonus gider'],'a third Ember hero strengthens the bond');
  assert.match(details[4],/☀️ Işık 0\/2/);
 });

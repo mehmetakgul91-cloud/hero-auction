@@ -1,10 +1,10 @@
 // Shared series rules. Server owns every roll, offer and result; the browser
 // only reads these constants to describe the same numbers to the player.
-import {heroBond,countBonds,bondSize} from './team-bonds.js';
+import {heroBond,countBonds,bondSize,MAX_BOND_COUNT} from './team-bonds.js';
 
 export const SERIES_LENGTHS=Object.freeze([1,3,5,7]);
 export const DEFAULT_SERIES_LENGTH=3;
-export const SERIES_STAR_BONUS=.08;
+export const SERIES_STAR_BONUS=.20;
 export const SERIES_MAX_STARS=2;
 export const SERIES_CHOICE_MS=30000;
 // Time to read the battle result before the 30 second choice timer starts.
@@ -61,7 +61,7 @@ export function rollSeriesChance(length,randomInt){
 export function bondProgress(team,heroId){
  const bond=heroBond(heroId);if(!bond)return null;
  const count=(countBonds(team)[bond]||0)+1,size=bondSize(bond);
- return {bond,count:Math.min(count,size),size,completes:count===size};
+ return {bond,count:Math.min(count,MAX_BOND_COUNT),size,completes:count===size,strengthens:count>size&&count<=MAX_BOND_COUNT};
 }
 
 // Disjoint offers for both seats from heroes that no team holds.

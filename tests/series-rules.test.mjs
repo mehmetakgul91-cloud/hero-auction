@@ -50,7 +50,8 @@ test('offers are disjoint, unowned and include a bond step when one exists',()=>
  assert.ok(offers.flat().every(id=>!owned.has(id)));
  assert.equal(new Set(offers.flat()).size,7);
  for(const seat of [0,1]){const counts=countBonds(teams[seat]);assert.ok(offers[seat].some(id=>counts[heroBond(id)]>=1),'seat '+seat+' gets a bond-building offer');}
- assert.deepEqual(bondProgress(teams[0],'original:03'),{bond:'ember',count:2,size:2,completes:true});
+ assert.deepEqual(bondProgress(teams[0],'original:03'),{bond:'ember',count:2,size:2,completes:true,strengthens:false});
+ assert.deepEqual(bondProgress([...teams[0],{id:'original:03'}],'original:07'),{bond:'ember',count:3,size:2,completes:false,strengthens:true});
 });
 
 test('bot completes a bond when it can, otherwise strengthens',()=>{

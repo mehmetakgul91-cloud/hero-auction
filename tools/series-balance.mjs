@@ -39,6 +39,8 @@ compare('2 stars on strongest hero',{apply:(a,b)=>{best(a).stars=2;return [a,b]}
 compare('1 star on weakest hero',{apply:(a,b)=>{[...a].sort((x,y)=>x.power-y.power)[0].stars=1;return [a,b]}});
 const hasBond=team=>Object.values(countBonds(team)).some(n=>n>=2);
 compare('active bond on (rival has none)',{baseOptions:{teamBonds:false},apply:(a,b)=>[a,b,{teamBonds:true}]},(a,b)=>hasBond(a)&&!hasBond(b));
+const bigBond=team=>Object.values(countBonds(team)).some(n=>n>=3);
+compare('bond of 3+ heroes on (rival has none)',{baseOptions:{teamBonds:false},apply:(a,b)=>[a,b,{teamBonds:true}]},(a,b)=>bigBond(a)&&!hasBond(b));
 
 // 2) Whole series between two computer players.
 function series(length,strategy){

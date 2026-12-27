@@ -21,13 +21,13 @@ const room=(teamA,teamB)=>({code:'123',created:1,matchNumber:1,phase:'finished',
 const live=(a,b)=>prepareLiveArenaTeams(a,b,{remainingCredits:[0,0],commanders:[null,null],cardAdapter:'auction'});
 const unitOf=(team,id)=>team.find(unit=>unit.id===id);
 
-test('a star adds 8% per star to every base stat the engine uses',()=>{
+test('a star adds 20% per star to every base stat the engine uses',()=>{
  const base=fighterFromCard({id:'x',power:80,role:'fighter'},0);
  const one=fighterFromCard({id:'x',power:80,role:'fighter',stars:1},0);
  const two=fighterFromCard({id:'x',power:80,role:'fighter',stars:2},0);
  assert.deepEqual([base.attack,base.defense,base.maxHp,base.speed],[80,80,160,80]);
- assert.deepEqual([one.attack,one.defense,one.maxHp,one.speed],[86,86,173,86]);
- assert.deepEqual([two.attack,two.defense,two.maxHp,two.speed],[93,93,186,93]);
+ assert.deepEqual([one.attack,one.defense,one.maxHp,one.speed],[96,96,192,96]);
+ assert.deepEqual([two.attack,two.defense,two.maxHp,two.speed],[112,112,224,112]);
  assert.equal(one.power,80,'card power stays the auction value');
 });
 
@@ -40,7 +40,7 @@ test('a strengthened hero keeps its star through the server match adapter into l
  assert.equal(teamA.find(c=>c.id==='original:05').stars,1);
  const before=live(ordered(NO_BOND),ordered(RIVAL)),after=live(ordered(NO_BOND,{'original:05':1}),ordered(RIVAL));
  const a=unitOf(before[0],'original:05'),b=unitOf(after[0],'original:05');
- for(const stat of ['attack','defense','maxHp','speed'])assert.ok(Math.abs(b[stat]/a[stat]-1.08)<.02,stat+': '+a[stat]+' -> '+b[stat]);
+ for(const stat of ['attack','defense','maxHp','speed'])assert.ok(Math.abs(b[stat]/a[stat]-1.2)<.02,stat+': '+a[stat]+' -> '+b[stat]);
  // Teammates and the rival are untouched.
  assert.equal(unitOf(after[0],'original:01').attack,unitOf(before[0],'original:01').attack);
  assert.deepEqual(after[1].map(u=>u.attack),before[1].map(u=>u.attack));
