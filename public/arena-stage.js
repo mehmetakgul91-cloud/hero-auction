@@ -144,7 +144,11 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
   if(!active)return;
   const w=root.clientWidth,h=root.clientHeight;if(!w||!h)return;
   const resized=w!==width||h!==height;width=w;height=h;
-  const limit=[1,1.5,2][quality];dpr=Math.min(view.devicePixelRatio||1,limit);
+  // Draw at the screen's own pixel density (phones are often 3x): a canvas
+  // drawn at fewer pixels is stretched by the browser and the heroes and the
+  // floor look soft. A device that cannot keep up first loses effects, and
+  // never drops below 1.5x.
+  const limit=[1.5,2,3][quality];dpr=Math.min(view.devicePixelRatio||1,limit);
   for(const c of [ground,air]){const cw=Math.round(w*dpr),ch=Math.round(h*dpr);if(c.width!==cw||c.height!==ch){c.width=cw;c.height=ch;}}
   const teams=[[],[]];for(const actor of actors.values())teams[actor.side].push(actor);
   for(const team of teams)team.sort((p,q)=>p.index-q.index);
@@ -450,7 +454,9 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
   const raw=last?(time-last)/1000:1/60;last=time;const dt=Math.min(.05,raw)*slow;
   // Casts use wall time so contact and picture agree even after a slow frame.
   clock+=slow===1?Math.min(raw,.5):dt;
-  frames++;if(raw>.024)slowFrames++;if(frames>=90){if(slowFrames>36&&quality>0){quality--;layout();}frames=slowFrames=0;}
+  // Slow means under 25 frames a second. Phones that hold 30 on purpose
+  // (iPhone Low Power Mode) are not struggling and keep their sharpness.
+  frames++;if(raw>.04)slowFrames++;if(frames>=90){if(slowFrames>36&&quality>0){quality--;layout();}frames=slowFrames=0;}
   for(const t of actors.values()){
    if(t.dying&&!(t.incoming>clock)){t.dying=false;t.dead=true;t.fall=reduced?9:0;t.cast=null;t.landed=false;}
    if(t.dead){t.fall+=dt;if(!t.landed&&t.fall>.6){t.landed=true;if(!reduced&&t.fall<1){spray({x:t.x,y:t.hy,n:12,color:'#c9b48e',speed:t.size*.7,up:t.size*.25,spread:t.size*.3,life:.7,size:t.size*.09,gravity:0,shape:'smoke'});spray({x:t.x,y:t.y-t.size*.2,n:12,color:t.side?'#ff9aa8':'#9adcff',speed:t.size*.15,up:t.size*.9,spread:t.size*.3,life:1.4,size:t.size*.07,gravity:-30});}}}

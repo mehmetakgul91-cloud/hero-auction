@@ -40,18 +40,28 @@ async function documentBox(page,selector){return page.locator(selector).evaluate
 async function verifyPlacement(page,mode){
  const reaction=await page.locator('.arena-emotes').boundingBox();assert.ok(reaction,'reaction controls are visible');
  assert.ok(reaction.x>=-1&&reaction.x+reaction.width<=page.viewportSize().width+1,'reaction controls fit viewport');
- for(const selector of mode==='arena'?['#arena-score','#experimental-commander-controls','#arena-music-toggle','.arena-home-link','#arena-friend-opponent']:['#bidrange','#bidbutton','#passbutton']){
+ // The reaction button sits in the score bar's own edge padding, so check the score's contents.
+ for(const selector of mode==='arena'?['#score-a','#score-b','#team-hp-a-track','#team-hp-b-track','#team-hp-b-label','#arena-live-seconds','#arena-menu-toggle','#experimental-commander-controls','#arena-music-toggle','.arena-home-link','#arena-friend-opponent']:['#bidrange','#bidbutton','#passbutton']){
   if(!await visible(page,selector))continue;
-  assert.ok(!overlap(reaction,await page.locator(selector).first().boundingBox()),`closed reactions must not overlap ${selector}`);
+  const other=await page.locator(selector).first().boundingBox();
+  if(overlap(reaction,other)){const row=await page.evaluate(()=>[...(document.querySelector('.arena-emotes')?.parentElement?.children||[])].map(n=>{const r=n.getBoundingClientRect();return [n.tagName,n.id,n.className,Math.round(r.x),Math.round(r.width),getComputedStyle(n).display,getComputedStyle(n).position]}));assert.fail(`closed reactions must not overlap ${selector} at ${page.viewportSize().width}x${page.viewportSize().height}: reaction ${JSON.stringify(reaction)}, other ${JSON.stringify(other)}, row ${JSON.stringify(row)}`);}
  }
 }
 async function verifyCompactIdle(page,mode){
  assert.equal(await page.locator('.arena-emote-image').count(),0,'idle state has no reaction artwork');
  if(mode==='arena'){
   const nav=await page.locator('.arena-room-nav').boundingBox(),score=await page.locator('#arena-score').boundingBox();
-  assert.equal(nav.height,44,'idle navigation must retain its original 44px height, not reserve an emote rail');
-  assert.ok(score.y-nav.y-nav.height<=8,'score follows navigation without a permanent reaction gap');
-  assert.equal(await page.locator('.shell').evaluate(n=>getComputedStyle(n).gridTemplateRows.split(' ')[0]),'44px','arena grid must not reserve 180px for hidden reactions');
+  assert.ok(Math.abs(nav.y-score.y)<=1&&Math.abs(nav.height-score.height)<=1,'navigation overlays the score bar instead of taking its own row');
+  const firstRow=parseFloat(await page.locator('.shell').evaluate(n=>getComputedStyle(n).gridTemplateRows.split(' ')[0]));
+  assert.ok(Math.abs(firstRow-score.height)<=1&&firstRow<=56,'arena grid starts with the score bar, not a navigation or reaction row');
+  const menu=await page.locator('#arena-menu-toggle').boundingBox();assert.ok(menu&&menu.height>=44,'folded menu keeps a 44px tap target');
+  assert.ok(menu.y>=score.y-1&&menu.y+menu.height<=score.y+score.height+1,'menu button sits inside the score bar');
+  const reaction=await page.locator('.arena-emote-toggle').boundingBox();
+  assert.ok(reaction.y>=score.y-1&&reaction.y+reaction.height<=score.y+score.height+1,'reaction button sits inside the score bar');
+  assert.equal(await visible(page,'.arena-home-link'),false,'leave match is folded into the menu');
+  await page.locator('#arena-menu-toggle').click();
+  assert.equal(await visible(page,'.arena-home-link'),true,'menu opens to leave match');assert.equal(await visible(page,'#arena-music-toggle'),true,'menu opens to sound');
+  await page.keyboard.press('Escape');assert.equal(await visible(page,'.arena-home-link'),false,'Escape closes the menu');
  }else{
   assert.equal(await page.locator('.auction-commander').count(),0,'auction never displays a commander badge');
   assert.equal((await page.locator('.auction-player-heading .arena-emotes').boundingBox()).height,44,'auction reserves only its actual picker control');
@@ -179,11 +189,13 @@ try{
   });
   if(mode==='arena'){
    await page.goto(origin+'/battle-preview.html?room=arena&auctionCode=123&auctionToken=synthetic-seat&auctionMatchKey=123%3A1%3A100&commanderTest=1');
-   await page.evaluate(()=>{document.body.classList.add('arena-room','arena-fit');for(const id of ['arena-score','battle-arena','experimental-commander-controls'])document.getElementById(id).hidden=false;const dock=document.createElement('div');dock.id='arena-commander-dock';dock.className='arena-commander-dock';document.getElementById('battle-arena').after(dock);dock.append(document.getElementById('arena-commander-matchup'),document.getElementById('experimental-commander-controls'));document.querySelector('.formation').hidden=true;document.getElementById('battle-lobby').hidden=true;const nav=document.querySelector('.arena-room-nav');nav.classList.add('arena-social-nav');const friend=document.createElement('button');friend.id='arena-friend-opponent';friend.textContent='＋ Rakibi arkadaş ekle';nav.append(friend);});
+   await page.evaluate(()=>{document.body.classList.add('arena-room','arena-fit');for(const id of ['arena-score','battle-arena','experimental-commander-controls'])document.getElementById(id).hidden=false;const dock=document.createElement('div');dock.id='arena-commander-dock';dock.className='arena-commander-dock';document.getElementById('battle-arena').after(dock);dock.append(document.getElementById('arena-commander-matchup'),document.getElementById('experimental-commander-controls'));document.querySelector('.formation').hidden=true;document.getElementById('battle-lobby').hidden=true;const nav=document.querySelector('.arena-room-nav');nav.classList.add('arena-social-nav');const friend=document.createElement('button');friend.id='arena-friend-opponent';friend.textContent='＋ Rakibi arkadaş ekle';(document.getElementById('arena-menu-panel')||nav).append(friend);});
    await page.evaluate(async heroes=>{
     const {createArenaTeamRenderer}=await import('/arena-team-renderer.js');
     const {getArenaLaneLayout,refreshArenaViewport}=await import('/arena-viewport.js');
     const {mountArenaSceneLayout}=await import('/arena-scene-layout.js');
+    // battle-preview.js is stubbed here, so fold the top row into its menu as that module does.
+    const {mountArenaMenu}=await import('/arena-menu.js');mountArenaMenu({document});
     const stage=document.getElementById('battle-arena');stage.dataset.arenaTheme='ruins';
     const teams=[heroes,heroes],layout=getArenaLaneLayout(teams),renderer=createArenaTeamRenderer({document,loadArt:hero=>hero.portrait});
     for(let side=0;side<2;side++)renderer.update(document.getElementById(side?'team-b':'team-a'),teams[side],{side,rows:layout.rows,laneRows:layout.teams[side],fittedRows:layout.teams[side],roleNames:{}});
