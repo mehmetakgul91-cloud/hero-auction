@@ -91,7 +91,7 @@ test('unoverridden ordinary preview retains its original GET query and does not 
 });
 test('dock reservation is confined to fitted arena mode, keeps landscape responsiveness and introduces no zoom styling',()=>{
  const css=readFileSync(new URL('../public/battle-preview.css',import.meta.url),'utf8'),start=css.indexOf('/* Reserve the commander dock before late control initialization.');assert.ok(start>=0);const added=css.slice(start);
- assert.match(added,/\.arena-room\.arena-fit \.arena-commander-dock\{min-height:142px\}/);assert.match(added,/@media\(min-width:600px\) and \(max-height:600px\)\{\.arena-room\.arena-fit \.arena-commander-dock\{min-height:180px\}\}/);
+ assert.match(added,/\.arena-room\.arena-fit \.arena-commander-dock\{min-height:134px\}/);assert.match(added,/@media\(min-width:600px\) and \(max-height:600px\)\{\.arena-room\.arena-fit \.arena-commander-dock\{min-height:180px\}\}/);
  assert.doesNotMatch(added,/transform|scale\(|zoom:|background-size|overflow|position:fixed|height:100vh/);
 });
 
