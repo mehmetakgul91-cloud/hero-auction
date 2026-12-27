@@ -43,7 +43,8 @@ async function verifyPlacement(page,mode){
  // The reaction button sits in the score bar's own edge padding, so check the score's contents.
  for(const selector of mode==='arena'?['#score-a','#score-b','#team-hp-a-track','#team-hp-b-track','#team-hp-b-label','#arena-live-seconds','#arena-menu-toggle','#experimental-commander-controls','#arena-music-toggle','.arena-home-link','#arena-friend-opponent']:['#bidrange','#bidbutton','#passbutton']){
   if(!await visible(page,selector))continue;
-  assert.ok(!overlap(reaction,await page.locator(selector).first().boundingBox()),`closed reactions must not overlap ${selector}`);
+  const other=await page.locator(selector).first().boundingBox();
+  assert.ok(!overlap(reaction,other),`closed reactions must not overlap ${selector} at ${page.viewportSize().width}x${page.viewportSize().height}: reaction ${JSON.stringify(reaction)}, other ${JSON.stringify(other)}`);
  }
 }
 async function verifyCompactIdle(page,mode){
