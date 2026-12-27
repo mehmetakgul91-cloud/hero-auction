@@ -49,9 +49,17 @@ async function verifyCompactIdle(page,mode){
  assert.equal(await page.locator('.arena-emote-image').count(),0,'idle state has no reaction artwork');
  if(mode==='arena'){
   const nav=await page.locator('.arena-room-nav').boundingBox(),score=await page.locator('#arena-score').boundingBox();
-  assert.equal(nav.height,44,'idle navigation must retain its original 44px height, not reserve an emote rail');
-  assert.ok(score.y-nav.y-nav.height<=8,'score follows navigation without a permanent reaction gap');
-  assert.equal(await page.locator('.shell').evaluate(n=>getComputedStyle(n).gridTemplateRows.split(' ')[0]),'44px','arena grid must not reserve 180px for hidden reactions');
+  assert.ok(Math.abs(nav.y-score.y)<=1&&Math.abs(nav.height-score.height)<=1,'navigation overlays the score bar instead of taking its own row');
+  const firstRow=parseFloat(await page.locator('.shell').evaluate(n=>getComputedStyle(n).gridTemplateRows.split(' ')[0]));
+  assert.ok(Math.abs(firstRow-score.height)<=1&&firstRow<=56,'arena grid starts with the score bar, not a navigation or reaction row');
+  const menu=await page.locator('#arena-menu-toggle').boundingBox();assert.ok(menu&&menu.height>=44,'folded menu keeps a 44px tap target');
+  assert.ok(menu.y>=score.y-1&&menu.y+menu.height<=score.y+score.height+1,'menu button sits inside the score bar');
+  const reaction=await page.locator('.arena-emote-toggle').boundingBox();
+  assert.ok(reaction.y>=score.y-1&&reaction.y+reaction.height<=score.y+score.height+1,'reaction button sits inside the score bar');
+  assert.equal(await visible(page,'.arena-home-link'),false,'leave match is folded into the menu');
+  await page.locator('#arena-menu-toggle').click();
+  assert.equal(await visible(page,'.arena-home-link'),true,'menu opens to leave match');assert.equal(await visible(page,'#arena-music-toggle'),true,'menu opens to sound');
+  await page.keyboard.press('Escape');assert.equal(await visible(page,'.arena-home-link'),false,'Escape closes the menu');
  }else{
   assert.equal(await page.locator('.auction-commander').count(),0,'auction never displays a commander badge');
   assert.equal((await page.locator('.auction-player-heading .arena-emotes').boundingBox()).height,44,'auction reserves only its actual picker control');
@@ -179,7 +187,7 @@ try{
   });
   if(mode==='arena'){
    await page.goto(origin+'/battle-preview.html?room=arena&auctionCode=123&auctionToken=synthetic-seat&auctionMatchKey=123%3A1%3A100&commanderTest=1');
-   await page.evaluate(()=>{document.body.classList.add('arena-room','arena-fit');for(const id of ['arena-score','battle-arena','experimental-commander-controls'])document.getElementById(id).hidden=false;const dock=document.createElement('div');dock.id='arena-commander-dock';dock.className='arena-commander-dock';document.getElementById('battle-arena').after(dock);dock.append(document.getElementById('arena-commander-matchup'),document.getElementById('experimental-commander-controls'));document.querySelector('.formation').hidden=true;document.getElementById('battle-lobby').hidden=true;const nav=document.querySelector('.arena-room-nav');nav.classList.add('arena-social-nav');const friend=document.createElement('button');friend.id='arena-friend-opponent';friend.textContent='＋ Rakibi arkadaş ekle';nav.append(friend);});
+   await page.evaluate(()=>{document.body.classList.add('arena-room','arena-fit');for(const id of ['arena-score','battle-arena','experimental-commander-controls'])document.getElementById(id).hidden=false;const dock=document.createElement('div');dock.id='arena-commander-dock';dock.className='arena-commander-dock';document.getElementById('battle-arena').after(dock);dock.append(document.getElementById('arena-commander-matchup'),document.getElementById('experimental-commander-controls'));document.querySelector('.formation').hidden=true;document.getElementById('battle-lobby').hidden=true;const nav=document.querySelector('.arena-room-nav');nav.classList.add('arena-social-nav');const friend=document.createElement('button');friend.id='arena-friend-opponent';friend.textContent='＋ Rakibi arkadaş ekle';(document.getElementById('arena-menu-panel')||nav).append(friend);});
    await page.evaluate(async heroes=>{
     const {createArenaTeamRenderer}=await import('/arena-team-renderer.js');
     const {getArenaLaneLayout,refreshArenaViewport}=await import('/arena-viewport.js');

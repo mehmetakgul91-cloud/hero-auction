@@ -34,6 +34,7 @@ import {createArenaThemePresentation} from '/arena-theme.js';
 import {createArenaWeather} from '/arena-weather.js';
 import {mountVikingLayout} from '/arena-viking-layout.js';
 import {mountArenaSceneLayout} from '/arena-scene-layout.js';
+import {mountArenaMenu} from '/arena-menu.js';
 // Remove premature combat flags before portal authentication yields to other modules.
 // The live controls module must not initialize from a bookmarked arena URL.
 const pendingEntryUrl=new URL(location.href);
@@ -257,6 +258,7 @@ if(auctionMode){
  window.addEventListener('pagehide',()=>{stopRecoveryWatch();clearInterval(statusTimer)},{once:true});
 }
 
+mountArenaMenu({document});
 async function leaveBattleAndGoHome(event){
  event?.preventDefault();
  if(leavingBattle)return;
