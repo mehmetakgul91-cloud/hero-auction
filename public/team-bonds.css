@@ -39,6 +39,7 @@
 .bond-matrix tbody td:last-child{border-right:1px solid color-mix(in srgb,var(--bond) 35%,transparent);border-radius:0 9px 9px 0}
 .bond-matrix tbody th small,.bond-matrix td small{display:block;font-weight:500;font-size:11.5px;color:#b8c3c0}
 .bond-matrix tr[data-tier="1"] th small,.bond-matrix tr[data-tier="2"] th small{color:#fff;font-weight:700}
+.bond-matrix .bond-ladder{margin-top:3px}.bond-matrix .bond-ladder b{color:#fff;font-weight:800;padding:0 4px;border-radius:6px;background:color-mix(in srgb,var(--bond) 55%,#18232a)}
 .bond-matrix tr.is-offered th,.bond-matrix tr.is-offered td{background:color-mix(in srgb,var(--bond) 30%,#18232a)}
 .bond-strong{display:inline-block;margin-left:6px;padding:0 6px;border-radius:99px;background:#f0dcae;color:#2a2112;font-size:10px;font-weight:800;vertical-align:1px}
 .bond-heroes{display:flex;flex-wrap:wrap;gap:4px;margin:0;padding:0;list-style:none}
