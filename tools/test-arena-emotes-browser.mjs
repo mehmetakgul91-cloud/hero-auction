@@ -194,6 +194,8 @@ try{
     const {createArenaTeamRenderer}=await import('/arena-team-renderer.js');
     const {getArenaLaneLayout,refreshArenaViewport}=await import('/arena-viewport.js');
     const {mountArenaSceneLayout}=await import('/arena-scene-layout.js');
+    // battle-preview.js is stubbed here, so fold the top row into its menu as that module does.
+    const {mountArenaMenu}=await import('/arena-menu.js');mountArenaMenu({document});
     const stage=document.getElementById('battle-arena');stage.dataset.arenaTheme='ruins';
     const teams=[heroes,heroes],layout=getArenaLaneLayout(teams),renderer=createArenaTeamRenderer({document,loadArt:hero=>hero.portrait});
     for(let side=0;side<2;side++)renderer.update(document.getElementById(side?'team-b':'team-a'),teams[side],{side,rows:layout.rows,laneRows:layout.teams[side],fittedRows:layout.teams[side],roleNames:{}});
