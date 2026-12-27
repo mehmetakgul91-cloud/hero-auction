@@ -339,7 +339,7 @@ body.arena-fit{height:auto;min-height:var(--arena-viewport-height,100vh);min-hei
 .arena-room.arena-fit #arena-music-toggle{grid-row:auto;grid-column:auto;justify-self:auto;align-self:center;position:static;inset:auto;z-index:auto;margin-left:auto!important;width:44px;height:44px;min-height:44px;margin:0;border-radius:12px;font-size:20px}
 .arena-room.arena-fit .score{grid-row:1;grid-column:1;min-height:0;height:100%;margin:0;padding:2px 6px 2px 48px;grid-template-columns:minmax(0,1fr) 62px minmax(0,1fr);border-radius:12px}
 .arena-fit .score>div{min-height:0;gap:2px}
-.arena-room.arena-fit .shell:has(.arena-room-nav.has-arena-emotes) .score{padding-right:48px}
+.arena-room.arena-fit .shell:has(.arena-room-nav.has-arena-emotes) .score{padding-right:50px}
 .arena-fit .score small{font-size:10px;line-height:11px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .arena-room.arena-fit .score b{font-size:16px;line-height:18px}
 .arena-fit .team-total-health{gap:2px;margin:0}
