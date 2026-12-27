@@ -604,6 +604,13 @@ body:not(.arena-room) .formation{margin-top:6px;padding:10px}
 .series-choice .series-hero-main small,.series-choice .series-hero-detail{font-size:.78rem;color:#a9cbdb}
 .series-choice .series-hero-detail{grid-column:1/-1}
 .series-choice .series-hero-side{font-weight:800;font-size:.85rem;color:#f1b84a;white-space:nowrap}
+.series-choice .series-bonds{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:0 0 6px;font-size:.8rem}
+.series-choice .series-bonds-label{color:#8fc5dc;font-weight:700}
+.series-choice .series-bond{display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:0 6px;border:1px solid var(--bond,#7d8a9c);border-radius:999px;color:#e8f4fa;font-size:.74rem;font-weight:700;line-height:1.5;white-space:nowrap;background:color-mix(in srgb,var(--bond,#7d8a9c) 14%,transparent)}
+.series-choice .series-bonds .series-bond{margin-left:0}
+.series-choice .series-bond[data-tier="2"]{background:var(--bond,#7d8a9c);border-color:var(--bond,#7d8a9c);color:#0e2134}
+.series-choice .series-bond[data-tier="1"]{background:color-mix(in srgb,var(--bond,#7d8a9c) 45%,transparent)}
+.series-choice .series-bond b{font-weight:800}
 .series-choice .series-back{align-self:flex-start;min-height:36px;padding:2px 8px;border:0;background:none;color:#8fd3ea;font-weight:700}
 .series-choice .series-confirm{display:block;width:100%;min-height:48px;margin-top:8px;border-radius:10px}
 .series-choice .series-status:not(:empty){margin:8px 0 0;font-size:.9rem}
