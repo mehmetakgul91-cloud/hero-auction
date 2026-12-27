@@ -28,7 +28,7 @@ for(const side of [0,1])for(const english of [false,true])test(`side ${side}: a 
   unit.stars=stars;update();
   assert.equal(starBadge(root.children[0]),badge,'the same card is kept between snapshots');
   assert.equal(badge.hidden,false);assert.equal(badge.textContent,'★'.repeat(stars));assert.equal(card.dataset.stars,String(stars));
-  assert.match(badge.attributes['aria-label'],english?new RegExp(stars+' stars?.*\\+'+15*stars+'% all stats'):new RegExp(stars+' yıldız.*\\+%'+15*stars));
+  assert.match(badge.attributes['aria-label'],english?new RegExp(stars+' stars?.*\\+'+20*stars+'% all stats'):new RegExp(stars+' yıldız.*\\+%'+20*stars));
   assert.match(card.title,english?/star/:/yıldız/);assert.match(card.children[0].attributes['aria-label'],english?/star/:/yıldız/);
  }
  unit.stars=7;update();assert.equal(badge.textContent,'★★','never more than the series maximum');
@@ -36,7 +36,7 @@ for(const side of [0,1])for(const english of [false,true])test(`side ${side}: a 
 });
 test('star text names the real bonus and is empty without stars',()=>{
  assert.equal(arenaStarDescription(0),'');assert.equal(arenaStarDescription(undefined),'');
- assert.equal(arenaStarDescription(1),'1 yıldız · tüm değerler +%15');assert.equal(arenaStarDescription(2,true),'2 stars · +30% all stats');
+ assert.equal(arenaStarDescription(1),'1 yıldız · tüm değerler +%20');assert.equal(arenaStarDescription(2,true),'2 stars · +40% all stats');
 });
 test('series stars reach the live arena fighters of both teams',()=>{
  const ids=battleRoster.slice(0,10).map(hero=>hero.id);

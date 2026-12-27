@@ -4,7 +4,7 @@ import {heroBond,countBonds,bondSize,MAX_BOND_COUNT} from './team-bonds.js';
 
 export const SERIES_LENGTHS=Object.freeze([1,3,5,7]);
 export const DEFAULT_SERIES_LENGTH=3;
-export const SERIES_STAR_BONUS=.15;
+export const SERIES_STAR_BONUS=.20;
 export const SERIES_MAX_STARS=2;
 export const SERIES_CHOICE_MS=30000;
 // Time to read the battle result before the 30 second choice timer starts.

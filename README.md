@@ -159,7 +159,7 @@ Sosyal oda koordinasyonu mevcut tek sunucu süreci modeliyle çalışır; çoklu
 
 ## Takım bağları
 
-50 kahraman yedi soya ayrılır (`public/team-bonds.js`). Buz, Kor, Işık ve Gölge 2 kahramanla, güçlü Gök, Doğa ve Çelik 3 kahramanla tam bonus verir (güçlü bağlarda 2 kahraman küçük bonus). Aynı soydan her ek kahraman bağı 5 kahramana kadar güçlendirir; oranlar `TEAM_BONDS.rates` içinde 2/3/4/5 kahraman için yazılıdır. Seride her yıldız kahramanın bütün temel değerlerine %15 ekler (en fazla 2 yıldız, `SERIES_STAR_BONUS`). Bağlar yalnız YENİ savaşın hazırlığında, diğer bütün başlangıç bonuslarından sonra sunucuda bir kez uygulanır; canlı ve tekrar motoru aynı işlevi kullanır. Zor bot ve ileri sefer bölümleri kendi bağını tamamlamaya daha çok teklif verir. Oranlar rastgele takımlı simülasyonla ayarlandı; gerçek oyuncu kazanma oranı değildir.
+50 kahraman yedi soya ayrılır (`public/team-bonds.js`). Buz, Kor, Işık ve Gölge 2 kahramanla, güçlü Gök, Doğa ve Çelik 3 kahramanla tam bonus verir (güçlü bağlarda 2 kahraman küçük bonus). Aynı soydan her ek kahraman bağı 5 kahramana kadar güçlendirir; oranlar `TEAM_BONDS.rates` içinde 2/3/4/5 kahraman için yazılıdır. Seride her yıldız kahramanın saldırı, savunma, can ve hızına %20 ekler (en fazla 2 yıldız, +%40, `SERIES_STAR_BONUS`). Bağlar yalnız YENİ savaşın hazırlığında, diğer bütün başlangıç bonuslarından sonra sunucuda bir kez uygulanır; canlı ve tekrar motoru aynı işlevi kullanır. Zor bot ve ileri sefer bölümleri kendi bağını tamamlamaya daha çok teklif verir. Oranlar rastgele takımlı simülasyonla ayarlandı; gerçek oyuncu kazanma oranı değildir.
 
 ## Arena sahnesi
 
