@@ -14,6 +14,7 @@ class Node{
  text(){return [this.textContent,...this.children.map(child=>child.text())].join(' ');}
 }
 const documentStub=()=>{const doc={createElement:tag=>new Node(tag,doc)};return doc;};
+const modeCard=(f,mode)=>f.root.all().find(n=>n.className==='series-tab'&&n.getAttribute('data-mode')===mode);
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
 function fixture(states){
@@ -42,11 +43,19 @@ test('panel shows the score, blocks maxed heroes and sends a strengthen choice',
  const f=fixture([choiceState(),choiceState({series:{...choiceState().series,chosen:{type:'strengthen',heroId:'h1'},opponentChosen:false}})]);
  await flush();
  assert.match(f.root.text(),/Sen 1 - 0 Bilgisayar/);
+ assert.match(f.root.text(),/Bu tur ne yapacaksın/);
+ assert.equal(f.root.all().filter(n=>n.className==='series-hero').length,0,'nothing is listed before a choice');
+ assert.equal(f.root.all().find(n=>n.className==='primary series-confirm').disabled,true);
+ modeCard(f,'strengthen').onclick();
+ assert.equal(modeCard(f,'strengthen').getAttribute('aria-checked'),'true');
  const heroes=f.root.all().filter(n=>n.className==='series-hero');
  assert.equal(heroes.length,5);assert.equal(heroes[0].disabled,true,'two-star hero cannot take another star');
  const confirm=f.root.all().find(n=>n.className==='primary series-confirm');
  assert.equal(confirm.disabled,true);
  heroes[1].onclick();
+ const marked=f.root.all().filter(n=>n.className==='series-hero');
+ assert.equal(marked[1].getAttribute('aria-pressed'),'true');assert.match(marked[1].text(),/✓/);
+ assert.match(f.root.text(),/Hero 1 ★☆ olur/);
  const confirmAfter=f.root.all().find(n=>n.className==='primary series-confirm');assert.equal(confirmAfter.disabled,false);
  await confirmAfter.onclick();await flush();
  assert.deepEqual(f.posts[0],{code:'123',token:'t',round:2,choice:{type:'strengthen',heroId:'h1'}});
@@ -57,11 +66,13 @@ test('replace flow picks an offer then the hero that leaves; next battle navigat
  const next=choiceState({battleKey:'1:5:r2',series:{...choiceState().series,phase:'battle',round:2,offers:undefined}});
  const f=fixture([choiceState(),next]);
  await flush();
- f.root.all().find(n=>n.textContent==='Değiştir').onclick();
+ modeCard(f,'replace').onclick();
  assert.match(f.root.text(),/Kor 2\/2 tamamlar/);
  f.root.all().filter(n=>n.className==='series-hero')[0].onclick();
  assert.match(f.root.text(),/Offer One kimin yerine geçsin/);
+ assert.match(f.root.text(),/Takıma girecek Offer One/);
  f.root.all().filter(n=>n.className==='series-hero')[3].onclick();
+ assert.match(f.root.text(),/Hero 3 çıkar, Offer One girer/);
  await f.root.all().find(n=>n.className==='primary series-confirm').onclick();await flush();
  assert.deepEqual(f.posts[0].choice,{type:'replace',offerId:'o1',outId:'h3'});
  assert.deepEqual(f.navigated(),['123','t','1:5:r2']);
@@ -103,7 +114,7 @@ test('team rows carry their bond and the replace step previews the swap',async()
  const chips=()=>f.root.all().filter(n=>n.className==='series-bond');
  assert.ok(chips().some(n=>n.getAttribute('data-bond')==='ember'&&n.getAttribute('data-tier')==='2'));
  assert.match(f.root.text(),/Bağların/);
- f.root.all().find(n=>n.textContent==='Değiştir').onclick();
+ modeCard(f,'replace').onclick();
  assert.match(f.root.text(),/Kor 2\/2 · bağ zaten tamam/);
  f.root.all().filter(n=>n.className==='series-hero')[0].onclick();
  const details=f.root.all().filter(n=>n.className==='series-hero-detail').map(n=>n.textContent);
