@@ -662,6 +662,11 @@ body:has(#battle-arena) #battle-summary .battle-hero-stat-row.battle-hero-stat-r
 body:has(#battle-arena) .battle-commander-stats{background:#e2dce9;color:#634675}
 body:has(#battle-arena) .arena-series-scoreline span:first-child{color:#28627f}
 body:has(#battle-arena) .arena-series-scoreline span:last-child{color:#973b59}
+/* Series choice rows are light here: keep their bond marks and the swap preview readable. */
+body:has(#battle-arena) .series-choice .series-hero :is(.series-hero-main small,.series-hero-detail){color:#4d5e6e}
+body:has(#battle-arena) .series-choice .series-hero .series-bond{color:#203047;background:color-mix(in srgb,var(--bond,#7d8a9c) 18%,#f8f7f3)}
+body:has(#battle-arena) .series-choice .series-hero .series-bond[data-tier="1"]{background:color-mix(in srgb,var(--bond,#7d8a9c) 40%,#f8f7f3)}
+body:has(#battle-arena) .series-choice .series-hero .series-bond[data-tier="2"]{background:var(--bond,#7d8a9c);color:#10202f}
 body:has(#battle-arena) .arena-victory-reveal{background:radial-gradient(ellipse at 50% 45%,#40576a,#263548 75%);color:#e7edf1}
 body:has(#battle-arena) .arena-victory-reveal[data-winner="red"]{background:radial-gradient(ellipse at 50% 45%,#69505d,#3c3548 75%)}
 body:has(#battle-arena) .arena-victory-reveal[data-winner="draw"]{background:radial-gradient(ellipse at 50% 45%,#55516a,#313849 75%)}

@@ -82,3 +82,31 @@ test('later series battles preselect and lock the series commander',async()=>{
  assert.equal(s.snapshot().selected,'magic');
  s.select('attack');assert.equal(s.snapshot().selected,'magic','another commander cannot be picked mid-series');
 });
+
+test('swap preview shows how each swap moves the team bonds',async()=>{
+ const {swapBondChanges,swapBondText,teamBondList}=await import('../public/series-choice.js');
+ const own=[{id:'original:03',name:'Kaya Titanı'},{id:'expansion-02'.replace(/^/,'original:'),name:'Kum Hançeri'},{id:'original:02',name:'Demir Sur'},{id:'original:10',name:'Brunn'},{id:'original:05',name:'Gölge Suikastçı'}];
+ const offer={id:'original:01',name:'Obsidyen Muhafız'};
+ assert.deepEqual(teamBondList(own).map(b=>b.id+b.count),['ember2','steel2','shadow1']);
+ assert.equal(swapBondText(swapBondChanges(own,offer,'original:03')),'Bağlar değişmez');
+ assert.match(swapBondText(swapBondChanges(own,offer,'original:02')),/Çelik 1\/3, bonus gider/);
+ assert.match(swapBondText(swapBondChanges(own,offer,'original:05')),/Gölge 0\/2/);
+ const strong=[{id:'original:02'},{id:'original:10'},{id:'original:04'}];
+ assert.match(swapBondText(swapBondChanges(strong,{id:'expansion-03'.replace(/^/,'original:')},'original:04')),/Çelik 3\/3 tamamlanır/);
+});
+
+test('team rows carry their bond and the replace step previews the swap',async()=>{
+ const own=[{id:'original:03',name:'Kaya Titanı',role:'tank',stars:0},{id:'original:expansion-02',name:'Kum Hançeri',role:'assassin',stars:0},{id:'original:02',name:'Demir Sur',role:'tank',stars:0},{id:'original:10',name:'Brunn',role:'fighter',stars:0},{id:'original:06',name:'Altın Muhafız',role:'tank',stars:0}];
+ const base=choiceState();
+ const state={...base,teams:[own,base.teams[1]],series:{...base.series,offers:[{id:'original:01',name:'Obsidyen Muhafız',role:'tank',bond:{bond:'ember',count:2,size:2,completes:false}}]}};
+ const f=fixture([state]);await flush();
+ const chips=()=>f.root.all().filter(n=>n.className==='series-bond');
+ assert.ok(chips().some(n=>n.getAttribute('data-bond')==='ember'&&n.getAttribute('data-tier')==='2'));
+ assert.match(f.root.text(),/Bağların/);
+ f.root.all().find(n=>n.textContent==='Değiştir').onclick();
+ assert.match(f.root.text(),/Kor 2\/2 · bağ zaten tamam/);
+ f.root.all().filter(n=>n.className==='series-hero')[0].onclick();
+ const details=f.root.all().filter(n=>n.className==='series-hero-detail').map(n=>n.textContent);
+ assert.deepEqual(details.slice(0,3),['Bağlar değişmez','Bağlar değişmez','⚔️ Çelik 1/3, bonus gider']);
+ assert.match(details[4],/☀️ Işık 0\/2/);
+});
