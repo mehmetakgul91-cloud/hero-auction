@@ -44,7 +44,7 @@ async function verifyPlacement(page,mode){
  for(const selector of mode==='arena'?['#score-a','#score-b','#team-hp-a-track','#team-hp-b-track','#team-hp-b-label','#arena-live-seconds','#arena-menu-toggle','#experimental-commander-controls','#arena-music-toggle','.arena-home-link','#arena-friend-opponent']:['#bidrange','#bidbutton','#passbutton']){
   if(!await visible(page,selector))continue;
   const other=await page.locator(selector).first().boundingBox();
-  assert.ok(!overlap(reaction,other),`closed reactions must not overlap ${selector} at ${page.viewportSize().width}x${page.viewportSize().height}: reaction ${JSON.stringify(reaction)}, other ${JSON.stringify(other)}`);
+  if(overlap(reaction,other)){const row=await page.evaluate(()=>[...(document.querySelector('.arena-emotes')?.parentElement?.children||[])].map(n=>{const r=n.getBoundingClientRect();return [n.tagName,n.id,n.className,Math.round(r.x),Math.round(r.width),getComputedStyle(n).display,getComputedStyle(n).position]}));assert.fail(`closed reactions must not overlap ${selector} at ${page.viewportSize().width}x${page.viewportSize().height}: reaction ${JSON.stringify(reaction)}, other ${JSON.stringify(other)}, row ${JSON.stringify(row)}`);}
  }
 }
 async function verifyCompactIdle(page,mode){
