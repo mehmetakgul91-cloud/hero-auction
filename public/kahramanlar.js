@@ -1,4 +1,4 @@
-import {heroBond,TEAM_BONDS,BOND_IDS,bondName,bondText,bondHeroNames} from './team-bonds.js';
+import {heroBond,TEAM_BONDS,BOND_IDS,bondName,bondText,bondHeroNames,bondLadderText} from './team-bonds.js';
 import {heroStoryOverview} from '/hero-stories-en.js';
 import {heroStoryParagraphs} from '/hero-stories.js?v=connected-lore-20261021';
 import {abilityImpact} from '/hero-ability-text.js?v=short-effects-20261021';
@@ -13,10 +13,10 @@ const normalize=value=>String(value||'').toLocaleLowerCase('tr-TR').normalize('N
 let heroes=[],selectedRarity='all',loaded=false;
 const english=()=>document.documentElement.lang==='en';
 const bondNeed=id=>TEAM_BONDS[id].size===3?(english()?'Strong bond: 2 heroes small, 3 heroes full bonus':'Güçlü bağ: 2 kahraman küçük, 3 kahraman tam bonus'):(english()?'2 heroes complete it':'2 kahramanla tamamlanır');
-function bondChip(hero){const id=heroBond(hero.id);if(!id)return [];const language=english()?'en':'tr',chip=el('span','bond-chip',TEAM_BONDS[id].icon+' '+bondName(id,language)+(english()?' bond':' bağı')),text=bondText(id,2,language);chip.style.setProperty('--bond',TEAM_BONDS[id].color);chip.title=bondNeed(id)+' · '+text;return [chip,el('span','gallery-bond-line',(TEAM_BONDS[id].size===3?(english()?'3 heroes':'3 kahraman'):(english()?'2 heroes':'2 kahraman'))+': '+text)]}
+function bondChip(hero){const id=heroBond(hero.id);if(!id)return [];const language=english()?'en':'tr',chip=el('span','bond-chip',TEAM_BONDS[id].icon+' '+bondName(id,language)+(english()?' bond':' bağı')),text=bondText(id,2,language);chip.style.setProperty('--bond',TEAM_BONDS[id].color);chip.title=bondNeed(id)+' · '+text+' · '+bondLadderText(id,{language});return [chip,el('span','gallery-bond-line',(TEAM_BONDS[id].size===3?(english()?'3 heroes':'3 kahraman'):(english()?'2 heroes':'2 kahraman'))+': '+text)]}
 function bondBox(hero){
  const id=heroBond(hero.id);if(!id)return null;const language=english()?'en':'tr',b=TEAM_BONDS[id],box=el('div','hero-bond-box');box.style.setProperty('--bond',b.color);
- box.append(el('h3','',b.icon+' '+(english()?'Team bond: ':'Takım bağı: ')+bondName(id,language)),el('p','',bondNeed(id)),el('p','',(english()?'Effect: ':'Etki: ')+bondText(id,2,language)+(b.size===3?(english()?' (with 2: ':' (2 kahramanla: ')+bondText(id,1,language)+')':'')));
+ box.append(el('h3','',b.icon+' '+(english()?'Team bond: ':'Takım bağı: ')+bondName(id,language)),el('p','',bondNeed(id)),el('p','',(english()?'Effect: ':'Etki: ')+bondText(id,2,language)),el('p','',(english()?'More heroes, stronger bond: ':'Kahraman arttıkça bağ güçlenir: ')+bondLadderText(id,{language})));
  const mates=bondHeroNames(id).filter(name=>name!==hero.name);if(mates.length)box.append(el('p','',(english()?'Same bond: ':'Aynı bağdaki kahramanlar: ')+mates.join(', ')));
  return box;
 }

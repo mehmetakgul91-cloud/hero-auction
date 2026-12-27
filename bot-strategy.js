@@ -8,7 +8,7 @@ import {getCommanderAbilityCost} from './public/commander-ability-rules.js';
 import {commanderTimingReady,recommendedCommanderStyle} from './public/commander-timing.js';
 import {COMMANDERS,COMMANDER_STATS,createCommanderProfile,commanderLevelCap} from './arena-commanders.js';
 import {battleRoster} from './battle-roster.js';
-import {heroBond,countBonds,bondSize} from './public/team-bonds.js';
+import {heroBond,countBonds,bondSize,MAX_BOND_COUNT} from './public/team-bonds.js';
 import {preferredLane} from './public/preparation-formation.js';
 
 const difficultyOf=value=>['easy','medium','hard'].includes(value)?value:'medium';
@@ -18,7 +18,7 @@ const roleFor=card=>heroFor(card)?.role||card.role||'fighter';
 const laneFor=card=>preferredLane({role:roleFor(card),laneModifiers:heroFor(card)?.laneModifiers||card.laneModifiers});
 // The hero that completes a bond (2nd, or 3rd for a strong bond) carries the
 // full bonus; deny it to the rival as well.
-const bondValue=(card,bot,human)=>{const id=heroBond(card.id);if(!id)return 0;const size=bondSize(id),own=countBonds(bot.team)[id]||0,rival=countBonds(human.team||[])[id]||0;return (own===size-1?2:own===1?.5:0)+(rival===size-1?1:0);};
+const bondValue=(card,bot,human)=>{const id=heroBond(card.id);if(!id)return 0;const size=bondSize(id),own=countBonds(bot.team)[id]||0,rival=countBonds(human.team||[])[id]||0;return (own===size-1?2:own===1?.5:own>=size&&own<MAX_BOND_COUNT?.6:0)+(rival===size-1?1:0);};
 const sample=(rng,count)=>Math.min(count-1,Math.max(0,Math.floor(rng()*count)));
 
 export const BOT_COMMANDER_LEVELS=Object.freeze({easy:15,medium:25,hard:40});

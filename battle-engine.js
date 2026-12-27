@@ -40,7 +40,7 @@ export function fighterFromCard(card,position=0){
   const lane=card.lane==='front'||card.lane==='back'?card.lane:position>=2?'back':'front';
   const role=roles.includes(card.role)?card.role:(lane==='back'?'energy':'fighter');
   // Hero auction power is the baseline; positioning can change stats by at most 10%.
-  // Series stars: each star adds 8% to every base stat (none outside a series).
+  // Series stars: each star adds SERIES_STAR_BONUS (15%) to every base stat (none outside a series).
   const stars=clampStars(card.stars),starBoost=starMultiplier(stars);
   const base=stars?{attack:Math.round(power*starBoost),defense:Math.round(power*starBoost),maxHp:Math.round(power*2*starBoost),speed:Math.round(power*starBoost)}:{attack:power,defense:power,maxHp:power*2,speed:power};
   return {id:String(card.id||card.name),name:String(card.name||'Hero'),power,...(stars?{stars}:{}),role,lane,position,specialty:card.specialty||null,laneModifiers:card.laneModifiers||null,

@@ -4,7 +4,7 @@ import {battleRoster,battleCard,simulateRosterBattle} from '../battle-roster.js'
 import {prepareLiveArenaTeams} from '../commander-live-team-preparation.js';
 import {calculateHeroRawDamage} from '../battle-damage-formula.js';
 import {chooseBotBid} from '../bot-strategy.js';
-import {TEAM_BONDS,BOND_IDS,heroBond,activeBonds,countBonds,applyTeamBonds,bondText,bondChipsMarkup,bondOfferMarkup,bondSize,bondHeroNames,bondMatrixMarkup,bondInfoButtonMarkup,auctionBondTrackerMarkup,heroBondBadgeMarkup,bondChanges,bondChangeNotice,bondNews} from '../public/team-bonds.js';
+import {bondRate,bondExtra,bondCountLabel,bondLadderText,bondTextAt,TEAM_BONDS,BOND_IDS,heroBond,activeBonds,countBonds,applyTeamBonds,bondText,bondChipsMarkup,bondOfferMarkup,bondSize,bondHeroNames,bondMatrixMarkup,bondInfoButtonMarkup,auctionBondTrackerMarkup,heroBondBadgeMarkup,bondChanges,bondChangeNotice,bondNews} from '../public/team-bonds.js';
 const unit=(id,extra={})=>({id,role:'fighter',attack:100,defense:100,speed:100,maxHp:200,hp:200,shield:0,...extra});
 const of=(bond,n)=>battleRoster.filter(h=>heroBond(h.id)===bond).slice(0,n).map(h=>h.id);
 const team=(bond,n)=>[...of(bond,n),...Array.from({length:5-n},(_,i)=>'none-'+i)].map(id=>unit(id));
@@ -12,14 +12,14 @@ const plain=()=>Array.from({length:5},(_,i)=>unit('foe-'+i));
 
 test('every hero belongs to exactly one lineage and every lineage can be completed',()=>{
  for(const hero of battleRoster)assert.ok(BOND_IDS.includes(heroBond(hero.id)),hero.name);
- for(const id of BOND_IDS){const n=battleRoster.filter(h=>heroBond(h.id)===id).length;assert.ok(n>=5&&n<=9,id+n);assert.ok(TEAM_BONDS[id].rates[1]>TEAM_BONDS[id].rates[0]);}
+ for(const id of BOND_IDS){const n=battleRoster.filter(h=>heroBond(h.id)===id).length;assert.ok(n>=5&&n<=9,id+n);assert.equal(TEAM_BONDS[id].rates.length,4);for(let i=1;i<4;i++)assert.ok(TEAM_BONDS[id].rates[i]>TEAM_BONDS[id].rates[i-1],id+i);}
 });
 test('normal bonds are complete with two heroes; strong bonds start at two and complete at three',()=>{
  assert.deepEqual(BOND_IDS.filter(id=>bondSize(id)===3),['sky','wild','steel']);
  assert.deepEqual(BOND_IDS.filter(id=>bondSize(id)===2),['frost','ember','light','shadow']);
  for(const id of BOND_IDS){
   const steps=bondSize(id)===3?[[1,0],[2,1],[3,2],[4,2],[5,2]]:[[1,0],[2,2],[3,2],[4,2],[5,2]];
-  for(const [n,tier] of steps){const bond=activeBonds(team(id,n))[0];assert.equal(bond?.tier??0,tier,id+n);if(bond)assert.equal(bond.rate,TEAM_BONDS[id].rates[tier-1],id+n);}
+  for(const [n,tier] of steps){const bond=activeBonds(team(id,n))[0];assert.equal(bond?.tier??0,tier,id+n);if(bond)assert.equal(bond.rate,TEAM_BONDS[id].rates[n-2],id+n);}
  }
 });
 test('five heroes can hold two complete normal bonds at once',()=>{
@@ -32,11 +32,11 @@ test('each completed bond changes exactly its advertised stat, on the right side
   const teams=applyTeamBonds([team(id,3),plain()]);
   sides.forEach((change,side)=>teams[side].forEach(u=>{for(const key of ['attack','defense','speed','maxHp','hp','shield'])assert.equal(u[key],Math.round(unit('x')[key]*(change[key]||1)),id+' '+key);}));
  }
- const [shadow]=applyTeamBonds([team('shadow',3),plain()]);assert.deepEqual(shadow.map(u=>u.attack),[106,106,106,100,100]);assert.deepEqual(shadow.map(u=>u.speed),[106,106,106,100,100]);
+ const [shadow]=applyTeamBonds([team('shadow',3),plain()]);assert.deepEqual(shadow.map(u=>u.attack),[108,108,108,100,100]);assert.deepEqual(shadow.map(u=>u.speed),[108,108,108,100,100]);
  const [wild]=applyTeamBonds([team('wild',3),plain()]);assert.ok(wild.every(u=>u.shield===Math.round(200*rate('wild'))));
 });
 test('a normal bond applies its full bonus with only two heroes',()=>{
- const [ember]=applyTeamBonds([team('ember',2),plain()]);assert.ok(ember.every(u=>u.attack===Math.round(100*(1+TEAM_BONDS.ember.rates[1]))));
+ const [ember]=applyTeamBonds([team('ember',2),plain()]);assert.ok(ember.every(u=>u.attack===Math.round(100*(1+TEAM_BONDS.ember.rates[0]))));
  const [shadow]=applyTeamBonds([team('shadow',2),plain()]);assert.deepEqual(shadow.map(u=>u.attack),[106,106,100,100,100]);
  const [steel]=applyTeamBonds([team('steel',2),plain()]);assert.ok(steel.every(u=>u.defense===Math.round(100*(1+TEAM_BONDS.steel.rates[0]))));
 });
@@ -89,11 +89,11 @@ test('the auction row shows every started bond with its count and fills in as it
  assert.match(html,/^<button type="button" class="auction-bonds" data-bond-info/);
  assert.deepEqual([...html.matchAll(/data-bond="(\w+)" data-tier="(\d)"/g)].map(m=>m[1]+m[2]),['ember2','sky1','frost0'],'complete first, then strong bonds with the small bonus, then started ones');
  assert.match(html,/class="auction-bond is-new" data-bond="ember"/);assert.equal((html.match(/is-new/g)||[]).length,1);
- assert.match(html,/<b>2\/2<\/b>.*<b>2\/3<\/b>.*<b>1\/2<\/b>/s);
- assert.match(html,/Kor 2\/2: tamamlandı \(Takım saldırısı \+%10\)/,'the label carries the commander boost');
+ assert.match(html,/<b>%10<\/b>.*<b>2\/3<\/b>.*<b>1\/2<\/b>/s,'a working bond shows its bonus');
+ assert.match(html,/Kor 2\/2: tamamlandı \(Takım saldırısı \+%10, sonraki kahramanla %13,8\)/,'the label carries the commander boost');
  assert.match(html,/Gök 2\/3: küçük bonus, tam bonus için 1 kahraman daha \(Rakip savunması −%4\)/);
  assert.match(html,/Buz 1\/2: 1 kahraman daha gerekli/);
- assert.match(auctionBondTrackerMarkup([s1,s2,s3],{language:'en'}),/Sky 3\/3: complete \(Enemy defense −16%\)/);
+ assert.match(auctionBondTrackerMarkup([s1,s2,s3],{language:'en'}),/Sky 3\/3: complete \(Enemy defense −16%, next hero: 21%\)/);
  assert.match(heroBondBadgeMarkup(e1,[e1]),/class="side-hero-bond" data-tier="0"[^>]*>🔥</);
  assert.match(heroBondBadgeMarkup(e1,[e1,e2]),/data-tier="2"/);assert.equal(heroBondBadgeMarkup({name:'Bilinmeyen'}),'');
 });
@@ -114,4 +114,28 @@ test('a won card reports only the bonds that grew, and announces only bonds that
  assert.deepEqual(news.messages,['Rakip ⚡ Gök bağını tamamladı: Rakip savunması −%16','🔥 Kor bağı tamamlandı! Takım saldırısı +%10']);
  for(const [before,after] of [[null,room([e1,e2],[])],[room([e1],[]),room([e1,e2],[],{matchKey:'A:2'})],[room([e1],[]),room([e1,e2],[],{phase:'calculation'})]])
   assert.deepEqual(bondNews(before,after).messages,[],'nothing is announced across matches, phases or a fresh load');
+});
+
+test('every extra hero of a lineage makes its bond stronger, up to five',()=>{
+ for(const id of BOND_IDS){
+  let last=0;
+  for(let n=2;n<=5;n++){const rate=bondRate(id,n);assert.ok(rate>last,id+n);last=rate;}
+  assert.equal(bondRate(id,1),0);assert.equal(bondRate(id,6),bondRate(id,5),'a sixth hero adds nothing');
+ }
+ const at=n=>applyTeamBonds([team('ember',n),plain()])[0][0].attack;
+ assert.deepEqual([2,3,4,5].map(at),[108,111,114,117]);
+ const sky=n=>applyTeamBonds([team('sky',n),plain()])[1][0].defense;
+ assert.deepEqual([2,3,4,5].map(sky),[96,84,79,74]);
+ assert.equal(bondExtra('ember',4),2);assert.equal(bondExtra('sky',3),0);
+ assert.equal(bondCountLabel('ember',1),'1/2');assert.equal(bondCountLabel('ember',3),'%11');assert.equal(bondCountLabel('steel',4,'en'),'21%');
+ assert.equal(bondLadderText('frost'),'2: %8 · 3: %11 · 4: %14 · 5: %17');
+ assert.match(bondLadderText('wild',{count:3,markup:true}),/<b>3: %13<\/b>/);
+ assert.match(bondTextAt('light',4),/\+%19/);
+ const [e1,e2,e3]=battleRoster.filter(h=>heroBond(h.id)==='ember').map(h=>({name:h.name}));
+ assert.equal(bondChangeNotice(bondChanges([e1,e2],[e1,e2,e3])[0]),'🔥 Kor bağı 3 kahramanla güçlendi: Takım saldırısı +%11');
+ assert.equal(bondChangeNotice(bondChanges([e1,e2],[e1,e2,e3])[0],{own:false}),'','the rival’s growth stays quiet');
+ assert.match(bondOfferMarkup(e3,[e1,e2],[]),/Bağını güçlendirir: %11/);
+ assert.match(auctionBondTrackerMarkup([e1,e2,e3]),/Kor 3 kahraman: güçlendi \(Takım saldırısı \+%11, sonraki kahramanla %14\)/);
+ assert.match(bondMatrixMarkup([e1,e2,e3]),/<b>3: %11<\/b>/);
+ const live=applyTeamBonds([team('ember',4),plain()])[0];assert.deepEqual(live[0].teamBonds,[{id:'ember',tier:2,count:4}]);
 });

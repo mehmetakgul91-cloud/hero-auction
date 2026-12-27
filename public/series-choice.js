@@ -1,7 +1,7 @@
 // Between-battle choice of a best-of-N series: replace one hero with an offer,
 // or give one hero a star. The server owns offers, timers and results.
 import {SERIES_MAX_STARS,SERIES_STAR_BONUS} from './series-rules.js';
-import {TEAM_BONDS,BOND_IDS,bondName,heroBond,countBonds,bondTier} from './team-bonds.js';
+import {TEAM_BONDS,BOND_IDS,MAX_BOND_COUNT,bondName,heroBond,countBonds,bondTier,bondCountLabel,bondPercent} from './team-bonds.js';
 
 export const battleRoundOf=key=>{const match=/:r(\d{1,2})$/.exec(String(key||''));return match?Number(match[1]):1;};
 export const seriesMatchKeyOf=key=>String(key||'').replace(/:r\d{1,2}$/,'');
@@ -17,6 +17,7 @@ export function seriesScoreText(series,seat,names,english=false){
 export function bondLabel(bond,english=false){
  if(!bond)return '';
  const info=TEAM_BONDS[bond.bond],name=bondName(bond.bond,english?'en':'tr');
+ if(bond.count>bond.size)return (info?.icon||'')+' '+name+(english?' grows to ':' güçlenir: ')+bondPercent(bond.bond,bond.count,english?'en':'tr');
  return (info?.icon||'')+' '+name+' '+bond.count+'/'+bond.size+(bond.completes?(english?' completes':' tamamlar'):'');
 }
 
@@ -33,8 +34,8 @@ export function teamBondList(team=[]){
 // How the team's bonds move when `offer` comes in and `outId` leaves.
 export function swapBondChanges(team=[],offer,outId){
  const before=countBonds(team),after=countBonds([...team.filter(hero=>hero.id!==outId),offer].filter(Boolean));
- // Heroes past a bond's size add nothing, so only counts up to the size matter.
- const shown=(id,n)=>Math.min(n||0,TEAM_BONDS[id].size);
+ // Each hero up to a whole team of five changes a bond's bonus.
+ const shown=(id,n)=>Math.min(n||0,MAX_BOND_COUNT);
  return BOND_IDS.filter(id=>shown(id,before[id])!==shown(id,after[id])).map(id=>{
   const from=before[id]||0,to=after[id]||0;
   return {id,from,to,size:TEAM_BONDS[id].size,tierFrom:bondTier(id,from),tierTo:bondTier(id,to)};
@@ -43,13 +44,16 @@ export function swapBondChanges(team=[],offer,outId){
 
 export function swapBondText(changes,english=false){
  if(!changes.length)return english?'Bonds stay the same':'Bağlar değişmez';
+ const lang=english?'en':'tr';
  return changes.map(({id,from,to,size,tierFrom,tierTo})=>{
-  const b=TEAM_BONDS[id],head=b.icon+' '+bondName(id,english?'en':'tr')+' '+to+'/'+size;
+  const b=TEAM_BONDS[id],name=b.icon+' '+bondName(id,lang),head=name+' '+to+'/'+size;
   if(to>from){
+   if(tierFrom===2)return name+(english?' stronger: ':' güçlenir: ')+bondPercent(id,to,lang);
    if(tierTo===2&&tierFrom<2)return head+(english?' complete':' tamamlanır');
    if(tierTo===1&&tierFrom===0)return head+(english?' small bonus':' küçük bonus');
    return head;
   }
+  if(tierTo===2)return name+(english?' weaker: ':' zayıflar: ')+bondPercent(id,to,lang);
   if(tierTo<tierFrom)return head+(tierTo===0?(english?', bonus lost':', bonus gider'):(english?', full bonus lost':', tam bonus gider'));
   return head;
  }).join(' · ');
@@ -112,7 +116,8 @@ export function mountSeriesChoice({root,code,token,completedKey,english=false,fe
   const id=seriesHeroBond(offer);
   if(!id)return offer.bond?bondLabel(offer.bond,english):pick('Bağı yok','No bond');
   const have=countBonds(team)[id]||0,size=TEAM_BONDS[id].size,next=Math.min(size,have+1),b=TEAM_BONDS[id],name=b.icon+' '+bondName(id,lang);
-  if(have>=size)return name+' '+have+'/'+size+pick(' · bağ zaten tamam',' · already complete');
+  if(have>=MAX_BOND_COUNT)return name+pick(' · bağ en güçlü halinde',' · bond already at its strongest');
+  if(have>=size)return name+pick(' güçlenir: ',' grows to ')+bondPercent(id,have+1,lang);
   return name+' '+next+'/'+size+(bondTier(id,next)>bondTier(id,have)?(next===size?pick(' tamamlar',' completes'):pick(' küçük bonus',' small bonus')):'');
  }
  function renderBonds(team){
@@ -121,7 +126,7 @@ export function mountSeriesChoice({root,code,token,completedKey,english=false,fe
   bonds.append(el('span',pick('Bağların','Your bonds'),'series-bonds-label'));
   for(const item of items){
    const b=TEAM_BONDS[item.id],chip=el('span',b.icon+' '+bondName(item.id,lang)+' ','series-bond');
-   chip.append(el('b',item.count+'/'+item.size));chip.setAttribute('data-bond',item.id);chip.setAttribute('data-tier',String(item.tier));paint(chip,b.color);
+   chip.append(el('b',bondCountLabel(item.id,item.count,lang)));chip.setAttribute('data-bond',item.id);chip.setAttribute('data-tier',String(item.tier));paint(chip,b.color);
    bonds.append(chip);
   }
  }
