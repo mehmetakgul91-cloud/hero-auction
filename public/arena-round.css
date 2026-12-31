@@ -1,0 +1,134 @@
+/* Cormorant Garamond (OFL, ./fonts/round-title-OFL.txt), reveal capitals only. */
+@font-face{font-family:Royal;src:url('./fonts/round-title.woff') format('woff');font-display:swap}
+html:has(#arena-victory-reveal[open]){overflow:hidden}
+#arena-victory-reveal::backdrop{background:#050a12}
+#arena-victory-reveal{
+ position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;
+ z-index:12000;margin:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);border:0;border-radius:0;
+ color:#ffefd4;background:linear-gradient(#0a1726d6,#020914f5),var(--round-ground) center/cover;overflow:hidden;
+ font:600 14px/1.25 system-ui,sans-serif;text-align:center;isolation:isolate;
+}
+#arena-victory-reveal *{box-sizing:border-box}
+#arena-victory-reveal[hidden],#arena-victory-reveal [hidden]{display:none!important}
+#arena-victory-reveal .round-scene.stage button{font:inherit;color:inherit;padding:0;min-height:0;margin:0;min-width:0;background:transparent;border:0;box-shadow:none;touch-action:manipulation;opacity:1;text-shadow:none;cursor:pointer}
+#arena-victory-reveal .round-scene.stage button:disabled{cursor:default}
+#arena-victory-reveal .round-scene.stage button:focus-visible{outline:2px solid #fff3ac;outline-offset:-3px;filter:brightness(1.2)}
+#arena-victory-reveal .round-scene.stage button:not(:disabled):hover{filter:brightness(1.14)}
+#arena-victory-reveal .round-scene.stage :is(h2,h3,p,small){color:inherit;margin:0;line-height:1.2;text-shadow:none}
+.round-scene{position:relative;height:100%;width:min(100%,68vh,650px);margin:auto;container-type:size;isolation:isolate}
+.round-scene canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#arena-victory-reveal .round-scene.stage .round-skip{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);min-height:44px;min-width:124px;border:1px solid #cda55880;border-radius:12px;color:#ffe2ab;background:#081423b8}
+#arena-victory-reveal[data-phase="reveal"] .series-choice-holder{visibility:hidden;pointer-events:none}
+.round-scene .series-choice{position:absolute;inset:0;display:grid;grid-template-rows:12% 5% 24% minmax(0,1fr);font-size:clamp(12px,min(3.5cqw,1.95cqh),18px);background:linear-gradient(#06111ef5,#08142166 14%,transparent 30%,#081325dd 42%,#06101a)}
+.series-head{display:grid;align-items:center;grid-template-columns:20% 60% 20%;justify-items:center;z-index:4}
+#arena-victory-reveal .round-scene.stage .round-info{height:42px;min-width:44px;color:#ffe2ab;font-size:.87em;text-decoration:underline;text-underline-offset:4px}
+.round-scene .series-score{display:flex;gap:6%;align-items:center;justify-content:center;padding:1em .2em .24em;position:relative;width:100%;max-width:285px;background:linear-gradient(100deg,#133353,#0a1528,#220f1a);border:1px solid #ad915a;border-radius:20px;line-height:1;letter-spacing:.04em}
+.series-score>small{position:absolute;top:.45em;font-size:.75em;letter-spacing:.12em}
+.series-score>b{font:bold 1.75em Georgia,serif}
+.series-score>span{font-size:.86em;font-weight:800}
+.series-score>:is(span:first-of-type,b:first-of-type){color:#7edfff}
+.series-score>:is(span:nth-of-type(2),b:nth-of-type(2)){color:#ffa29d}
+.series-score>i{color:#f6d590}
+.series-score-text,.series-hero-detail{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.series-time-left{display:grid;place-items:center;border:2px solid #f1d493;border-radius:50%;aspect-ratio:1;width:min(11cqw,6cqh);background:#071828;color:white;font:800 1.15em system-ui;font-variant-numeric:tabular-nums}
+#arena-victory-reveal .round-scene.stage .series-title{font:bold 1.13em Georgia,serif;letter-spacing:.09em;text-shadow:0 2px 4px #000}
+.series-title:after,.series-drawer:before{content:"◈";display:block;text-align:center;background:linear-gradient(90deg,transparent,#d9ae5b 42%,transparent 48% 52%,#d9ae5b 58%,transparent) center/100% 1px no-repeat;width:62%;margin:.15em auto 0;color:#e9c477;font-size:.75em}
+.series-field{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:0 1.1%;gap:0}
+#arena-victory-reveal .round-scene.stage .series-field button{position:relative;display:grid;grid-template-rows:minmax(0,1fr) 2.45em 1.6em;justify-items:center;align-items:center;font-size:clamp(10px,2.92cqw,15px);line-height:1.12;border-radius:8px;white-space:normal;overflow-wrap:anywhere;text-shadow:0 2px 3px #000}
+.series-field strong{align-self:start;padding:0 1px}
+.series-field [data-rarity]{align-self:start}
+.series-sprite{position:relative;align-self:end;width:128%;max-width:16cqh;aspect-ratio:1;background:no-repeat left top/300% 200%;filter:drop-shadow(0 6px 4px #030710);transform-origin:bottom;transition:transform .22s,filter .22s;pointer-events:none}
+.series-sprite img{height:90%;width:66%;object-fit:cover}
+.series-field button:nth-child(n+4) .series-sprite{scale:-1 1}
+.series-field button:before{content:"";position:absolute;bottom:4.1em;border:1px solid #deb8648f;border-radius:50%;width:98%;height:14%;box-shadow:0 0 14px #e0b46566,inset 0 0 8px #e0b46544}
+.series-field [aria-pressed=true]{z-index:1}
+.series-field [aria-pressed=true] .series-sprite{filter:drop-shadow(0 0 10px #ffc568);transform:scale(1.11)}
+.series-field [aria-pressed=true]:before{border-color:#ffeab3;box-shadow:0 0 15px #f2b44a}
+.series-field [aria-pressed=true] strong{color:#ffe690}
+.series-field[data-selecting=true] [aria-pressed=false] .series-sprite,.series-field .series-hero:disabled:not([aria-pressed=true]) .series-sprite{filter:brightness(.68)}
+.series-mark{position:absolute;bottom:min(calc(15cqh + 3.8em),calc(100% - 1.1em));z-index:1;color:#ffe288;font-size:1.35em;text-shadow:0 1px 3px #150e05,0 0 6px #9c6b19}
+.round-scene [data-rarity]{font-weight:750;font-size:.93em;color:#c2ced6}
+.round-scene [data-rarity=legendary],.round-scene .series-back{color:#ffda84}
+.round-scene [data-rarity=rare]{color:#8be4ff}
+.round-scene [data-rarity=advanced]{color:#88efc4}
+.round-scene .series-drawer{--edge:polygon(0 16px,16px 0,calc(100% - 16px) 0,100% 16px,100% 100%,0 100%);display:flex;flex-direction:column;position:relative;min-height:0;isolation:isolate;background:linear-gradient(#dfb359,#745732 58%,#0a1420);clip-path:var(--edge);margin:0 1.4%;padding:3.7cqh 3cqw 2cqh;gap:1cqh}
+.series-drawer:after{content:"";position:absolute;inset:1px;z-index:-1;background:linear-gradient(168deg,#19293b,#0a1624 45%,#050e17);clip-path:var(--edge)}
+.series-drawer:before{position:absolute;top:0;left:5%;width:90%;font-size:1.21em;line-height:1;margin:0}
+.series-tabs{display:grid;grid-template-columns:1fr 1fr;gap:2%;height:clamp(38px,6cqh,56px);flex:none}
+#arena-victory-reveal .round-scene.stage .series-tab,#arena-victory-reveal .round-scene.stage .series-confirm{display:flex;align-items:center;justify-content:center;gap:.6em;background:linear-gradient(#162332,#101d2c);color:#a7b7c8;border:1px solid #405069;border-radius:9px;font-size:1.08em;font-weight:750}
+.series-tab span{font-size:1.5em;color:#92a3b3}
+#arena-victory-reveal .round-scene.stage .series-tab[aria-checked=true]{background:linear-gradient(#784b25,#302015);border-color:#ffdf8b;color:#fff1d1;box-shadow:inset 0 1px 2px #fff5b859}
+.series-tab[aria-checked=true] span{color:#ffd688}
+#arena-victory-reveal .round-scene.stage .series-confirm{flex:none;min-height:clamp(40px,6.7cqh,58px);font-size:1.13em}
+#arena-victory-reveal .round-scene.stage .series-confirm:not(:disabled){border:2px solid #fce5ad;box-shadow:inset 0 0 0 2px #925921;justify-content:space-between;padding-inline:5%}
+.series-confirm:not(:disabled):before,.series-confirm:not(:disabled):after{content:"♦";font-size:.8em;color:#99581b}
+.series-list{flex:1;min-height:0;display:flex;flex-direction:column;align-items:stretch;justify-content:safe center;gap:1cqh;overflow:auto;overscroll-behavior:contain;padding:0 .4em}
+#arena-victory-reveal .round-scene.stage .series-list h3{font:bold 1.48em Georgia,serif;color:#fff0d2}
+#arena-victory-reveal .round-scene.stage .series-list p,#arena-victory-reveal .round-scene.stage .series-status{font-size:.95em;color:#cad3df}
+.series-status:empty{display:none}
+.series-offers,.series-compare{display:flex;align-items:stretch;justify-content:center;gap:2.6%;height:23cqh;min-height:13cqh}
+#arena-victory-reveal .round-scene.stage .series-offers button,.series-compare>div{display:flex;flex-direction:column;gap:.26em;align-items:center;min-width:0;flex:1;overflow:hidden;padding:.23em .23em .5em;background:#0a1625;border-radius:10px;border:1px solid #495c71;color:#fff;font-size:clamp(10px,2.88cqw,15px);line-height:1.15;white-space:normal;overflow-wrap:anywhere}
+.series-offers img,.series-compare img{display:block;width:100%;flex:1;min-height:0;object-fit:cover;object-position:center 23%;border-radius:7px}
+.series-offers:has(>:nth-child(4)){gap:1%}
+#arena-victory-reveal .round-scene.stage .offer-bond{color:#bdc9d5;font-size:.86em}
+.series-compare{gap:2%;height:25cqh}
+.series-compare>b{align-self:center;font-size:1.5em;color:#fbd58a}
+.series-compare>div{max-width:40%;font-size:1em}
+.series-compare .series-out{border-color:#81cfef}
+.series-compare .series-picked-main{border-color:#f6c15e}
+.series-compare small{order:-1;font-weight:800;letter-spacing:.1em;text-transform:uppercase;font-size:.78em}
+.series-compare .series-out:has(>strong:first-of-type:nth-child(2)){justify-content:space-around;font-size:1.4em}
+#arena-victory-reveal .round-scene.stage .series-back{font-size:.95em;color:#fdd78f;min-height:28px}
+#arena-victory-reveal .round-scene.stage .change-bonds{color:#8ef2ce}
+.star-card{display:flex;align-items:center;text-align:left;gap:.8em;min-height:0;height:13cqh;padding:.35em;border-radius:10px;border:1px solid #90622e;background:linear-gradient(125deg,#232d49,#0e182c)}
+.star-card img{object-fit:cover;object-position:50% 22%;width:25%;height:100%;border-radius:6px}
+.star-card div{display:grid;gap:.35em;flex:1}
+.star-card strong{font:bold 1.37em Georgia,serif}
+.round-star{display:block;font-size:min(12cqh,23cqw);line-height:1.15;background:linear-gradient(#ffffd7 18%,#eca949 53%,#ffecae 86%);background-clip:text;color:transparent;filter:drop-shadow(0 0 14px #dda94a9c)}
+.star-card .round-star{font-size:2.15em}
+.star-stats{display:grid;grid-template-columns:1.3fr 1fr .65fr 1fr;align-items:center;text-align:left;margin:0 4%;color:#d7e3ed;font-size:1.04em}
+.star-stats>*{padding:.55em 0;border-bottom:1px solid #fff2}
+.star-stats strong,.round-scene .series-bond[data-tier="2"]{color:#89f2cc}
+#arena-victory-reveal .round-scene.stage .star-note{color:#ffda84}
+.round-report{position:absolute;inset:12% 1% 1%;border-radius:12px;background:#0b1626;color:white;overflow:auto;padding:14px;border:1px solid #ccaa62;z-index:3}
+.round-report .battle-stat-head,.round-report .battle-hero-stat-row{display:grid;grid-template-columns:35% repeat(4,1fr);font-size:.85em;padding:7px 0}
+.round-report .battle-stat-identity{display:block}
+.round-report .summary-hero-portrait{display:none}
+.round-report .series-bonds{display:flex;gap:.5em;flex-wrap:wrap;justify-content:center}
+.round-report .series-bond{color:#bfd1df}
+.round-scene .series-final-countdown{position:absolute;top:.3%;left:50%;transform:translateX(-50%);background:#6d1928;color:white;border:2px solid #ffa17c;border-radius:14px;pointer-events:none;display:flex;align-items:center;padding:.4em 1em;gap:1em;z-index:5}
+.series-final-countdown strong{font-size:2.5em;line-height:1}
+#arena-victory-reveal[data-phase=choice][data-instant=false] .series-drawer{animation:round-up .6s cubic-bezier(.22,.78,.22,1) both}
+#arena-victory-reveal[data-phase=choice][data-instant=false] :is(.series-head,.series-field,.series-title){animation:round-fade .27s .39s both}
+@keyframes round-up{from{transform:translateY(100%)}}
+@keyframes round-fade{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){#arena-victory-reveal *{transition:none!important;animation:none!important}}
+@media(max-height:600px){
+ .series-list{gap:.56cqh}.star-stats>*{padding:.35em 0}.series-offers,.series-compare{height:21cqh}
+}
+@media(orientation:landscape) and (max-height:600px){
+ .round-scene{width:100%;max-width:1000px}
+ #arena-victory-reveal[data-phase=reveal] .round-scene{width:58dvh}
+ .round-scene .series-choice{grid-template-rows:24% 12% 64%;grid-template-columns:48% 52%}
+ .round-scene .series-drawer{grid-area:1/2/4/3;padding:6cqh 2cqw 2cqh}
+ .round-scene .series-field button,.round-scene .series-offers button{font-size:11px!important}
+ .series-sprite{max-width:25cqh}.series-time-left{width:10cqh}
+ .series-compare,.series-offers{height:40cqh}.star-card{height:20cqh}.round-report{inset:24% 52% 0 0}
+ .series-final-countdown{left:24%!important}
+}
+
+#arena-victory-reveal .round-report .battle-hero-stats-team{background:#0e1b2b;color:white;border-color:#a8884d}
+#arena-victory-reveal .round-report :is(.battle-hero-stats-team h3,.battle-hero-stat-row strong,.battle-hero-stat-row>span,.battle-stat-head){color:#f9eac9}
+#arena-victory-reveal .round-report :is(.battle-hero-stat-row,.battle-stat-head){border-color:#34465c}
+/* theme.css styles every button on hover and forces .primary colours. */
+#arena-victory-reveal .round-scene .series-choice .series-field button{background:transparent!important;color:#fff4df!important}
+#arena-victory-reveal .round-scene .series-choice .series-field [aria-pressed=true]{background:radial-gradient(ellipse at 50% 55%,#eba44444,transparent 72%)!important}
+#arena-victory-reveal .round-scene .series-choice .series-confirm.primary:disabled{background:#172534!important;color:#adbdce!important;border-color:#536375!important}
+#arena-victory-reveal .round-scene .series-choice .series-confirm.primary:not(:disabled){background:linear-gradient(#ffefb6,#f6cf7d 42%,#d29639)!important;color:#261708!important;border-color:#fff0ba!important}
+#arena-victory-reveal .round-scene .series-choice .star-note{color:#ffda84}
+#arena-victory-reveal .round-scene .series-choice .series-back:hover{background:transparent}
+
+#arena-victory-reveal .round-report .round-leave{padding:8px 18px;color:#ffb5a5;border:1px solid #b48c71;margin:10px}
+#arena-victory-reveal .round-report .series-bonds{margin:0 0 12px}
+#arena-victory-reveal .round-scene.stage .series-list .round-star{flex-shrink:0}
+#arena-victory-reveal .series-field button{overflow:visible}

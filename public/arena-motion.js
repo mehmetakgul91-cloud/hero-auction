@@ -33,7 +33,7 @@ export function createArenaFinale({arena,setTimer=setTimeout,clearTimer=clearTim
    }
    onVictory();
   },blow?FINALE_BLOW_MS-150:100));
-  timers.push(setTimer(()=>{const finished=done;done=null;finished?.();},blow?FINALE_TOTAL_MS:1900));
+  timers.push(setTimer(()=>{const finished=done;done=null;finished?.();},victory?(blow?FINALE_TOTAL_MS:1900):(blow?FINALE_BLOW_MS:100)));
   return true;
  }
  return {play,clear};

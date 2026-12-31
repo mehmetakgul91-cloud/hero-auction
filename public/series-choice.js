@@ -1,7 +1,8 @@
 // Between-battle choice of a best-of-N series: replace one hero with an offer,
 // or give one hero a star. The server owns offers, timers and results.
-import {heroRarity,heroRarityLabel} from './hero-rarity.js';
-import {SERIES_MAX_STARS,SERIES_STAR_BONUS} from './series-rules.js';
+import {heroSpriteProfile} from "./hero-melee-sprites.js";
+import {heroPortraitSource,heroRarity,heroRarityLabel} from './hero-rarity.js';
+import {starMultiplier,clampStars,SERIES_CHOICE_MS,SERIES_MAX_STARS,SERIES_STAR_BONUS} from './series-rules.js';
 import {TEAM_BONDS,BOND_IDS,MAX_BOND_COUNT,bondName,heroBond,countBonds,bondTier,bondCountLabel,bondPercent} from './team-bonds.js';
 
 export const battleRoundOf=key=>{const match=/:r(\d{1,2})$/.exec(String(key||''));return match?Number(match[1]):1;};
@@ -60,69 +61,20 @@ export function swapBondText(changes,english=false){
  }).join(' · ');
 }
 
-export function mountSeriesChoice({root,code,token,completedKey,english=false,fetcher=fetch,navigate,onDone,now=()=>Date.now(),setTimer=setTimeout,clearTimer=clearTimeout}){
+
+// Same base (pre-formation, pre-bonds) as fighterFromCard. Compare both
+// tiers against power, never add 20% to already-boosted combat values.
+export function starComparison(hero){
+ const power=Number(hero.power),tier=clampStars(hero.stars);
+ if(!Number.isFinite(power)||power<=0||tier>=SERIES_MAX_STARS)return null;
+ const at=n=>[2,1,1].map(factor=>Math.round(power*factor*starMultiplier(n)));
+ return {before:at(tier),after:at(tier+1)};
+}
+
+export function mountSeriesChoice({root,code,token,completedKey,scene=null,play=()=>{},onLeave,english=false,fetcher=fetch,navigate,onDone,now=()=>Date.now(),setTimer=setTimeout,clearTimer=clearTimeout}){
  const doc=root.ownerDocument,pick=(tr,en)=>english?en:tr,lang=english?'en':'tr';
  const el=(tag,text,cls)=>{const node=doc.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;};
  const completedRound=battleRoundOf(completedKey),bonus=Math.round(SERIES_STAR_BONUS*100);
- const panel=el('section',undefined,'series-choice');panel.setAttribute('aria-labelledby','series-choice-title');
- const head=el('div',undefined,'series-head');
- const caption=el('small','','series-caption');
- const score=el('div','','series-score');score.setAttribute('role','status');
- const timer=el('div',undefined,'series-timer'),bar=el('span'),timeLeft=el('small','','series-time-left');timer.append(bar);timer.hidden=true;timeLeft.hidden=true;
- head.append(caption,score,timeLeft,timer);
- const title=el('h2','','series-title');title.id='series-choice-title';
- const finalCountdown=el('div',undefined,'series-final-countdown');
- finalCountdown.setAttribute('role','timer');finalCountdown.setAttribute('aria-live','off');finalCountdown.hidden=true;
- const finalCountdownLabel=el('small',pick('Son saniyeler','Final seconds')),finalCountdownNumber=el('strong','');
- finalCountdown.append(finalCountdownLabel,finalCountdownNumber);
- // Two large choices instead of tabs: what each one does is written on it.
- const tabs=el('div',undefined,'series-tabs');tabs.setAttribute('role','radiogroup');tabs.setAttribute('aria-labelledby','series-choice-title');
- const modeCard=(id,icon,name,text)=>{const card=el('button',undefined,'series-tab');card.type='button';card.setAttribute('role','radio');card.setAttribute('data-mode',id);card.append(el('span',icon,'series-tab-icon'),el('strong',name),el('small',text));tabs.append(card);return card;};
- const replaceTab=modeCard('replace','⇄',pick('Değiştir','Replace'),pick('Yeni bir kahraman al','Bring in a new hero'));
- const strengthenTab=modeCard('strengthen','★',pick('Güçlendir','Strengthen'),pick('Yıldız ver, değerler +%'+bonus,'Give a star, stats +'+bonus+'%'));
- const bonds=el('div',undefined,'series-bonds');bonds.hidden=true;
- const steps=el('ol',undefined,'series-steps');steps.hidden=true;
- const picked=el('div',undefined,'series-picked');picked.hidden=true;
- const hint=el('p','','series-hint');
- const list=el('div',undefined,'series-list');
- const summary=el('p','','series-summary');summary.hidden=true;
- const confirm=el('button',pick('Seçimi onayla','Confirm choice'),'primary series-confirm');confirm.type='button';
- const status=el('p','','series-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
- panel.append(finalCountdown,head,title,tabs,bonds,steps,picked,hint,list,summary,confirm,status);
- root.append(panel);
- let data=null,mode=null,offerId=null,outId=null,heroId=null,busy=false,disposed=false,pollTimer=null,tickTimer=null,finished=false;
-
- function names(){return data?.names||[];}
- function selectMode(next){mode=next;offerId=null;outId=null;heroId=null;render();}
- replaceTab.onclick=()=>selectMode('replace');strengthenTab.onclick=()=>selectMode('strengthen');
- const roleOf=hero=>roleNames[lang][hero.role]||hero.role||'';
- function rarityChip(hero){
-  const rarity=heroRarity(hero),chip=el('span',heroRarityLabel(rarity,lang),'series-rarity');
-  chip.setAttribute('data-rarity',rarity);
-  return chip;
- }
-
- function heroRow(hero,{selected,disabled,label,detail,team,tone}){
-  const row=el('button',undefined,'series-hero');row.type='button';row.disabled=!!disabled;row.setAttribute('aria-pressed',String(!!selected));
-  if(tone)row.setAttribute('data-tone',tone);
-  const mark=el('span',selected?'✓':'','series-hero-mark');mark.setAttribute('aria-hidden','true');
-  const main=el('span',undefined,'series-hero-main'),info=el('small',roleOf(hero)+(hero.stars!==undefined?' · '+stars(hero.stars):''));
-  info.append(rarityChip(hero));
-  const chip=bondChip(seriesHeroBond(hero),team||[hero]);if(chip)info.append(chip);
-  main.append(el('strong',hero.name),info);
-  if(detail)main.append(el('small',detail,'series-hero-detail'));
-  row.append(mark,main,el('span',label||'','series-hero-side'));
-  return row;
- }
- const paint=(node,color)=>{if(node.style.setProperty)node.style.setProperty('--bond',color);else node.style['--bond']=color;};
- // A coloured mark with the bond's icon and name; filled once the bond works.
- function bondChip(id,team){
-  if(!id||!TEAM_BONDS[id])return null;
-  const b=TEAM_BONDS[id],chip=el('span',b.icon+' '+bondName(id,lang),'series-bond');
-  chip.setAttribute('data-bond',id);chip.setAttribute('data-tier',String(bondTier(id,countBonds(team)[id]||0)));paint(chip,b.color);
-  return chip;
- }
- // What the offer does for the team's bonds if it replaces a hero outside them.
  function offerBondText(team,offer){
   const id=seriesHeroBond(offer);
   if(!id)return offer.bond?bondLabel(offer.bond,english):pick('Bağı yok','No bond');
@@ -131,134 +83,243 @@ export function mountSeriesChoice({root,code,token,completedKey,english=false,fe
   if(have>=size)return name+pick(' güçlenir: ',' grows to ')+bondPercent(id,have+1,lang);
   return name+' '+next+'/'+size+(bondTier(id,next)>bondTier(id,have)?(next===size?pick(' tamamlar',' completes'):pick(' küçük bonus',' small bonus')):'');
  }
- function renderBonds(team){
-  const items=teamBondList(team);bonds.replaceChildren();bonds.hidden=!items.length;
-  if(!items.length)return;
-  bonds.append(el('span',pick('Bağların','Your bonds'),'series-bonds-label'));
-  for(const item of items){
-   const b=TEAM_BONDS[item.id],chip=el('span',b.icon+' '+bondName(item.id,lang)+' ','series-bond');
-   chip.append(el('b',bondCountLabel(item.id,item.count,lang)));chip.setAttribute('data-bond',item.id);chip.setAttribute('data-tier',String(item.tier));paint(chip,b.color);
-   bonds.append(chip);
+ const btn=(name,cls,onclick)=>{const b=el('button',name,cls);b.type='button';b.onclick=onclick;return b;};
+ const panel=el('section',undefined,'series-choice');panel.setAttribute('aria-labelledby','series-choice-title');
+ const head=el('div',undefined,'series-head');
+ const score=el('div',undefined,'series-score'),timeLeft=el('span','','series-time-left');
+ const title=el('h2',pick('Savaş sonucu işleniyor…','Recording the battle…'),'series-title');title.id='series-choice-title';
+ const finalCountdown=el('div',undefined,'series-final-countdown');finalCountdown.hidden=true;
+ finalCountdown.setAttribute('role','timer');finalCountdown.setAttribute('aria-live','off');
+ finalCountdown.append(el('small',pick('Son saniyeler','Final seconds')),el('strong',''));
+ const field=el('div',undefined,'series-field'),drawer=el('div',undefined,'series-drawer');
+ const tabs=el('div',undefined,'series-tabs'),list=el('div',undefined,'series-list');
+ const confirm=btn('','primary series-confirm',submit),status=el('p','','series-status');
+ status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ const bonds=el('div',undefined,'series-bonds');
+ const info=btn(pick('Özet','Stats'),'round-info',()=>{report.hidden=!report.hidden;drawer.inert=field.inert=!report.hidden;info.textContent=report.hidden?pick('Özet','Stats'):pick('Kapat','Close');info.setAttribute('aria-expanded',String(!report.hidden));});
+ const report=el('section',undefined,'round-report');report.hidden=true;
+ report.append(bonds);
+ report.append(el('p',pick('Süre biterse yıldız alabilecek en güçlü kahramana otomatik yıldız verilir.','On timeout your strongest eligible hero receives a star.')));
+ if(onLeave)report.append(btn(pick('Maçtan ayrıl','Leave match'),'round-leave',onLeave));
+ const stats=doc.querySelector?.('#battle-summary .battle-hero-stats');
+ if(stats)report.append(stats.cloneNode(true));
+ head.append(info,score,timeLeft);
+ drawer.append(tabs,list,confirm,status);
+ panel.append(head,title,field,drawer,report,finalCountdown);
+ root.append(panel);
+ let data=null,mode=scene?'replace':null,offerId=null,outId=null,heroId=null,busy=false,disposed=false,pollTimer=null,tickTimer=null,finished=false;
+ let version=0,lastView='',acknowledged=null,departure=null;
+ const roleOf=hero=>roleNames[lang][hero.role]||hero.role||'';
+ const replaceTab=tab('replace','⇄',pick('Değiştir','Replace')),strengthenTab=tab('strengthen','★',pick('Güçlendir','Strengthen'));
+ function tab(id,icon,text){
+  const button=btn(undefined,'series-tab',()=>{
+   if(busy||data?.series.chosen)return;
+   mode=id;offerId=outId=heroId=null;render();play('cast');
+  });
+  button.setAttribute('data-mode',id);button.setAttribute('role','radio');
+  button.append(el('span',icon),el('strong',text));tabs.append(button);return button;
+ }
+ tabs.setAttribute('role','radiogroup');tabs.setAttribute('aria-label',pick('Bu tur ne yapacaksın?','Choose your action'));
+ function badge(hero,cls='series-rarity'){
+  const rarity=heroRarity(hero),chip=el('span',heroRarityLabel(rarity,lang),cls);
+  chip.setAttribute('data-rarity',rarity);
+  return chip;
+ }
+ function portrait(hero){
+  const img=el('img'),src=heroPortraitSource(hero);
+  img.alt='';if(src)img.src=src;else img.hidden=true;
+  return img;
+ }
+ function card(hero,cls,action){
+  const card=action?btn(undefined,cls,action):el('div',undefined,cls);
+  card.append(portrait(hero),el('strong',hero.name),badge(hero));return card;
+ }
+ function renderField(team,offer,chosen){
+  field.replaceChildren();bonds.replaceChildren(el('strong',pick('Bağların','Your bonds')));
+  for(const item of teamBondList(team)){
+   const b=TEAM_BONDS[item.id],chip=el('span',b.icon+' '+bondName(item.id,lang)+' '+bondCountLabel(item.id,item.count,lang),'series-bond');
+   chip.setAttribute('data-bond',item.id);chip.setAttribute('data-tier',String(item.tier));bonds.append(chip);
+  }
+  const picking=mode==='strengthen'||!!offer;
+  field.setAttribute('data-selecting',String(!!(heroId||outId)));
+  for(const [i,hero] of team.entries()){
+   const full=mode==='strengthen'&&hero.stars>=SERIES_MAX_STARS;
+   const selected=(heroId||outId)===hero.id;
+   const row=btn(undefined,picking?'series-hero':'series-member',()=>{
+    if(!picking||busy||chosen||full)return;
+    if(offer)outId=hero.id;else heroId=hero.id;
+    render();field.children[i]?.focus?.({preventScroll:true});play('light');
+   });
+   row.disabled=!picking||busy||!!chosen||full;
+   row.setAttribute('aria-pressed',String(selected));row.setAttribute('data-key',hero.id);
+   const sprite=el('span',undefined,'series-sprite'),src=heroSpriteProfile(hero)?.src;
+   if(src)sprite.style.backgroundImage='url("'+src+'")';else sprite.append(portrait(hero));
+   const count=clampStars(hero.stars)+(chosen?.heroId===hero.id?1:0);
+   const mark=el('span','★'.repeat(Math.min(count,SERIES_MAX_STARS))+(selected&&!chosen?' ✓':''),'series-mark');
+   row.append(sprite,mark,el('strong',hero.name),badge(hero,picking?'series-rarity':'member-rarity'));
+   const detail=offer?swapBondText(swapBondChanges(team,offer,hero.id),english):roleOf(hero)+(full?pick(' · En üst',' · Max'):'');
+   row.title=detail;row.append(el('small',detail,'series-hero-detail'));
+   field.append(row);
   }
  }
- function renderSteps(current){
-  steps.replaceChildren();steps.hidden=false;
-  [pick('Gelecek kahraman','Hero in'),pick('Çıkacak kahraman','Hero out')].forEach((text,index)=>{
-   const item=el('li',undefined,'series-step');item.setAttribute('data-state',index<current?'done':index===current?'current':'next');
-   item.append(el('span',index<current?'✓':String(index+1),'series-step-number'),el('span',text));steps.append(item);
-  });
+ function replace(team,offers,offer){
+  const out=team.find(hero=>hero.id===outId);
+  confirm.textContent=pick('Değişimi onayla','Confirm the swap');confirm.disabled=busy||!offer||!out;
+  if(!offer){
+   list.append(el('h3',pick('Takıma kimi alacaksın?','Who joins your team?')));
+   const cards=el('div',undefined,'series-offers');
+   for(const hero of offers){
+    const row=card(hero,'series-hero',()=>{if(busy)return;offerId=hero.id;render();field.children[0]?.focus?.({preventScroll:true});play('cast');});
+    row.disabled=busy;
+    row.append(el('small',offerBondText(team,hero),'offer-bond'));row.title=roleOf(hero);cards.append(row);
+   }
+   list.append(cards,el('p',offers.length?pick('Bir aday seç','Select an offer'):pick('Aday yok. Güçlendir’i seç.','No offers. Choose Strengthen.')));
+   return;
+  }
+  const grid=el('div',undefined,'series-compare');
+  const incoming=card(offer,'series-picked-main');
+  const caption=el('small',pick('Takıma girecek','Coming in'));
+  incoming.replaceChildren(incoming.children[0],caption,...Array.from(incoming.children).slice(1));
+  const departing=out?card(out,'series-out'):el('div',pick('Sahadan seç','Pick on field'),'series-out');
+  departing.replaceChildren(el('small',pick('Giden','Leaving')),...(out?Array.from(departing.children):[el('strong','?')]));
+  grid.append(departing,el('b','→'),incoming);
+  list.append(grid,el('p',out?pick(out.name+' çıkar, '+offer.name+' girer.',out.name+' leaves, '+offer.name+' joins.'):pick(offer.name+' kimin yerine geçsin?','Who does '+offer.name+' replace?')));
+  if(out)list.append(el('small',swapBondText(swapBondChanges(team,offer,out.id),english),'change-bonds'));
+  list.append(btn(pick('↶ Başkasını seç','↶ Pick another'),'series-back',()=>{if(!busy){offerId=outId=null;render();}}));
  }
- function renderPicked(offer,team){
-  picked.replaceChildren();picked.hidden=false;
-  const info=el('span',undefined,'series-picked-main');
-  info.append(el('small',pick('Takıma girecek','Coming in')),el('strong',offer.name));
-  const line=el('small',roleOf(offer));line.append(rarityChip(offer));const chip=bondChip(seriesHeroBond(offer),[...team,offer]);if(chip)line.append(chip);info.append(line);
-  const back=el('button',pick('Başkasını seç','Pick another'),'series-back');back.type='button';back.onclick=()=>{offerId=null;outId=null;render();};
-  picked.append(info,back);
+ function strengthen(team){
+  const hero=team.find(item=>item.id===heroId);
+  confirm.textContent=pick('Yıldızı ver','Give the star');confirm.disabled=busy||!hero;
+  if(!hero){
+   list.append(el('strong','★','round-star'),el('h3',pick('Yıldızı kime vereceksin?','Who gets a star?')),
+     el('p',pick('Sahadan bir kahraman seç. En fazla '+SERIES_MAX_STARS+' yıldız.','Pick a hero on the field. Max '+SERIES_MAX_STARS+' stars.')));
+   return;
+  }
+  const heroCard=el('div',undefined,'star-card'),name=el('div');
+  name.append(el('strong',hero.name),badge(hero,'member-rarity'),el('small',roleOf(hero)));
+  heroCard.append(portrait(hero),name,el('b','★'.repeat(clampStars(hero.stars)+1),'round-star'));
+  list.append(heroCard);
+  const comparison=starComparison(hero);
+  if(comparison){
+   const table=el('div',undefined,'star-stats');
+   [pick('Can','HP'),pick('Saldırı','Attack'),pick('Savunma','Defense')].forEach((label,i)=>{
+    table.append(el('span',label),el('b',String(comparison.before[i])),el('small','→'),el('strong',String(comparison.after[i])));
+   });
+   list.append(table);
+  }
+  list.append(el('p',pick('1 yıldız · Temel değerler +%'+bonus,'1 star · Base stats +'+bonus+'%'),'star-note'));
+  list.append(el('small',pick(hero.name+' '+stars((hero.stars||0)+1)+' olur',hero.name+' becomes '+stars((hero.stars||0)+1)),'series-hero-detail'));
  }
- function showSummary(text){summary.textContent=text||'';summary.hidden=!text;}
-
+ function saved(team,chosen,s){
+  const star=chosen.type==='strengthen',hero=star?team.find(h=>h.id===chosen.heroId):s.offers?.find(h=>h.id===chosen.offerId);
+  list.append(el('strong',star?'★':'⇄','round-star'),el('h3',hero?.name||pick('Seçimin kaydedildi','Choice saved')),
+    el('p',star?pick('1 yıldız kazandı','Gained a star'):pick('Takıma katılıyor','Joins your team'),'star-note'));
+  status.textContent=s.opponentChosen?pick('Sonraki savaş hazırlanıyor…','Preparing the next battle…'):pick('Rakibin seçimi bekleniyor…','Waiting for your opponent…');
+  if(acknowledged===chosen.heroId||acknowledged===chosen.offerId)return;
+  acknowledged=chosen.heroId||chosen.offerId;
+  if(!star||!scene||root.closest?.('[data-instant="true"]'))return;
+  const target=Array.from(field.children).find(b=>b.getAttribute('data-key')===hero?.id),from=list.children[0];
+  if(!target||!from.animate)return;
+  // Fly a copy above the drawer so its clipped corners cannot mask the star.
+  const a=from.getBoundingClientRect(),b=target.getBoundingClientRect(),bounds=panel.getBoundingClientRect();
+  const trail=from.cloneNode(true);
+  trail.setAttribute('aria-hidden','true');
+  Object.assign(trail.style,{position:'absolute',pointerEvents:'none',zIndex:'5',left:(a.x-bounds.x)+'px',top:(a.y-bounds.y)+'px',width:a.width+'px'});
+  panel.append(trail);
+  const dx=b.x+b.width/2-a.x-a.width/2,dy=b.y+8-a.y-a.height/2;
+  const flight=trail.animate([{transform:'translate(0,0)'},{transform:'translate('+dx+'px,'+dy+'px) scale(.27)',opacity:0}],{duration:620,easing:'ease-in-out'});
+  flight.onfinish=flight.oncancel=()=>trail.remove();
+ }
  function render(){
   if(disposed||!data)return;
-  const s=data.series,seat=data.seat;
-  caption.textContent=pick('SERİ','SERIES')+' · '+s.length+' '+pick('TUR','ROUNDS')+(s.phase==='choice'?' · '+pick(s.round+'. SAVAŞ ÖNCESİ','BEFORE BATTLE '+s.round):'');
-  score.textContent=seriesScoreText(s,seat,names(),english);
-  const chosen=s.chosen;
-  steps.hidden=true;picked.hidden=true;showSummary('');
-  if(s.phase==='choice'&&!chosen){
-   title.textContent=pick('Bu tur ne yapacaksın?','What will you do this round?');
-   tabs.hidden=false;confirm.hidden=false;list.replaceChildren();
-   for(const [tab,id] of [[replaceTab,'replace'],[strengthenTab,'strengthen']]){tab.setAttribute('aria-checked',String(mode===id));tab.setAttribute('aria-selected',String(mode===id));}
-   const team=data.teams[seat];
-   renderBonds(team);
-   if(!mode){
-    hint.textContent=pick('Seçmezsen süre bitince en güçlü kahramanın yıldız alır.','If you don’t choose, your strongest hero gets a star when time runs out.');
-    confirm.textContent=pick('Önce bir seçenek seç','Pick an option first');confirm.disabled=true;
-   }else if(mode==='strengthen'){
-    hint.textContent=pick('Yıldız verilecek kahramanı seç. En fazla '+SERIES_MAX_STARS+' yıldız.','Pick the hero to get a star. Up to '+SERIES_MAX_STARS+' stars.');
-    for(const hero of team){
-     const full=hero.stars>=SERIES_MAX_STARS,selected=heroId===hero.id;
-     const row=heroRow(hero,{selected,disabled:full,team,label:full?pick('En üst','Max'):selected?stars((hero.stars||0)+1):'+%'+bonus});
-     row.onclick=()=>{heroId=hero.id;render();};list.append(row);
-    }
-    const hero=team.find(item=>item.id===heroId);
-    showSummary(hero?pick(hero.name+' '+stars((hero.stars||0)+1)+' olur: tüm değerleri +%'+bonus+'.',hero.name+' becomes '+stars((hero.stars||0)+1)+': all stats +'+bonus+'%.'):'');
-    confirm.textContent=pick('Yıldızı ver','Give the star');confirm.disabled=busy||!heroId;
-   }else if(!offerId){
-    renderSteps(0);
-    hint.textContent=pick('Takıma kimi almak istersin?','Who do you want to bring in?');
-    for(const offer of s.offers||[]){const row=heroRow(offer,{selected:false,team:[...team,offer],label:pick('Seç','Pick'),detail:offerBondText(team,offer)});row.onclick=()=>{offerId=offer.id;render();};list.append(row);}
-    confirm.textContent=pick('Değişimi onayla','Confirm the swap');confirm.disabled=true;
-   }else{
-    const offer=(s.offers||[]).find(item=>item.id===offerId)||{name:''};
-    renderSteps(1);renderPicked(offer,team);
-    hint.textContent=pick(offer.name+' kimin yerine geçsin?','Who does '+offer.name+' replace?');
-    for(const hero of team){const selected=outId===hero.id;const row=heroRow(hero,{selected,team,tone:'out',label:selected?pick('Çıkacak','Leaving'):pick('Çıkar','Swap out'),detail:swapBondText(swapBondChanges(team,offer,hero.id),english)});row.onclick=()=>{outId=hero.id;render();};list.append(row);}
-    const out=team.find(item=>item.id===outId);
-    showSummary(out?pick(out.name+' çıkar, '+offer.name+' girer.',out.name+' leaves, '+offer.name+' joins.'):'');
-    confirm.textContent=pick('Değişimi onayla','Confirm the swap');confirm.disabled=busy||!outId;
-   }
-  }else{
-   tabs.hidden=true;confirm.hidden=true;list.replaceChildren();hint.textContent='';bonds.hidden=true;
-   if(s.phase==='choice'){title.textContent=pick('Seçimin kaydedildi','Choice saved');status.textContent=s.opponentChosen?pick('Sonraki savaş hazırlanıyor…','Preparing the next battle…'):pick('Rakibin seçimi bekleniyor…','Waiting for your opponent…');}
-   else if(s.phase==='battle'&&s.round===completedRound){title.textContent=pick('Savaş sonucu işleniyor…','Recording the battle…');}
-   else if(s.phase==='battle'){title.textContent=pick(s.round+'. savaş başlıyor','Battle '+s.round+' is starting');}
-  }
+  const s=data.series,seat=data.seat,team=data.teams[seat],chosen=s.chosen;
+  const current=JSON.stringify([s.phase,s.round,s.wins,s.offers,chosen,s.opponentChosen,team,mode,offerId,outId,heroId,busy]);
   renderTimer();
+  // A poll with nothing but a new clock must not steal a pending tap,
+  // reset the scroll position or replay an animation.
+  if(current===lastView)return;
+  lastView=current;
+  const scoreText=seriesScoreText(s,seat,data.names,english);
+  score.setAttribute('aria-label',scoreText);
+  score.replaceChildren(el('small',pick('SERİ SKORU','SERIES SCORE')),el('span',pick('MAVİ','BLUE')),
+   el('b',String(s.wins[seat])),el('i','♦'),el('b',String(s.wins[1-seat])),el('span',pick('KIRMIZI','RED')),el('span',scoreText,'series-score-text'));
+  const next=completedRound+1;
+  title.textContent=pick(next===2?'İKİNCİ TURA HAZIRLIK':next+'. TURA HAZIRLIK','PREPARE FOR ROUND '+next);
+  tabs.hidden=s.phase!=='choice';confirm.hidden=!!chosen||tabs.hidden;
+  for(const [button,id] of [[replaceTab,'replace'],[strengthenTab,'strengthen']]){
+   button.setAttribute('aria-checked',String(mode===id));button.disabled=!!chosen||busy;
+  }
+  list.replaceChildren();
+  const offers=s.offers||[],offer=offers.find(item=>item.id===offerId);
+  renderField(team,offer,chosen);
+  if(tabs.hidden){title.textContent=pick('Savaş sonucu işleniyor…','Recording the battle…');return;}
+  if(chosen){saved(team,chosen,s);return;}
+  if(!mode){
+   list.append(el('h3',pick('Bu tur ne yapacaksın?','What will you do this round?')));confirm.disabled=true;
+  }else if(mode==='strengthen')strengthen(team);
+  else replace(team,offers,offer);
  }
-
  function renderTimer(){
   const s=data?.series;
-  if(!s||s.phase!=='choice'||!s.deadline){timer.hidden=true;timeLeft.hidden=true;finalCountdown.hidden=true;return;}
-  const offset=(data.serverNow||now())-data.receivedAt,current=now()+offset;
-  const start=s.choiceStartsAt||s.deadline-30000,total=Math.max(1,s.deadline-start),left=Math.max(0,s.deadline-current);
-  const seconds=Math.ceil(left/1000);
-  timer.hidden=false;timeLeft.hidden=false;bar.style.width=Math.min(100,left/total*100)+'%';timer.setAttribute('data-low',String(seconds<=10));
-  // The server's deadline is unchanged. Warn only a seat that has not
-  // confirmed a choice; never block a last-second tap on a hero or Confirm.
-  finalCountdown.hidden=!!s.chosen||seconds<1||seconds>5;
-  if(!finalCountdown.hidden){
-   const number=String(seconds),label=pick(seconds+' saniye kaldı',seconds+' seconds left');
-   if(finalCountdownNumber.textContent!==number)finalCountdownNumber.textContent=number;
-   finalCountdown.setAttribute('aria-label',label);
-  }
-  timeLeft.textContent=pick(seconds+' sn',seconds+' s');
-  timer.setAttribute('aria-label',pick(seconds+' saniye kaldı',seconds+' seconds left'));
+  if(!s||s.phase!=='choice'||s.chosen||!s.deadline){timeLeft.hidden=true;finalCountdown.hidden=true;return;}
+  const current=data.serverNow+(now()-data.receivedAt);
+  const start=s.choiceStartsAt??s.deadline-SERIES_CHOICE_MS,total=Math.max(1,s.deadline-start);
+  const seconds=Math.ceil(Math.max(0,Math.min(total,s.deadline-current))/1000);
+  timeLeft.hidden=false;
+  const label=pick(seconds+' saniye kaldı',seconds+' seconds left');
+  timeLeft.textContent=String(seconds);timeLeft.setAttribute('aria-label',label);
+  finalCountdown.hidden=seconds<1||seconds>5;
+  if(!finalCountdown.hidden){finalCountdown.children[1].textContent=String(seconds);finalCountdown.setAttribute('aria-label',label);}
  }
-
  async function load(){
   const response=await fetcher('/api/series-choice?'+new URLSearchParams({code,token}),{cache:'no-store'});
   const value=await response.json();if(!response.ok)throw Error(value.error||pick('Seri bilgisi alınamadı','Could not load the series'));
   return {...value,receivedAt:now()};
  }
- function settle(value){
-  data=value;
-  const s=data.series;
-  if(s.phase==='done'){finish();return;}
-  if(s.phase==='battle'&&s.round>completedRound){finished=true;stop();navigate(code,token,data.battleKey);return;}
-  if(s.phase==='choice'&&s.chosen&&mode){/* keep view */}
+ function settle(value,submitted){
+  if(disposed||finished)return;
+  const s=value.series;
+  if(s.phase==='done'){finished=true;stop();panel.remove();onDone?.(value);return;}
+  if(s.phase==='battle'&&s.round>completedRound){
+   finished=true;stop();
+   const advance=()=>{if(!disposed)navigate(code,token,value.battleKey);};
+   // The server can atomically apply both choices in the POST (notably
+   // against a bot). Animate the accepted choice using the prior roster.
+   if(submitted&&scene&&data&&!root.closest?.('[data-instant="true"]')){
+    data.series={...data.series,chosen:submitted,opponentChosen:true};render();
+    play('light');departure=setTimer(advance,730);
+   }else advance();
+   return;
+  }
+  data=value;scene?.setScore(s,data.seat);scene?.ready(s,data.serverNow);
   render();
  }
  async function poll(){
   if(disposed||finished)return;
-  try{settle(await load());}catch(error){if(!disposed)status.textContent='⚠ '+error.message;}
+  const request=version;
+  if(!busy)try{
+   const value=await load();
+   if(request===version&&!disposed&&!finished){if(status.textContent.startsWith('⚠')){status.textContent='';lastView='';}settle(value);}
+  }catch(error){if(request===version&&!disposed&&!finished)status.textContent='⚠ '+error.message;}
   if(!disposed&&!finished)pollTimer=setTimer(poll,1500);
  }
- function tick(){if(disposed)return;renderTimer();tickTimer=setTimer(tick,250);}
- function stop(){clearTimer(pollTimer);clearTimer(tickTimer);}
- function finish(){if(finished)return;finished=true;stop();panel.remove();onDone?.(data);}
- confirm.onclick=async()=>{
-  if(busy||!data)return;
+ function tick(){if(disposed||finished)return;renderTimer();tickTimer=setTimer(tick,250);}
+ function stop(){clearTimer(pollTimer);clearTimer(tickTimer);clearTimer(departure);}
+ async function submit(){
+  if(busy||finished||disposed||!data||confirm.disabled||data.series.phase!=='choice'||data.series.chosen)return;
   const choice=mode==='strengthen'?{type:'strengthen',heroId}:{type:'replace',offerId,outId};
   if(mode==='strengthen'?!heroId:!(offerId&&outId))return;
-  busy=true;render();status.textContent='';
+  busy=true;version++;render();status.textContent='';
   try{
    const response=await fetcher('/api/series-choice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,token,round:data.series.round,choice})});
    const value=await response.json();if(!response.ok)throw Error(value.error||pick('Seçim kaydedilemedi','Could not save the choice'));
-   settle({...value,receivedAt:now()});
-  }catch(error){status.textContent='⚠ '+error.message;try{settle(await load());}catch{}}
-  finally{busy=false;if(!finished)render();}
- };
+   busy=false;settle({...value,receivedAt:now()},choice);if(!finished&&!disposed)play('light');
+  }catch(error){
+   if(disposed)return;
+   status.textContent='⚠ '+error.message;
+   try{settle(await load());}catch{}
+  }finally{busy=false;if(!finished)render();}
+ }
  void poll();tick();
  return {destroy(){disposed=true;stop();panel.remove();},snapshot:()=>({data,mode,offerId,outId,heroId})};
 }
