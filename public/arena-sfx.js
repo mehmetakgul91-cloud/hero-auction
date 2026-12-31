@@ -1,13 +1,13 @@
 // Combat recordings and layered field effects (see audio/sfx/CREDITS.md).
 // Every caller passes its own mute/visibility rule; sound never affects timing.
-const SAMPLES=Object.freeze({swing:2,bow:1,rally:1,blade:3,dagger:3,hammer:3,arrow:2,magic:3,lightning:2,light:2,heal:2,shield:2,critical:2,cast:3,charge:1,fall:1,finale:1,victory:1});
+const SAMPLES=Object.freeze({swing:2,bow:2,rally:1,blade:4,dagger:3,hammer:3,arrow:3,magic:3,lightning:2,light:2,heal:2,shield:3,critical:2,cast:3,charge:1,fall:1,finale:1,victory:1});
 export const ARENA_SOUND_IDS=Object.freeze(Object.keys(SAMPLES));
 export const ARENA_SOUND_FILES=Object.freeze(ARENA_SOUND_IDS.flatMap(id=>Array.from({length:SAMPLES[id]},(_,i)=>id+'-'+(i+1)+'.mp3')));
 // How hard each kind of blow lands: drives the body thump and the crack.
 const SPELLS=new Set(['magic','lightning','light']);
 const PHYSICAL=new Set(['blade','dagger','hammer','arrow']);
 const SWELLS=new Set(['cast','charge']);
-const SOUND_VERSION='field-sfx-20270101';
+const SOUND_VERSION='skirmish-20270101';
 export const IMPACT_WEIGHT=Object.freeze({hammer:1,blade:.78,lightning:.7,critical:1,dagger:.55,magic:.5,light:.45,arrow:.45});
 // Where the first real sound in a take begins (seconds). The takes open with
 // 30-70 ms of near-silence; played from 0 at contact, the hit lands late.

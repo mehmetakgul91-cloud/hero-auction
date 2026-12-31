@@ -41,11 +41,11 @@ test('the cast swell plays only for travelling spells with time to finish before
  assert.ok(made.at(-1).playbackRate.value<.95,'special casts swell a little lower');
 });
 
-test('all 35 effects load from a versioned URL, and only landed physical criticals add an accent',async()=>{
+test('all 39 effects load from a versioned URL, and only landed physical criticals add an accent',async()=>{
  const {Context,made}=audioContext();let time=0,allowed=true;const urls=[];
  const sfx=createArenaSfx({Context,canPlay:()=>allowed,now:()=>time,random:()=>.1,load:async url=>{urls.push(url);return url.split('/').at(-1);}});
  sfx.unlock();await new Promise(r=>setTimeout(r,10));
- assert.equal(urls.length,35);assert.ok(urls.every(u=>u.endsWith('?v=field-sfx-20270101')));
+ assert.equal(urls.length,39);assert.ok(urls.every(u=>u.endsWith('?v=skirmish-20270101')));
  const sources=()=>made.filter(n=>n.kind==='source');
  const clear=()=>{for(const n of sources())n.onended?.();time+=100;};
  for(const kind of ['magic','lightning','light','heal','shield','blade','hammer']){
@@ -89,4 +89,18 @@ test('physical approaches lead contact, play one field opening per arena load an
  let stopped=0;for(const x of sources())x.stop=()=>{stopped++};
  enabled=false;sfx.silence();assert.equal(stopped,sources().length);
  time+=1000;assert.equal(sfx.approach('hammer',{arrival:600}),false);
+});
+
+test('extra field recordings have attribution and no stadium or chant source',()=>{
+ const credits=readFileSync(new URL('../public/audio/sfx/CREDITS.md',import.meta.url),'utf8');
+ const builder=readFileSync(new URL('../tools/build-arena-field-sfx.py',import.meta.url),'utf8');
+ assert.doesNotMatch(builder+credits,/397434|Crowd Cheer/);
+ assert.match(credits,/Yap_Audio_Production/);
+ for(const id of [218996,219001,219000,219003,384886,384881,534949,534945,534941,448975,501720]){
+  assert.ok(credits.includes(String(id))&&builder.includes(String(id)),String(id));
+ }
+ for(const file of ['rally-1.mp3','blade-4.mp3','shield-3.mp3','critical-2.mp3','finale-1.mp3']){
+  const data=readFileSync(new URL('../public/audio/sfx/'+file,import.meta.url));
+  assert.ok(data.includes('Yap_Audio_Production')||data.includes(Buffer.from('Yap_Audio_Production','utf16le')),file);
+ }
 });

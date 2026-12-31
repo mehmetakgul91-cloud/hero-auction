@@ -1,6 +1,6 @@
 import {showSpecialBanner,createArenaFinale} from './arena-motion.js?v=round-stage-20261231';
 import {createArenaStage} from './arena-stage.js?v=packed-lane-20261231';
-import {createArenaSfx} from './arena-sfx.js?v=field-sfx-20270101';
+import {createArenaSfx} from './arena-sfx.js?v=skirmish-20270101';
 import {abilityName,abilityEffects} from './hero-ability-text.js';
 import {campaignResultCopy,campaignNextStageId,startCampaignNext} from '/commander-campaign-ui.js?v=campaign-entry-20261224';
 import {preloadMeleeSprite} from '/hero-melee-sprites.js';

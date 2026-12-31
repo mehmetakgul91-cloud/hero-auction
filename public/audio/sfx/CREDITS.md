@@ -1,10 +1,20 @@
 # Hero Auction · combat field recordings
 
 No film clips, soundtrack or music. Edited, time-scaled, layered, equalized
-and mixed for the game. All input recordings are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+and mixed for the game. The four SwordClash takes are CC BY 4.0; all other inputs are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 Original authors and sources below. The original recordings are not streamed at runtime.
 
-## Recordings
+## Medieval battle field recordings (CC BY 4.0)
+
+- Y: SwordClash01–04 © Yap_Audio_Production ([A Scottish Podcast](https://scottishpodcast.com/)),
+  recorded at a medieval battle reenactment. [01](https://freesound.org/people/Yap_Audio_Production/sounds/218996/),
+  [02](https://freesound.org/people/Yap_Audio_Production/sounds/219001/),
+  [03](https://freesound.org/people/Yap_Audio_Production/sounds/219000/),
+  [04](https://freesound.org/people/Yap_Audio_Production/sounds/219003/).
+  Used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  Trimmed, filtered, retimed and mixed with other recordings. Credits also embedded in the relevant MP3s.
+
+## Other recordings (CC0)
 
 Use the Freesound high quality MP3 preview of each item, saved as its numeric ID plus .mp3:
 - V: [DeadVDI — Vikings in battle, practice by Danish reenactors](https://freesound.org/people/DeadVDI/sounds/376646/)
@@ -14,7 +24,10 @@ Use the Freesound high quality MP3 preview of each item, saved as its numeric ID
 - F: [hnhnh — fire whoosh](https://freesound.org/people/hnhnh/sounds/244926/) and [samararaine — bonfire](https://freesound.org/people/samararaine/sounds/186374/)
 - T: [cognito perceptu — thunder sharp dry crack 2](https://freesound.org/people/cognito%20perceptu/sounds/721072/) and [JPBILLINGSLEYJR — Loud Thunderclap](https://freesound.org/people/JPBILLINGSLEYJR/sounds/570351/)
 - W: [yurkobb — Water drops](https://freesound.org/people/yurkobb/sounds/181890/)
-- C: [FoolBoyMedia — Crowd Cheer](https://freesound.org/people/FoolBoyMedia/sounds/397434/)
+- B2: JoeDinesSound — [bow](https://freesound.org/people/JoeDinesSound/sounds/534941/), [target](https://freesound.org/people/JoeDinesSound/sounds/534945/) and [fabric target](https://freesound.org/people/JoeDinesSound/sounds/534949/)
+- K: Ali_6868 — knight with chainmail stepping on gravel, [left](https://freesound.org/people/Ali_6868/sounds/384881/) and [right](https://freesound.org/people/Ali_6868/sounds/384886/)
+- D: [Thimblerig — Sword Training 1](https://freesound.org/people/Thimblerig/sounds/501720/) (mix with dirt steps by ABouch and sword effects by Christopherderp)
+- L: [GeorgeHopkins — flag.wav](https://freesound.org/people/GeorgeHopkins/sounds/448975/)
 
 Additional CC0 effects from [Open Game SFX Index](https://github.com/Mcamento8/open-game-sfx-index/tree/34bbe8b525b5ceff3804915ea745532af11f6055/audio), with original filenames:
 - H: [qubodup / independent.nu — Hits and Punches](https://opengameart.org/content/37-hitspunches), hit01, 02, 05, 08, 12, 14, 17, 21, 27 and 30 (.mp3.flac).
@@ -32,21 +45,24 @@ Earlier build scripts refer to retired versions of the sound pack.
 | --- | --- |
 | arrow-1.mp3 | B A G |
 | arrow-2.mp3 | A G |
-| blade-1.mp3 | V H R G |
-| blade-2.mp3 | V H R G |
-| blade-3.mp3 | V H R G |
+| arrow-3.mp3 | B2 G |
+| blade-1.mp3 | V Y H R G |
+| blade-2.mp3 | V Y H R G |
+| blade-3.mp3 | V Y H R G |
+| blade-4.mp3 | V Y H R G |
 | bow-1.mp3 | B R |
+| bow-2.mp3 | B2 R |
 | cast-1.mp3 | W F |
 | cast-2.mp3 | W F |
 | cast-3.mp3 | W F |
 | charge-1.mp3 | R F |
-| critical-1.mp3 | V T G |
-| critical-2.mp3 | V T G |
+| critical-1.mp3 | V Y T G |
+| critical-2.mp3 | V Y T G |
 | dagger-1.mp3 | V H G |
 | dagger-2.mp3 | V H G |
 | dagger-3.mp3 | V H G |
-| fall-1.mp3 | V R H G |
-| finale-1.mp3 | H V T G |
+| fall-1.mp3 | K R H G |
+| finale-1.mp3 | H V Y T G |
 | hammer-1.mp3 | V H T G |
 | hammer-2.mp3 | V H T G |
 | hammer-3.mp3 | V H T G |
@@ -59,9 +75,10 @@ Earlier build scripts refer to retired versions of the sound pack.
 | magic-1.mp3 | F T |
 | magic-2.mp3 | F T |
 | magic-3.mp3 | F T |
-| rally-1.mp3 | V G |
-| shield-1.mp3 | V S H R |
-| shield-2.mp3 | V S H R |
-| swing-1.mp3 | R M G |
-| swing-2.mp3 | R M G |
-| victory-1.mp3 | V C T |
+| rally-1.mp3 | K D Y V G |
+| shield-1.mp3 | V Y S H R |
+| shield-2.mp3 | V Y S H R |
+| shield-3.mp3 | Y H V K R |
+| swing-1.mp3 | K R M G |
+| swing-2.mp3 | K R M G |
+| victory-1.mp3 | L R F T |
