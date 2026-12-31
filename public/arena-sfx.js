@@ -1,12 +1,13 @@
-// Combat samples. Weapon, spell, heal, shield and cast takes are layered from
-// recorded CC0 packs (see audio/sfx/CREDITS.md); charge, fall, finale and
-// victory are the game's own.
+// Original offline-rendered combat effects (see audio/sfx/CREDITS.md).
 // Every caller passes its own mute/visibility rule; sound never affects timing.
 const SAMPLES=Object.freeze({blade:3,dagger:3,hammer:3,arrow:2,magic:3,lightning:2,light:2,heal:2,shield:2,critical:2,cast:3,charge:1,fall:1,finale:1,victory:1});
 export const ARENA_SOUND_IDS=Object.freeze(Object.keys(SAMPLES));
 export const ARENA_SOUND_FILES=Object.freeze(ARENA_SOUND_IDS.flatMap(id=>Array.from({length:SAMPLES[id]},(_,i)=>id+'-'+(i+1)+'.mp3')));
 // How hard each kind of blow lands: drives the body thump and the crack.
 const SPELLS=new Set(['magic','lightning','light']);
+const PHYSICAL=new Set(['blade','dagger','hammer','arrow']);
+const SWELLS=new Set(['cast','charge']);
+const SOUND_VERSION='long-sfx-20261231';
 export const IMPACT_WEIGHT=Object.freeze({hammer:1,blade:.78,lightning:.7,critical:1,dagger:.55,magic:.5,light:.45,arrow:.45});
 // Where the first real sound in a take begins (seconds). The takes open with
 // 30-70 ms of near-silence; played from 0 at contact, the hit lands late.
@@ -25,7 +26,7 @@ export function createArenaSfx({canPlay=()=>true,Context=globalThis.AudioContext
  function preload(){
   for(const file of ARENA_SOUND_FILES){
    if(buffers.has(file))continue;buffers.set(file,null);
-   Promise.resolve().then(()=>load(new URL('./audio/sfx/'+file,import.meta.url).href)).then(decode).then(buffer=>{starts.set(file,soundStart(buffer));buffers.set(file,buffer);}).catch(()=>buffers.delete(file));
+   Promise.resolve().then(()=>load(new URL('./audio/sfx/'+file+'?v='+SOUND_VERSION,import.meta.url).href)).then(decode).then(buffer=>{starts.set(file,/^(cast|charge)-/.test(file)?0:soundStart(buffer));buffers.set(file,buffer);}).catch(()=>buffers.delete(file));
   }
  }
  function unlock(){
@@ -39,7 +40,7 @@ export function createArenaSfx({canPlay=()=>true,Context=globalThis.AudioContext
    preload();
   }catch{ctx=null;output=null;}
  }
- function play(id,{pitch=1}={}){
+ function play(id,{pitch=1,fitMs=0}={}){
   if(!SAMPLES[id]||!canPlay()||!ctx)return false;
   if(ctx.state!=='running'){unlock();return false;}
   const time=now();if(time-(last.get(id)??-1e9)<70||active.size>=8)return false;
@@ -47,7 +48,7 @@ export function createArenaSfx({canPlay=()=>true,Context=globalThis.AudioContext
   const count=SAMPLES[id];let take=1+Math.floor(random()*count);if(count>1&&take===previous.get(id))take=take%count+1;
   const file=id+'-'+take+'.mp3',buffer=buffers.get(file);if(!buffer)return false;
   try{
-   const source=ctx.createBufferSource();source.buffer=buffer;source.playbackRate.value=pitch*(.95+random()*.1);
+   const source=ctx.createBufferSource();source.buffer=buffer;source.playbackRate.value=Math.max(pitch*(.95+random()*.1),SWELLS.has(id)&&fitMs>0&&Number.isFinite(buffer.duration)?buffer.duration*1000/fitMs:0);
    source.connect(output);active.add(source);source.onended=()=>{active.delete(source);source.disconnect();};source.start(0,starts.get(file)||0);
    last.set(id,time);previous.set(id,take);return true;
   }catch{return false;}
@@ -74,18 +75,18 @@ export function createArenaSfx({canPlay=()=>true,Context=globalThis.AudioContext
    lastImpact=time;return true;
   }catch{return false;}
  }
- // One call per landed blow: the take, its impact layer and the critical sting.
+ // One call per contact: a dedicated take, with extra weight on physical criticals only.
  function hit(kind,{special=false,critical=false}={}){
-  // Recorded takes only: the code-built thump made blows sound synthetic.
+  // Rendered takes only: avoid the distracting runtime-generated thump.
   const played=play(kind,{pitch:special?.88:1});
-  if(critical||special)play('critical');
+  if(played&&critical&&PHYSICAL.has(kind))play('critical');
   return played;
  }
  // The swell as a spell leaves the caster; the impact take follows at contact.
  // Only when the bolt travels long enough for the swell to finish first.
  function cast(kind,{arrival=0,special=false}={}){
   if(!SPELLS.has(kind)||!(arrival>=400))return false;
-  return play('cast',{pitch:special?.9:1});
+  return play('cast',{pitch:special?.9:1,fitMs:arrival});
  }
  function silence(){for(const source of active){try{source.stop();}catch{}}active.clear();if(ctx?.state==='running')void ctx.suspend().catch(()=>{});}
  return {unlock,play,impact,hit,cast,silence};

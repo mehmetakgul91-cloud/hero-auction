@@ -1,6 +1,6 @@
 import {showSpecialBanner,createArenaFinale} from './arena-motion.js';
 import {createArenaStage} from './arena-stage.js';
-import {createArenaSfx} from './arena-sfx.js';
+import {createArenaSfx} from './arena-sfx.js?v=long-sfx-20261231';
 import {abilityName,abilityEffects} from './hero-ability-text.js';
 import {campaignResultCopy,campaignNextStageId,startCampaignNext} from '/commander-campaign-ui.js?v=campaign-entry-20261224';
 import {preloadMeleeSprite} from '/hero-melee-sprites.js';
@@ -591,10 +591,10 @@ function animateMove(e,onContact){
    onContact:()=>{strikeSound();if(Number(e.thorns?.value)>0)arenaStage.note(actor,(document.documentElement.lang==='en'?'THORNS −':'DİKEN −')+e.thorns.value);if(!heal&&!shield)onContact?.();}});
   if(timing){
    if(heal||shield)onContact?.();
-   if(!splash)arenaSfx.cast(signature,{arrival:timing.arrival,special});
+   const castPlayed=!splash&&arenaSfx.cast(signature,{arrival:timing.arrival,special});
    if(special&&timing.arrival>0&&!String(e.action).startsWith('passive')){
     showSpecialBanner({arena:$('battle-arena'),effects:combatEffects,side,heroName:actor.querySelector('.arena-hero-label')?.textContent||'',skillName:specialSkillName(hero.id,side),ms:timing.arrival});
-    arenaSfx.play('charge');
+    if(!castPlayed&&timing.arrival>=350)arenaSfx.play('charge',{fitMs:timing.arrival});
    }
    combatEffects.mark(target,[splash?'splash-target':'primary-target'],timing.total);
    return timing;
