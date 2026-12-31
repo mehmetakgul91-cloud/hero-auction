@@ -1,13 +1,13 @@
-// Original offline-rendered combat effects (see audio/sfx/CREDITS.md).
+// Combat recordings and layered field effects (see audio/sfx/CREDITS.md).
 // Every caller passes its own mute/visibility rule; sound never affects timing.
-const SAMPLES=Object.freeze({blade:3,dagger:3,hammer:3,arrow:2,magic:3,lightning:2,light:2,heal:2,shield:2,critical:2,cast:3,charge:1,fall:1,finale:1,victory:1});
+const SAMPLES=Object.freeze({swing:2,bow:1,rally:1,blade:3,dagger:3,hammer:3,arrow:2,magic:3,lightning:2,light:2,heal:2,shield:2,critical:2,cast:3,charge:1,fall:1,finale:1,victory:1});
 export const ARENA_SOUND_IDS=Object.freeze(Object.keys(SAMPLES));
 export const ARENA_SOUND_FILES=Object.freeze(ARENA_SOUND_IDS.flatMap(id=>Array.from({length:SAMPLES[id]},(_,i)=>id+'-'+(i+1)+'.mp3')));
 // How hard each kind of blow lands: drives the body thump and the crack.
 const SPELLS=new Set(['magic','lightning','light']);
 const PHYSICAL=new Set(['blade','dagger','hammer','arrow']);
 const SWELLS=new Set(['cast','charge']);
-const SOUND_VERSION='long-sfx-20261231';
+const SOUND_VERSION='field-sfx-20270101';
 export const IMPACT_WEIGHT=Object.freeze({hammer:1,blade:.78,lightning:.7,critical:1,dagger:.55,magic:.5,light:.45,arrow:.45});
 // Where the first real sound in a take begins (seconds). The takes open with
 // 30-70 ms of near-silence; played from 0 at contact, the hit lands late.
@@ -21,12 +21,12 @@ export function soundStart(buffer,{threshold=.25,lead=.006,max=.15}={}){
  return 0;
 }
 export function createArenaSfx({canPlay=()=>true,Context=globalThis.AudioContext||globalThis.webkitAudioContext,volume=.8,now=()=>Date.now(),random=Math.random,load=url=>fetch(url).then(r=>{if(!r.ok)throw Error('sound '+r.status);return r.arrayBuffer();})}={}){
- let ctx=null,output=null;const last=new Map(),previous=new Map(),buffers=new Map(),starts=new Map(),active=new Set();let noise=null,lastImpact=-1e9;
+ let ctx=null,output=null,opening=true;const last=new Map(),previous=new Map(),buffers=new Map(),starts=new Map(),active=new Set();let noise=null,lastImpact=-1e9;
  function decode(data){return new Promise((resolve,reject)=>{const pending=ctx.decodeAudioData(data,resolve,reject);pending?.then?.(resolve,reject);});}
  function preload(){
   for(const file of ARENA_SOUND_FILES){
    if(buffers.has(file))continue;buffers.set(file,null);
-   Promise.resolve().then(()=>load(new URL('./audio/sfx/'+file+'?v='+SOUND_VERSION,import.meta.url).href)).then(decode).then(buffer=>{starts.set(file,/^(cast|charge)-/.test(file)?0:soundStart(buffer));buffers.set(file,buffer);}).catch(()=>buffers.delete(file));
+   Promise.resolve().then(()=>load(new URL('./audio/sfx/'+file+'?v='+SOUND_VERSION,import.meta.url).href)).then(decode).then(buffer=>{starts.set(file,/^(cast|charge|swing|bow|rally)-/.test(file)?0:soundStart(buffer));buffers.set(file,buffer);}).catch(()=>buffers.delete(file));
   }
  }
  function unlock(){
@@ -40,7 +40,7 @@ export function createArenaSfx({canPlay=()=>true,Context=globalThis.AudioContext
    preload();
   }catch{ctx=null;output=null;}
  }
- function play(id,{pitch=1,fitMs=0}={}){
+ function play(id,{pitch=1,fitMs=0,delayMs=0}={}){
   if(!SAMPLES[id]||!canPlay()||!ctx)return false;
   if(ctx.state!=='running'){unlock();return false;}
   const time=now();if(time-(last.get(id)??-1e9)<70||active.size>=8)return false;
@@ -49,7 +49,7 @@ export function createArenaSfx({canPlay=()=>true,Context=globalThis.AudioContext
   const file=id+'-'+take+'.mp3',buffer=buffers.get(file);if(!buffer)return false;
   try{
    const source=ctx.createBufferSource();source.buffer=buffer;source.playbackRate.value=Math.max(pitch*(.95+random()*.1),SWELLS.has(id)&&fitMs>0&&Number.isFinite(buffer.duration)?buffer.duration*1000/fitMs:0);
-   source.connect(output);active.add(source);source.onended=()=>{active.delete(source);source.disconnect();};source.start(0,starts.get(file)||0);
+   source.connect(output);active.add(source);source.onended=()=>{active.delete(source);source.disconnect();};source.start(delayMs>0?ctx.currentTime+delayMs/1000:0,starts.get(file)||0);
    last.set(id,time);previous.set(id,take);return true;
   }catch{return false;}
  }
@@ -88,6 +88,18 @@ export function createArenaSfx({canPlay=()=>true,Context=globalThis.AudioContext
   if(!SPELLS.has(kind)||!(arrival>=400))return false;
   return play('cast',{pitch:special?.9:1,fitMs:arrival});
  }
+ // Start travel cues on the audio clock, not JS timers. Hits still originate
+ // only at animation contact. Scheduled sources are tracked by silence().
+ function approach(kind,{arrival=0,special=false}={}){
+  if(!Number.isFinite(arrival)||arrival<180)return false;
+  // Loading or mobile audio unlock may finish after the first animation.
+  if(opening&&play('rally'))opening=false;
+  if(SPELLS.has(kind))return cast(kind,{arrival,special});
+  if(!PHYSICAL.has(kind))return false;
+  if(kind==='arrow')return play('bow',{delayMs:Math.max(0,arrival-360)});
+  const pitch=kind==='hammer'?.78:kind==='dagger'?1.2:1;
+  return play('swing',{pitch,delayMs:Math.max(0,arrival-240/pitch)});
+ }
  function silence(){for(const source of active){try{source.stop();}catch{}}active.clear();if(ctx?.state==='running')void ctx.suspend().catch(()=>{});}
- return {unlock,play,impact,hit,cast,silence};
+ return {unlock,play,impact,hit,cast,approach,silence};
 }
