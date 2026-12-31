@@ -10,6 +10,12 @@
 .battle-arena.arena-engine .arena-side .arena-hero.arena-silhouette{filter:none;opacity:1;animation:none}
 .battle-arena.arena-engine .arena-side .arena-hero.arena-silhouette.dead>:is(.arena-hero-label,.hp,.arena-shield){opacity:.38}
 .arena-engine .arena-hero-label{border-radius:5px}
+/* A full lane leaves room for wider names, without stretching HP meters. */
+#battle-arena.arena-engine .arena-side .arena-hero.arena-full-lane{grid-template-columns:minmax(0,1fr)}
+#battle-arena.arena-engine .arena-side .arena-full-lane .arena-hero-label{width:max-content;max-width:min(126px,calc(32vw - 8px),36vh);padding-inline:2px;box-sizing:border-box}
+@media(max-width:360px){
+ #battle-arena.arena-engine .arena-side .arena-full-lane .arena-hero-label{font-size:9px;letter-spacing:-.18px}
+}
 
 /* Recently lost health drains a moment after the hit. */
 .arena-hero .hp{position:relative}

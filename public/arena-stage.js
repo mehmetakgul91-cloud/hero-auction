@@ -31,7 +31,16 @@ export function arenaFormation({width,height,lanes}){
    const n=totals[lane],k=seen[lane]++,step=n>1?Math.min((bottom-top)/(n-1),size*1.34):0;
    const y=(top+bottom)/2+(k-(n-1)/2)*step,arc=n>1?1-(k/(n-1)*2-1)**2:1;
    const inset=lane==='front'?.34+.03*arc:.145,x=width/2+(side?1:-1)*(.5-inset)*field;
-   return {x,y,size:size*lerp(.9,1.1,clamp((y-top)/Math.max(1,bottom-top))),lane};
+   const natural=size*lerp(.9,1.1,clamp((y-top)/Math.max(1,bottom-top)));
+   // A full lane needs five complete slots, not four gaps between feet.
+   // Keep 26 CSS px for the name and both meters, plus a gutter. The
+   // tallest idle caster can float 6.5% above its .965 sprite anchor.
+   if(n===5&&step<size*1.1*1.04+31){
+    const pitch=height/n,foot=(k+1)*pitch-30;
+    const centre=width/2+(side?1:-1)*field*(lane==='front'?.18-.017*arc:.33);
+    return {x:centre,y:foot,size:Math.min(natural,Math.max(12,(pitch-31)/1.04)),lane,packed:true};
+   }
+   return {x,y,size:natural,lane};
   });
  });
 }
@@ -154,7 +163,8 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
   for(const team of teams)team.sort((p,q)=>p.index-q.index);
   const spots=arenaFormation({width,height,lanes:teams.map(team=>team.map(t=>t.lane))});
   teams.forEach((team,side)=>team.forEach((actor,i)=>{
-   const spot=spots[side][i];Object.assign(actor,{hx:spot.x,hy:spot.y,size:spot.size});
+   const spot=spots[side][i];Object.assign(actor,{hx:spot.x,hy:spot.y,size:spot.size,packed:!!spot.packed});
+   actor.card.classList.toggle('arena-full-lane',actor.packed);
    if(resized||!actor.placed){actor.x=spot.x;actor.y=spot.y;actor.placed=true;}
    const portrait=actor.card.querySelector('.arena-portrait');if(!portrait)return;
    const at=offset(portrait);actor.card.style.translate=`${(spot.x-at.x-portrait.offsetWidth/2).toFixed(1)}px ${(spot.y-at.y-portrait.offsetHeight).toFixed(1)}px`;
@@ -269,9 +279,15 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
   const colour={damage:critical?'#ff6b5e':'#ffe9a3',heal:'#7dffb8',shield:'#93e6ff',note:'#fff'}[kind]||'#fff';
   const px=(kind==='note'?.2:small?.2:critical?.4:.32)*Math.max(84,t.size),side=kind==='shield'?-t.size*.34:kind==='heal'?0:((t.numbers=(t.numbers||0)+1)%3-1)*t.size*.16;
   api.effect(kind==='note'?1.3:1.05,'text',(c,p)=>{
-   const pop=p<.12?lerp(1.9,1,ease(p/.12)):1,rise=ease(p)*t.size*.42;
-   c.globalAlpha=p>.72?1-(p-.72)/.28:1;c.translate(t.x+side,t.y-t.size*1-rise);const fit=pop/Math.pow(camera.z,.75);c.scale(fit,fit);if(critical)c.rotate(-.07);
-   c.font=`950 ${px}px system-ui,sans-serif`;c.textAlign='center';c.lineJoin='round';c.lineWidth=px*.17;c.strokeStyle='#1c0c08e8';c.strokeText(text,0,0);c.fillStyle=colour;c.fillText(text,0,0);
+   // The other lane on this side is empty. Float hit values there,
+   // rather than across the name and HP of the teammate directly above.
+   const beside=t.packed&&kind!=='note',pop=p<.12?lerp(beside?1.15:1.9,1,ease(p/.12)):1,rise=ease(p)*t.size*(beside?.21:.42);
+   const field=Math.min(width,height*1.2);
+   const valueX=width/2+(t.side?1:-1)*field*(t.lane==='back'?.12:.38);
+   c.globalAlpha=p>.72?1-(p-.72)/.28:1;c.translate(beside?valueX:t.x+side,beside?t.hy-t.size*.36-rise:t.y-t.size-rise);const fit=pop/Math.pow(camera.z,.75);c.scale(fit,fit);if(critical)c.rotate(-.07);
+   c.font=`950 ${px}px system-ui,sans-serif`;c.textAlign='center';c.lineJoin='round';c.lineWidth=px*.17;c.strokeStyle='#1c0c08e8';
+   if(beside)c.scale(Math.min(1,field*.17/Math.max(1,c.measureText(text).width)),1);
+   c.strokeText(text,0,0);c.fillStyle=colour;c.fillText(text,0,0);
   });
  }
  function spray({x,y,n=10,color='#fff',speed=80,up=0,spread=4,life=.6,size=5,gravity=240,shape='dot',angle=null,cone=TAU,drag=1.5,delay=0}){
@@ -384,8 +400,12 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
   }
   if(t.surge){ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.4+.12*Math.sin(clock*6);ctx.drawImage(glow('#b06cff'),cx-S*.6,cy-S*.7,S*1.2,S*1.4);ctx.restore();}
   if(t.stunned)for(let i=0;i<3;i++){const k=clock*4+i*TAU/3;ctx.save();ctx.translate(cx+Math.cos(k)*S*.24,o.y-S*.98+Math.sin(k)*S*.06);ctx.globalAlpha=.65+.35*Math.sin(k);ctx.drawImage(glow('#ffe45c'),-S*.09,-S*.09,S*.18,S*.18);ctx.restore();}
-  const starR=Math.max(8,S*.085);if(t.stars)drawStars(ctx,t.stars,cx,o.y-o.lift-S*1.02,starR);
-  if(t.aimedUntil>clock&&t.aimedKind==='foe'&&!reduced){const b=Math.sin(clock*13)*S*.03;ctx.save();ctx.translate(cx,o.y-S*1.04-(t.stars?starR*2.3:0)+b);ctx.fillStyle='#ff4a54';ctx.strokeStyle='#2a0508';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-S*.09,-S*.07);ctx.lineTo(S*.09,-S*.07);ctx.lineTo(0,S*.06);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();}
+  const starR=Math.max(8,S*.085);
+  if(t.packed&&t.stars){
+   const edge=(t.side?-1:1)*(t.lane==='back'?1:-1);
+   drawStars(ctx,t.stars,cx+edge*S*.40,o.y-o.lift-S*.78,Math.min(8,S*.105));
+  }else if(t.stars)drawStars(ctx,t.stars,cx,o.y-o.lift-S*1.02,starR);
+  if(t.aimedUntil>clock&&t.aimedKind==='foe'&&!reduced){const b=Math.sin(clock*13)*S*.03;ctx.save();if(t.packed)ctx.translate(cx+(t.side?1:-1)*(t.lane==='back'?1:-1)*S*.37,o.y-S*.8+b);else ctx.translate(cx,o.y-S*1.04-(t.stars?starR*2.3:0)+b);ctx.fillStyle='#ff4a54';ctx.strokeStyle='#2a0508';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-S*.09,-S*.07);ctx.lineTo(S*.09,-S*.07);ctx.lineTo(0,S*.06);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();}
  }
  // Series stars above the head: still, solid gold with a dark rim, readable on a phone.
  function drawStars(ctx,count,cx,cy,r){

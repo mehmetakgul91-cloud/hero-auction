@@ -166,3 +166,37 @@ test('final countdown reaches one and disappears at the authoritative deadline',
  assert.equal(f.posts.length,0,'countdown never sends a client choice');
  f.panel.destroy();
 });
+
+test('polls preserve in-progress selection, the exact buttons and focus targets',async()=>{
+ const state=choiceState(),f=fixture([state]);await flush();
+ modeCard(f,'replace').onclick();
+ const rows=()=>f.root.all().filter(n=>n.className==='series-hero');
+ rows()[0].onclick();rows()[3].onclick();
+ const before=rows()[3];state.serverNow+=1500;await f.poll();
+ assert.equal(rows()[3],before);
+ assert.equal(f.panel.snapshot().offerId,'o1');assert.equal(f.panel.snapshot().outId,'h3');
+ f.panel.destroy();
+});
+
+test('a stale read cannot overwrite a successful choice or cause a duplicate submission',async()=>{
+ const doc=documentStub(),root=new Node('div',doc),state=choiceState(),timers=[];
+ let pending,reads=0,posts=0;
+ const chosen={type:'strengthen',heroId:'h3'};
+ const fetcher=async(url,options)=>{
+  if(options.method==='POST'){posts++;return {ok:true,json:async()=>({...state,series:{...state.series,chosen}})};}
+  if(reads++)await new Promise(resolve=>{pending=resolve;});
+  return {ok:true,json:async()=>structuredClone(state)};
+ };
+ const panel=mountSeriesChoice({root,code:'123',token:'t',completedKey:'1:5',scene:{ready(){},setScore(){}},fetcher,
+  setTimer(fn,ms){timers.push({fn,ms});return timers.length;},clearTimer(){}});
+ await flush();
+ assert.equal(panel.snapshot().mode,'replace');
+ timers.find(t=>t.ms===1500).fn();await flush();
+ modeCard({root},'strengthen').onclick();
+ root.all().filter(n=>n.className==='series-hero')[3].onclick();
+ const confirm=root.all().find(n=>n.className==='primary series-confirm');
+ await Promise.all([confirm.onclick(),confirm.onclick()]);
+ pending();await flush();
+ assert.deepEqual(panel.snapshot().data.series.chosen,chosen);assert.equal(posts,1);
+ panel.destroy();
+});

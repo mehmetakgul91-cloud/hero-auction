@@ -171,27 +171,6 @@ body{background:radial-gradient(ellipse at 12% 4%,#153b66 0,transparent 35%),rad
  #role-pickers .formation-select{touch-action:manipulation;}
 }
 
-/* Cinematic, lightweight victory reveal — CSS only, no generated artwork. */
-.arena-victory-reveal[hidden]{display:none!important}
-.arena-victory-reveal{position:fixed;inset:0;z-index:12000;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#17395c 0%,#071321 66%,#030812 100%);isolation:isolate;text-align:center;color:#fff}
-.arena-victory-reveal[data-winner="red"]{background:radial-gradient(ellipse at 50% 45%,#592037 0%,#1d0b1a 66%,#09050c 100%)}
-.arena-victory-reveal[data-winner="draw"]{background:radial-gradient(ellipse at 50% 45%,#39335c 0%,#111324 66%,#080914 100%)}
-.arena-victory-glow{position:absolute;width:min(110vw,780px);aspect-ratio:1;border:2px solid #6deaff44;border-radius:50%;box-shadow:0 0 100px #32cfff44,inset 0 0 110px #32cfff22;animation:victory-halo 3.4s ease-out both;pointer-events:none}
-[data-winner="red"] .arena-victory-glow{border-color:#ff5f8a55;box-shadow:0 0 100px #ff416a55,inset 0 0 110px #ff416a22}
-.arena-victory-content{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:9px;width:100%;padding:24px;animation:victory-arrive .65s cubic-bezier(.2,.8,.2,1) both}
-.arena-victory-eyebrow{font-size:clamp(12px,3vw,17px);font-weight:900;letter-spacing:.28em;color:#b6d9ef}
-.arena-victory-emblem{font-size:clamp(90px,23vw,155px);line-height:1;color:#ffe69b;text-shadow:0 0 35px #ffcc56,0 0 85px #fbbf2455;animation:victory-pulse 1.2s ease-in-out infinite alternate}
-.arena-victory-name{font-size:clamp(35px,10vw,86px);font-weight:1000;line-height:1.08;letter-spacing:.055em;color:#ecfbff;text-shadow:0 0 25px #28c9ff,0 5px 0 #073957}
-[data-winner="red"] .arena-victory-name{text-shadow:0 0 28px #ff436e,0 5px 0 #66142c}
-.arena-victory-line{font-size:clamp(24px,7vw,54px);font-weight:1000;letter-spacing:.25em;color:#ffe9a6;text-shadow:0 0 26px #ffbf47}
-[data-winner="draw"] .arena-victory-line{display:none}
-#arena-victory-continue{margin-top:23px;min-height:48px;padding:12px 25px;border:1px solid #8adfff;border-radius:13px;background:#123e63;color:#fff;font-weight:900;font-size:15px;cursor:pointer;touch-action:manipulation;box-shadow:0 5px 24px #0008}
-#arena-victory-continue:focus-visible{outline:3px solid #fff;outline-offset:3px}
-@keyframes victory-arrive{from{opacity:0;transform:translateY(45px) scale(.83)}to{opacity:1;transform:translateY(0) scale(1)}}
-@keyframes victory-halo{from{opacity:0;transform:scale(.35) rotate(-15deg)}to{opacity:1;transform:scale(1.25) rotate(10deg)}}
-@keyframes victory-pulse{from{transform:scale(.95);filter:brightness(.95)}to{transform:scale(1.08);filter:brightness(1.2)}}
-@media(prefers-reduced-motion:reduce){.arena-victory-reveal *{animation:none!important}}
-
 .formation-power-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0;padding:9px;border:1px solid #4a84b7;border-radius:13px;background:#0b1c32}
 .formation-power-summary>div{min-width:0;display:flex;flex-direction:column;gap:5px;padding:9px;border-radius:9px;background:#172b45}
 .formation-power-summary small{font-size:10px;font-weight:800;letter-spacing:.04em;color:#b4cde7}
@@ -245,31 +224,6 @@ body{background:radial-gradient(ellipse at 12% 4%,#153b66 0,transparent 35%),rad
 @keyframes arena-final-pulse{0%{transform:scale(.9);opacity:1}100%{transform:scale(1.06);opacity:0}}
 @keyframes arena-final-rise{from{opacity:0;transform:translateY(45px) scale(.8)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(prefers-reduced-motion:reduce){.arena-final-knockout,.arena-final-knockout.visible,.arena-final-knockout::before,.arena-final-knockout::after,.arena-final-knockout-content{animation:none;transition:none;transform:none}}
-
-/* Champions podium: commander centered in front of the five winning heroes */
-.arena-victory-reveal{overflow-y:auto}
-.arena-victory-content{max-width:1050px;margin:auto;padding:16px 12px;gap:5px}
-.arena-victory-emblem{font-size:clamp(38px,9vw,66px);animation:none}
-.arena-victory-name{font-size:clamp(27px,6vw,50px)}
-.arena-victory-line{font-size:clamp(18px,4vw,30px)}
-.arena-victory-podium{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(3px,1vw,12px);align-items:end;width:100%;max-width:850px;margin:0 auto}
-.victory-podium-hero{min-width:0;display:flex;flex-direction:column;align-items:center;opacity:0;animation:champion-rise .65s ease-out forwards;animation-delay:calc(var(--podium-order)*.16s)}
-.victory-podium-art{width:100%;max-width:130px;aspect-ratio:3/4;border:2px solid #8edbff;border-radius:12px 12px 4px 4px;overflow:hidden;background:#192e4d;box-shadow:0 0 18px #40bfff55}
-.victory-podium-art img{width:100%;height:100%;object-fit:cover;display:block}
-.victory-podium-fallback{height:100%;display:grid;place-items:center;font-size:35px;font-weight:900}
-.victory-podium-name{font-size:clamp(9px,1.6vw,13px);min-height:2.3em;margin-top:5px;overflow-wrap:anywhere}
-.victory-podium-status{font-size:clamp(8px,1.3vw,11px);font-weight:900;color:#8df8ce}
-.victory-podium-fallen .victory-podium-art{filter:grayscale(1) brightness(.48);border-color:#73798c;box-shadow:none}
-.victory-podium-fallen .victory-podium-status{color:#ff9aaa}
-.victory-podium-base{width:100%;height:clamp(25px,6vw,55px);display:grid;place-items:center;background:linear-gradient(#55799e,#1d304d);border:1px solid #6fa9d7;font-weight:900}
-.victory-podium-hero:nth-child(1) .victory-podium-base{height:clamp(45px,10vw,95px);background:linear-gradient(#bd9c58,#5c4628)}
-.victory-podium-hero:nth-child(2) .victory-podium-base,.victory-podium-hero:nth-child(3) .victory-podium-base{height:clamp(35px,8vw,72px)}
-.victory-commander{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:4px;margin:5px auto -9px;padding:7px 20px;border:1px solid #e6c57d;border-radius:14px;background:linear-gradient(145deg,#40351c,#152c47);box-shadow:0 8px 28px #0009,0 0 20px #f2c55a33;animation:champion-rise .6s ease-out both}
-.victory-commander-image{height:clamp(72px,15vh,135px);max-width:160px;object-fit:contain;filter:drop-shadow(0 0 12px #ffde8a66)}
-.victory-commander strong{font-size:clamp(13px,3vw,21px);color:#ffe6a3}
-.victory-commander span{font-size:clamp(9px,2vw,12px);color:#d3e9ff}
-@keyframes champion-rise{from{opacity:0;transform:translateY(35px) scale(.92)}to{opacity:1;transform:translateY(0) scale(1)}}
-@media(prefers-reduced-motion:reduce){.victory-podium-hero,.victory-commander{animation:none;opacity:1}}
 
 /* Detached from the cards so snapshot rendering cannot cut off combat effects. */
 .arena-floating-damage{position:fixed;z-index:10020;pointer-events:none;font:900 clamp(23px,5vw,38px)/1 system-ui;color:#ffe88e;text-shadow:0 2px 3px #090817,0 0 9px #000;-webkit-text-stroke:1px #281122;animation:arenaDamageRise 1.6s ease-out forwards}
@@ -601,78 +555,6 @@ body:not(.arena-room) .formation{margin-top:6px;padding:10px}
 .arena-surge-status[data-state="pending"]{border-style:dashed;background:#252132ed}
 .arcane-surge-active .arena-portrait{outline:2px solid #cb91ef;outline-offset:-2px}
 
-/* Between-battle series choice (fits a 390px phone without horizontal scroll). */
-/* Between-battle choice of a series. Scoped under the summary so the light
-   arena theme's generic button colours never override it. */
-#battle-summary .series-choice{margin:12px 0 16px;padding:clamp(12px,3.4vw,18px);border:1px solid #b7c6ca;border-radius:16px;background:#f8f7f3;color:#203047;text-align:left;box-shadow:0 4px 14px #2030470d}
-#battle-summary .series-choice .series-head{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid #d3dbdb}
-#battle-summary .series-choice .series-caption{grid-column:1/-1;display:block;font-size:.72rem;letter-spacing:.08em;color:#536e7a;font-weight:800}
-#battle-summary .series-choice .series-score{font-size:clamp(1.05rem,4.8vw,1.35rem);font-weight:800;line-height:1.2;color:#203047;word-break:break-word}
-#battle-summary .series-choice .series-time-left{font-size:.82rem;font-weight:800;color:#80642e;font-variant-numeric:tabular-nums}
-/* A visible last-five-second warning even when the choice list is scrolled. */
-#battle-summary .series-choice .series-final-countdown{position:fixed;z-index:95;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:1px;min-width:100px;padding:5px 16px 7px;border:2px solid #ffd58e;border-radius:14px;background:#862d36f5;color:#fff9ed;box-shadow:0 4px 18px #0006;pointer-events:none}
-#battle-summary .series-choice .series-final-countdown[hidden]{display:none!important}
-#battle-summary .series-choice .series-final-countdown small{font-size:11px;font-weight:800;line-height:14px;color:#fff9ed}
-#battle-summary .series-choice .series-final-countdown strong{font-size:40px;line-height:1;font-weight:900;color:#fff9ed;font-variant-numeric:tabular-nums}
-
-#battle-summary .series-choice .series-timer{grid-column:1/-1;height:6px;border-radius:3px;background:#d6dedb;overflow:hidden}
-#battle-summary .series-choice .series-timer span{display:block;height:100%;background:linear-gradient(90deg,#d7b97d,#c98a3c);transition:width .25s linear}
-#battle-summary .series-choice .series-timer[data-low="true"] span{background:#b5475f}
-#battle-summary .series-choice .series-title{margin:0 0 8px;font-size:clamp(1rem,4.3vw,1.15rem);line-height:1.25;color:#203047;letter-spacing:0;text-shadow:none}
-#battle-summary .series-choice .series-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
-#battle-summary .series-choice .series-tab{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;align-items:center;gap:1px 8px;min-height:64px;padding:9px 10px;border-radius:12px;border:1.5px solid #b9c8cb;background:#eef2ee;color:#203047;text-align:left;box-shadow:none}
-#battle-summary .series-choice .series-tab:hover:not(:disabled){background:#e2eae4;border-color:#8faeaa}
-#battle-summary .series-choice .series-tab-icon{grid-row:1/3;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#dce6e1;font-size:1rem;font-weight:800;color:#28627f}
-#battle-summary .series-choice .series-tab strong{font-size:.98rem;line-height:1.1}
-#battle-summary .series-choice .series-tab small{font-size:.72rem;line-height:1.25;color:#586676}
-#battle-summary .series-choice .series-tab[aria-checked="true"],#battle-summary .series-choice .series-tab[aria-checked="true"]:hover:not(:disabled){background:#203047;border-color:#203047;color:#f8f7f3}
-#battle-summary .series-choice .series-tab[aria-checked="true"] small{color:#d6dedb}
-#battle-summary .series-choice .series-tab[aria-checked="true"] .series-tab-icon{background:#d7b97d;color:#203047}
-#battle-summary .series-choice .series-bonds{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:0 0 10px;font-size:.8rem}
-#battle-summary .series-choice .series-bonds-label{color:#586676;font-weight:800;margin-right:2px}
-#battle-summary .series-choice .series-bond{display:inline-flex;align-items:center;gap:3px;padding:0 7px;border:1px solid var(--bond,#7d8a9c);border-radius:999px;color:#203047;font-size:.74rem;font-weight:700;line-height:1.55;white-space:nowrap;background:color-mix(in srgb,var(--bond,#7d8a9c) 14%,#f8f7f3)}
-#battle-summary .series-choice .series-hero .series-bond{margin-left:6px}
-#battle-summary .series-choice .series-bond[data-tier="1"]{background:color-mix(in srgb,var(--bond,#7d8a9c) 38%,#f8f7f3)}
-#battle-summary .series-choice .series-bond[data-tier="2"]{background:var(--bond,#7d8a9c);color:#10202f}
-#battle-summary .series-choice .series-bond b{font-weight:800}
-#battle-summary .series-choice .series-steps{display:flex;gap:6px;margin:0 0 8px;padding:0;list-style:none}
-#battle-summary .series-choice .series-step{flex:1;display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:9px;background:#eef2ee;color:#586676;font-size:.78rem;font-weight:700}
-#battle-summary .series-choice .series-step-number{display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;background:#d6dedb;font-size:.72rem;font-weight:800}
-#battle-summary .series-choice .series-step[data-state="current"]{background:#dce9ee;color:#203047}
-#battle-summary .series-choice .series-step[data-state="current"] .series-step-number{background:#28627f;color:#f8f7f3}
-#battle-summary .series-choice .series-step[data-state="done"] .series-step-number{background:#3d6a59;color:#f8f7f3}
-#battle-summary .series-choice .series-picked{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;padding:8px 10px;border-radius:11px;border:1.5px solid #3d6a59;background:#dee9e2}
-#battle-summary .series-choice .series-picked-main{display:flex;flex-direction:column;min-width:0}
-#battle-summary .series-choice .series-picked-main>small:first-child{font-size:.7rem;letter-spacing:.06em;font-weight:800;color:#3d6a59;text-transform:uppercase}
-#battle-summary .series-choice .series-picked-main strong{font-size:1rem}
-#battle-summary .series-choice .series-picked-main>small:last-child{font-size:.78rem;color:#586676}
-#battle-summary .series-choice .series-picked .series-bond{margin-left:6px}
-#battle-summary .series-choice .series-back,#battle-summary .series-choice .series-back:hover:not(:disabled){flex:none;min-height:36px;padding:4px 10px;border-radius:9px;border:1px solid #8faeaa;background:#f8f7f3;color:#28627f;font-size:.8rem;font-weight:800}
-#battle-summary .series-choice .series-hint{margin:0 0 6px;font-size:.9rem;font-weight:700;color:#203047}
-#battle-summary .series-choice .series-list{display:flex;flex-direction:column;gap:6px}
-#battle-summary .series-choice .series-hero{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:0 10px;width:100%;min-height:52px;padding:8px 12px 8px 10px;border-radius:11px;border:1.5px solid #c1cbd0;background:#eef2ee;color:#203047;text-align:left;box-shadow:none}
-#battle-summary .series-choice .series-hero:hover:not(:disabled){background:#e2eae4;border-color:#8faeaa}
-#battle-summary .series-choice .series-hero-mark{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:2px solid #8faeaa;background:#f8f7f3;color:#f8f7f3;font-size:.8rem;font-weight:900}
-#battle-summary .series-choice .series-hero-main{display:flex;flex-direction:column;gap:1px;min-width:0}
-#battle-summary .series-choice .series-hero-main strong{font-size:.98rem;line-height:1.2}
-#battle-summary .series-choice .series-hero-main small{font-size:.78rem;color:#586676}
-#battle-summary .series-choice .series-rarity{display:inline-block;margin-left:5px;padding:1px 5px;border:1px solid currentColor;border-radius:5px;font-size:.72rem;font-weight:800;line-height:1.25;white-space:nowrap}
-#battle-summary .series-choice .series-rarity[data-rarity="common"]{color:#526171;background:#e4e8e7}
-#battle-summary .series-choice .series-rarity[data-rarity="advanced"]{color:#205f94;background:#dcebf6}
-#battle-summary .series-choice .series-rarity[data-rarity="rare"]{color:#723da0;background:#eee1f4}
-#battle-summary .series-choice .series-rarity[data-rarity="legendary"]{color:#80530b;background:#f6eac9}
-#battle-summary .series-choice .series-hero-main .series-hero-detail{font-weight:700;color:#3e4f60}
-#battle-summary .series-choice .series-hero-side{font-weight:800;font-size:.84rem;color:#28627f;white-space:nowrap}
-#battle-summary .series-choice .series-hero[aria-pressed="true"],#battle-summary .series-choice .series-hero[aria-pressed="true"]:hover:not(:disabled){border-color:#28627f;background:#dce9ee;box-shadow:inset 0 0 0 1px #28627f}
-#battle-summary .series-choice .series-hero[aria-pressed="true"] .series-hero-mark{border-color:#28627f;background:#28627f}
-#battle-summary .series-choice .series-hero[data-tone="out"] .series-hero-side{color:#586676}
-#battle-summary .series-choice .series-hero[data-tone="out"][aria-pressed="true"] .series-hero-side{color:#973b59}
-#battle-summary .series-choice .series-hero[data-tone="out"][aria-pressed="true"],#battle-summary .series-choice .series-hero[data-tone="out"][aria-pressed="true"]:hover:not(:disabled){border-color:#973b59;background:#efe5e8;box-shadow:inset 0 0 0 1px #973b59}
-#battle-summary .series-choice .series-hero[data-tone="out"][aria-pressed="true"] .series-hero-mark{border-color:#973b59;background:#973b59}
-#battle-summary .series-choice .series-hero:disabled{opacity:.6;background:#e5e9e5;color:#526171}
-#battle-summary .series-choice .series-summary{margin:10px 0 0;padding:8px 10px;border-radius:9px;background:#e5ebe5;font-size:.86rem;font-weight:700;color:#203047}
-#battle-summary .series-choice .series-confirm{display:block;width:100%;min-height:50px;margin-top:10px;border-radius:12px;font-size:1rem;font-weight:800}
-#battle-summary .series-choice .series-status:not(:empty){margin:8px 0 0;font-size:.9rem;color:#586676}
 .series-final{margin:0 0 6px;font-weight:800;color:#f1d68a}
 
 /* Live portrait combat ends at the two ability buttons. Keep replay and

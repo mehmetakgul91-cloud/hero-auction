@@ -52,3 +52,25 @@ test('every blow gets a punchy impact layer built in code, and mute still wins',
  const old=createArenaSfx({Context:class{state='running';destination={};createDynamicsCompressor(){return {connect(){}};}createGain(){return {connect(){},gain:{}};}}});old.unlock();
  assert.equal(old.impact('blade'),false,'browsers without oscillators stay silent, not broken');
 });
+
+test('five in the same lane leave space for each idle sprite, name and both meters',()=>{
+ const split=['front','back','back','front','back'];
+ for(const [width,height] of [[308,420],[363,519],[378,540],[378,606],[381,704],[418,784],[593,323],[1138,667]]){
+  const [unchanged]=arenaFormation({width,height,lanes:[split,split]});
+  for(const lane of ['front','back']){
+   const five=Array(5).fill(lane);
+   const [blue,red]=arenaFormation({width,height,lanes:[five,five]});
+   const [left,right]=arenaFormation({width,height,lanes:[split,five]});
+   assert.deepEqual(left,unchanged,'a full enemy lane must not shrink a split formation');
+   assert.deepEqual(right,red);
+   for(const line of [blue,red]){
+    let previousEnd=0;
+    for(const hero of line){
+     assert.ok(hero.size>0&&hero.y-hero.size*1.03>=previousEnd,'even the highest idle caster must clear the previous shield');
+     previousEnd=hero.y+26;
+     assert.ok(previousEnd<=height,'last shield must stay inside the arena');
+    }
+   }
+  }
+ }
+});

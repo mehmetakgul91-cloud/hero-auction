@@ -1,5 +1,5 @@
-import {showSpecialBanner,createArenaFinale} from './arena-motion.js';
-import {createArenaStage} from './arena-stage.js';
+import {showSpecialBanner,createArenaFinale} from './arena-motion.js?v=round-stage-20261231';
+import {createArenaStage} from './arena-stage.js?v=packed-lane-20261231';
 import {createArenaSfx} from './arena-sfx.js?v=long-sfx-20261231';
 import {abilityName,abilityEffects} from './hero-ability-text.js';
 import {campaignResultCopy,campaignNextStageId,startCampaignNext} from '/commander-campaign-ui.js?v=campaign-entry-20261224';
@@ -9,7 +9,8 @@ import {mountCombinedPreparation} from '/combined-preparation.js';
 import {watchRecoveredRoom} from '/room-recovery-watch.js';
 import {roomReturnStatus} from '/room-return-status.js';
 import {createBotEntryConsent,botSettlementCopy} from '/bot-entry.js';
-import {mountSeriesChoice,seriesScoreText} from '/series-choice.js?v=rarity-countdown-20261231';
+import {mountSeriesChoice,seriesScoreText} from '/series-choice.js?v=round-stage-20261231';
+import {createRoundScene} from './arena-round.js?v=round-stage-20261231';
 const botEntryConsent=createBotEntryConsent();
 import {createVictoryChestPresentation} from '/victory-chest.js';
 import {applyHeroRarity,createSummaryHeroIdentity} from '/hero-rarity.js';
@@ -529,8 +530,7 @@ function playArenaFinale(){
  const winner=[0,1].includes(finalResult?.winner)?finalResult.winner:null;
  const english=document.documentElement.lang==='en',fallen=lastDefeatedCard?.classList.contains('dead')?lastDefeatedCard:null;
  const played=arenaFinale.play({blow:!!fallen,winner,label:english?'FINAL BLOW':'SON DARBE',strike:lastStrike,
-  victory:winner===0?(english?'VICTORY!':'ZAFER!'):(english?'DEFEAT':'YENİLGİ'),team:winner===0?(english?'Blue team wins':'Mavi takım kazandı'):(english?'Red team wins':'Kırmızı takım kazandı'),
-  confetti:winner===0,onVictory:()=>{if(winner===0)arenaSfx.play('victory');},onDone:()=>{arenaFinaleActive=false;}});
+  onVictory:()=>{if(winner===0)arenaSfx.play('victory');},onDone:()=>{arenaFinaleActive=false;}});
  if(played){arenaFinaleActive=true;combatEffects.clear();heroAttacks.clear();arenaStage.finale({card:fallen,winner});arenaSfx.play('finale');}
 }
 function specialSkillName(id,side){
@@ -663,7 +663,7 @@ async function build(overrideResult){
  $('battle-arena').hidden=true;
  arenaWeatherReady=false;arenaWeather.clear();arenaSceneLayout.clear();
  document.body.classList.remove('arena-results');document.querySelector('.controls').hidden=false;
- clearCombatPresentation();stop();if(victoryPendingTimer!==null){clearTimeout(victoryPendingTimer);victoryPendingTimer=null}resetArenaClock();$('round').textContent='0';arenaFinale.clear();lastDefeatedCard=null;arenaStage.reset();arenaTeamRenderer.reset();battlePresentationFinished=false;cursor=0;events=[];$('arena-score').hidden=true;if($('battle-summary'))$('battle-summary').hidden=true;victoryRevealDone=false;if(victoryRevealTimer!==null){clearTimeout(victoryRevealTimer);victoryRevealTimer=null}if($('arena-victory-reveal'))$('arena-victory-reveal').hidden=true;$('next').disabled=true;$('play').disabled=true;
+ clearCombatPresentation();stop();if(victoryPendingTimer!==null){clearTimeout(victoryPendingTimer);victoryPendingTimer=null}resetArenaClock();$('round').textContent='0';arenaFinale.clear();lastDefeatedCard=null;arenaStage.reset();arenaTeamRenderer.reset();battlePresentationFinished=false;cursor=0;events=[];$('arena-score').hidden=true;if($('battle-summary'))$('battle-summary').hidden=true;victoryRevealDone=false;if($('arena-victory-reveal')?.open)closeRound();if($('arena-victory-reveal'))$('arena-victory-reveal').hidden=true;$('next').disabled=true;$('play').disabled=true;
  $('message').textContent='Sunucudan gerçek savaş sonucu alınıyor…';
  try{
   let result=overrideResult;
@@ -769,6 +769,11 @@ let finalResult=null;
 let victoryChestPresentation=null;
 function resetVictoryChestPresentation(){victoryChestPresentation?.destroy();victoryChestPresentation=null;}
 function showVictoryChest(result){
+ // Do not consume the one-time reward animation behind the result banner.
+ if(roundScene&&!roundScene.closed){
+  if(result?.victoryChest||result?.victoryChestPending)roundScene.afterReveal=()=>showVictoryChest(result);
+  return;
+ }
  // This is a view of the winning seat's committed receipt, not a claim button.
  const panel=$('battle-summary');
  if(!auctionMode||finalResult?.winner!==0||!panel||!preparationMatchKey||leavingBattle)return;
@@ -829,7 +834,24 @@ function render(flash,displayRound){
   $('message').textContent=finalResult?.winner===null?'🤝 Beraberlik':finalResult?.winner===0?'🏆 Mavi takım kazandı!':'🏆 Kırmızı takım kazandı!';
  }
 }
-let victoryRevealDone=false,victoryRevealTimer=null,victoryPendingTimer=null;
+let victoryRevealDone=false,victoryPendingTimer=null,roundScene=null,choicePanel=null;
+function closeRound(){
+ choicePanel?.destroy();choicePanel=null;roundScene?.close();roundScene=null;
+}
+window.addEventListener('pagehide',closeRound);
+function openRound(resume=false){
+ closeRound();
+ const dialog=$('arena-victory-reveal'),winner=finalResult.winner;
+ const rect=$('battle-arena').getBoundingClientRect(),side=winner===1?1:0;
+ const heroes=states[side].slice(0,5),actors=arenaStage.inspect().actors;
+ const origins=heroes.map(hero=>{
+  const actor=actors.find(a=>a.side===side&&a.id===hero.id);
+  if(!actor||!rect.width||!rect.height)return null;
+  return {x:390*actor.x/rect.width,y:60+606*actor.y/rect.height,dead:actor.dead};
+ });
+ roundScene=createRoundScene({dialog,heroes,winner,origins,theme:arenaTheme.current()?.theme,
+  onFinish:()=>roundScene?.afterReveal?.(),reduced:!motion(),resume,english:document.documentElement.lang==='en'});
+}
 function podiumPortrait(hero,side){
  const universe=String(hero.id||'').split(':')[0]||'original';
  const key=universe+':'+hero.name;
@@ -857,52 +879,10 @@ function revealVictoryNow(){
  clearCombatPresentation(); // Existing victory deadline wins over particles and late damage labels.
  arenaFinale.clear();
  pauseArenaClock();
- const overlay=$('arena-victory-reveal');
- if(!overlay){showBattleSummary();return}
- const winner=finalResult.winner;
- overlay.dataset.winner=winner===null?'draw':winner===0?'blue':'red';
- $('arena-victory-label').textContent=winner===null?'BERABERLİK':winner===0?'MAVİ TAKIM':'KIRMIZI TAKIM';
- $('arena-victory-subtitle').textContent=winner===null?'ONURLU MÜCADELE':'ŞAMPİYONLAR PODYUMU';
- $('arena-victory-symbol').textContent=winner===null?'⚔':'🏆';
- const podium=$('arena-victory-podium');
- podium.replaceChildren();
- if(winner!==null){
-  const commander=finalResult.commanders?.[winner];
-  const id=commander?.commanderId;
-  const info=commanderDisplay[id];
-  const leader=document.createElement('div');leader.className='victory-commander';
-  const portrait=document.createElement('img');portrait.className='victory-commander-image';portrait.alt=info?info[1]+' Komutanı':'Komutan';
-  if(info&&commanderPortraits[id]){portrait.src=commanderPortraits[id];portrait.onerror=()=>{portrait.hidden=true}}
-  else portrait.hidden=true;
-  const title=document.createElement('strong');title.textContent=info?info[1].toUpperCase()+' KOMUTANI':'TAKIM KOMUTANI';
-  const caption=document.createElement('span');caption.textContent='♛ ŞAMPİYON TAKIMIN LİDERİ';
-  leader.append(portrait,title,caption);podium.before(leader);
-  const old=overlay.querySelectorAll('.victory-commander');for(const node of old)if(node!==leader)node.remove();
- }else{overlay.querySelectorAll('.victory-commander').forEach(node=>node.remove())}
- const side=winner===null?null:winner;
- if(side!==null&&states[side]){
-  // Center stage is highest; the other four podium places flank the champion.
-  const order=[2,0,1,3,4];
-  for(const [slot,index] of order.entries()){
-   const hero=states[side][index];if(!hero)continue;
-   const standing=hero.hp>0;
-   const figure=document.createElement('div');figure.className='victory-podium-hero'+(standing?'':' victory-podium-fallen');
-   figure.style.setProperty('--podium-order',String(slot));
-   const art=document.createElement('div');art.className='victory-podium-art';
-   const fallback=document.createElement('span');fallback.className='victory-podium-fallback';fallback.textContent=hero.name.slice(0,1);art.append(fallback);
-   void podiumPortrait(hero,side).then(url=>{if(!url||!art.isConnected)return;const img=document.createElement('img');img.alt=hero.name;img.loading='eager';img.onload=()=>{if(art.isConnected){fallback.remove();art.append(img)}};img.src=url});
-   const name=document.createElement('strong');name.className='victory-podium-name';name.textContent=hero.name;
-   const status=document.createElement('span');status.className='victory-podium-status';status.textContent=standing?'AYAKTA':'ELENDİ';
-   const base=document.createElement('div');base.className='victory-podium-base';base.textContent=String(slot+1).padStart(2,'0');
-   figure.append(art,name,status,base);podium.append(figure);
-  }
- }else{
-  const draw=document.createElement('p');draw.className='victory-podium-draw';draw.textContent='İki takım da sonuna kadar mücadele etti.';podium.append(draw);
- }
- overlay.hidden=false;
- const finish=()=>{if(overlay.hidden)return;overlay.hidden=true;if(victoryRevealTimer!==null){clearTimeout(victoryRevealTimer);victoryRevealTimer=null}showBattleSummary()};
- $('arena-victory-continue').onclick=finish;
- victoryRevealTimer=setTimeout(finish,6500);
+ // Build the authoritative result underneath the native dialog immediately.
+ // The server review window and the animation overlap instead of stacking.
+ try{openRound();}catch(error){console.warn('Round art unavailable',error);}
+ showBattleSummary();
 }
 function showBattleSummary(){
  const panel=$('battle-summary');if(!panel||!finalResult)return;
@@ -1146,16 +1126,17 @@ async function showAuctionRematch(){
  const completedMatchKey=preparationMatchKey,expectedMatchId=auctionCode+':'+String(completedMatchKey||'').replace(/:r\d{1,2}$/,'');
  try{const response=await fetch('/api/battle-auction-complete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:auctionCode,token:auctionToken,...(completedMatchKey?{expectedMatchId}:{})})});const data=await response.json();if(!response.ok)throw Error(data.error||'Savaş tamamlanamadı');
  if(leavingBattle||preparationMatchKey!==completedMatchKey)return;
+ if(data.seriesMatch?.length>1)roundScene?.setScore(data.seriesMatch,data.seat);
  showVictoryChest(data);showBotSettlementStatus(data);
  const controls=$('battle-summary');if(!controls)return;
  // A best-of-N series continues with the between-battle choice; the rematch
  // offer only appears once the whole series is decided.
  if(data.seriesMatch?.length>1&&data.seriesMatch.phase!=='done'){
-  const holder=document.createElement('div');holder.className='series-choice-holder';
-  const heading=$('battle-summary-title');if(heading)heading.after(holder);else controls.prepend(holder);
-  mountSeriesChoice({root:holder,code:auctionCode,token:auctionToken,completedKey:completedMatchKey,english:document.documentElement.lang==='en',
+  if(!roundScene||roundScene.closed)openRound(true);
+  const holder=$('arena-victory-reveal').querySelector('.series-choice-holder');
+  choicePanel=mountSeriesChoice({root:holder,scene:roundScene,play:name=>arenaSfx.play(name),onLeave:leaveBattleAndGoHome,code:auctionCode,token:auctionToken,completedKey:completedMatchKey,english:document.documentElement.lang==='en',
    navigate:(code,token)=>{if(leavingBattle)return;leavingBattle=true;const next='/battle-preview.html?'+new URLSearchParams({auctionCode:code,auctionToken:token});window.HeroPlatform?.beforeNavigate(next);location.replace(next);},
-   onDone:()=>{holder.remove();battleRematchShown=false;void showAuctionRematch();}});
+   onDone:()=>{closeRound();battleRematchShown=false;void showAuctionRematch();}});
   return;
  }
  const actions=document.createElement('section');actions.className='arena-rematch-actions';
