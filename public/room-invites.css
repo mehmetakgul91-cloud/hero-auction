@@ -36,3 +36,4 @@
 @media(prefers-reduced-motion:reduce){.room-invites,.room-invites *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 .room-invites-announcement{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.room-invite-rounds{display:inline-block;padding:2px 7px;margin:0 4px 2px 0;border-radius:6px;background:#f5d490;color:#312211;font:800 12px/1.35 system-ui;letter-spacing:0;white-space:nowrap;vertical-align:middle}

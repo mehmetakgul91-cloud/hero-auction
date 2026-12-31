@@ -7,7 +7,7 @@ class Element{
 }
 const invitation={id:'invite-1',from:{name:'Host',playerId:'HA-HOST'},to:{name:'Guest',playerId:'HA-GUEST'},code:'123',status:'pending'};
 function setup({fetcher,onJoined=()=>{},onHosted=()=>{},canStart=()=>true,storage=new Map(),createUI=createRoomInvitesUI}={}){
- const ids=['room-invites','room-invites-list','room-invites-summary','room-invites-message','room-invites-next','room-invites-history','room-invites-announcement','room-invite-compose-message','room-invite-open','room-invite-compose','room-invite-friend','room-invite-send'];const nodes=Object.fromEntries(ids.map(id=>[id,new Element()]));nodes['room-invite-compose'].hidden=true;
+ const ids=['room-invites','room-invites-list','room-invites-summary','room-invites-message','room-invites-next','room-invites-history','room-invites-announcement','room-invite-compose-message','room-invite-open','room-invite-compose','room-invite-series','room-invite-friend','room-invite-send'];const nodes=Object.fromEntries(ids.map(id=>[id,new Element()]));nodes['room-invite-compose'].hidden=true;
  const calls=[],events={},timers=[];const win={fetch:async(path,options)=>{calls.push([path,JSON.parse(options.body),options]);return {ok:true,json:async()=>fetcher?fetcher(path,JSON.parse(options.body)):path==='/api/friend/invitations'?{incoming:[invitation],outgoing:[]}:{}}},setInterval:fn=>{timers.push(fn);return 1},clearInterval(){},addEventListener:(n,fn)=>events[n]=fn,removeEventListener:n=>delete events[n],localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}};
  const doc={getElementById:id=>nodes[id],createElement:()=>new Element(),activeElement:null};const ui=createUI({document:doc,window:win,onJoined,onHosted,canStart});return {ui,nodes,calls,events,timers,storage,doc};
 }
@@ -111,7 +111,7 @@ test('pagehide discards a pending failed poll and pageshow can recover normally'
 });
 test('new lobby friend action is wired into the same invitation sender, not a new API',async()=>{
  const {readFile}=await import('node:fs/promises');const app=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
- assert.match(app,/onInvite:playerId=>roomInvitesUI\.sendTo\(playerId\)/);
+ assert.match(app,/onInvite:\(playerId,length\)=>roomInvitesUI\.sendTo\(playerId,length\)/);
 });
 test('passive network failure and recovery never overwrite a genuine action error',async()=>{
  let failPoll=false;const f=setup({fetcher:p=>{if(p==='/api/friend/invitations'){if(failPoll)throw Error('Load failed');return {incoming:[invitation],outgoing:[]}}throw Error('Insufficient gold')}});
@@ -263,7 +263,7 @@ test('failed receipt save remains visible and retry clears success without hidin
 test('CrazyGames adaptation preserves the same admission cleanup without changing invitation API or consent',async()=>{
  const fs=await import('node:fs'),{crazyGamesSource}=await import('../crazygames-build.js');
  const source=crazyGamesSource(fs.readFileSync(new URL('../public/room-invites.js',import.meta.url),'utf8'),'.js');
- const {createRoomInvitesUI:adapted}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+ const {createRoomInvitesUI:adapted}=await import('data:text/javascript;base64,'+Buffer.from(source.replaceAll("from './","from '"+new URL('../public/',import.meta.url).href)).toString('base64'));
  let status='pending';const f=setup({createUI:adapted,fetcher:()=>({incoming:[],outgoing:[{...invitation,status}]})});
  f.ui.setLogin({authToken:'portal-account'});f.ui.setRoom({...admittedRoom,phase:'waiting',players:[invitation.from,null]},'portal-seat');await tick();assert.equal(f.nodes['room-invites'].hidden,false);
  f.ui.setRoom(admittedRoom,'portal-seat');status='joined';await f.ui.refresh();assert.equal(f.nodes['room-invites'].hidden,true);
@@ -277,4 +277,26 @@ test('another-tab handled receipt arriving before ACK retains explicit recovery 
  current={...invitation,status:'joined',room:{...admittedRoom,me:1},token:'shared-seat'};await f.ui.refresh();assert.equal(joins,0);assert.equal(f.nodes['room-invites'].hidden,false);
  current={...invitation,status:'joined'};await f.ui.refresh();assert.equal(joins,0);const open=buttons(f).find(button=>button.textContent==='Güncel odayı aç');assert.ok(open,'another tab did not navigate this tab; explicit recovery remains reachable');
  open.onclick();await tick();assert.equal(joins,1);assert.equal(f.nodes['room-invites'].hidden,true);
+});
+
+test('Play invitation selects the room format independently of the private room menu',async()=>{
+ const f=setup({fetcher:p=>p==='/api/friends'?{friends:[invitation.to]}:p==='/api/create'?{room:{...waitingRoom,seriesLength:5},token:'host'}:{incoming:[],outgoing:[]}});
+ f.nodes['room-series']={value:'1'};f.ui.setLogin({authToken:'host'});await tick();
+ f.nodes['room-invite-open'].onclick();await tick();
+ const slot=f.nodes['room-invite-series'],choices=slot.children[0].children[1].children;
+ const radio=choices.find(option=>option.children[0].value==='5').children[0];radio.checked=true;radio.onchange();
+ f.nodes['room-invite-friend'].value='HA-GUEST';f.nodes['room-invite-send'].onclick();await tick();
+ assert.equal(f.calls.find(([p])=>p==='/api/create')[1].seriesLength,5);
+ assert.equal(f.nodes['room-series'].value,'1');assert.match(contents(slot),/5 tur/);
+ f.ui.destroy();
+});
+test('each invitation shows its own rounds before confirmation and while queued',async()=>{
+ const incoming=[{...invitation,seriesLength:7},{...invitation,id:'second',seriesLength:1}];
+ const f=setup({fetcher:()=>({incoming,outgoing:[]})});f.ui.setLogin({authToken:'guest'});await tick();
+ const list=f.nodes['room-invites-list'];
+ assert.match(contents(list),/7 tur/);assert.match(f.nodes['room-invites-announcement'].textContent,/7 tur/);
+ assert.match(buttons(f)[0].attrs['aria-describedby'],/room-invite-rounds/);
+ f.nodes['room-invites-next'].onclick();assert.match(contents(list),/1 tur/);assert.doesNotMatch(contents(list),/7 tur/);
+ incoming[1].status='queued';await f.ui.refresh(true);assert.match(contents(list),/1 tur/);
+ assert.ok(f.calls.every(([p])=>p==='/api/friend/invitations'));f.ui.destroy();
 });

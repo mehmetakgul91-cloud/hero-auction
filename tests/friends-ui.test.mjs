@@ -236,3 +236,27 @@ test('delayed native close event cannot dismiss a newly reopened picker',async()
  const f=portalFixture();f.ui.setLogin({authToken:'owner'});f.ui.setRoom(waitingRoom);await tick();
  f.ui.openForRoom();f.ui.close();f.ui.openForRoom();f.dialogEvents.close();assert.equal(f.dialog.open,true);f.ui.close();
 });
+
+test('Friends lets the host select each series format and retains it across a roster refresh',async()=>{
+ for(const length of [1,3,5,7]){
+  const sent=[],f=await inviteFixture({onInvite:async (...args)=>sent.push(args)});
+  findButton(f,'DAVET ET').onclick();
+  const radios=()=>elements(f.nodes['friends-lists']).filter(el=>el.type==='radio');
+  assert.deepEqual(radios().map(el=>el.value),['1','3','5','7']);
+  assert.equal(radios().find(el=>el.checked).value,'3');
+  const chosen=radios().find(el=>el.value===String(length));chosen.checked=true;chosen.onchange();
+  await f.ui.refresh(true);
+  assert.equal(radios().find(el=>el.checked).value,String(length));
+  assert.deepEqual(sent,[]);
+  findButton(f,'ODA OLUŞTUR VE DAVET ET').onclick();await tick();
+  assert.deepEqual(sent,[['HA-ONLINE',length]]);
+  f.ui.destroy();
+ }
+});
+test('already hosted room has one read-only format in Friends',async()=>{
+ const f=await inviteFixture();f.ui.setRoom({code:'123',phase:'waiting',mode:'friend',me:0,players:[{},null],seriesLength:7});
+ findButton(f,'DAVET ET').onclick();
+ const fields=elements(f.nodes['friends-lists']);
+ assert.equal(fields.some(el=>el.type==='radio'),false);assert.ok(fields.some(el=>el.textContent==='7 tur'));
+ f.ui.destroy();
+});

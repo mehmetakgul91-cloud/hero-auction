@@ -1,3 +1,5 @@
+import {normalizeSeriesLength} from './series-rules.js';
+import {inviteSeriesField} from './invite-series.js';
 import {ROOM_INVITE_LABELS} from './room-invites.js';
 // Public IDs and relationship state only; never put login tokens into markup.
 export function createFriendsUI({document:doc=globalThis.document,window:win=globalThis.window,translate=t=>t,notify=()=>{},onOpen=()=>{},onInvite=null,opponentRoot=null}={}){
@@ -9,7 +11,7 @@ export function createFriendsUI({document:doc=globalThis.document,window:win=glo
  const canOpenRoom=()=>!!login?.authToken&&!!room&&canHostInvite();
  function updateRoomEntry(){if(roomOpen){roomOpen.hidden=!canOpenRoom();roomOpen.setAttribute('aria-expanded',String(roomView));}}
  let login=null,data=null,room=null,generation=0,pending=false,mutating=false,opponentBusy=false,timer=null,requestSerial=0,suspended=false;
- let inviteTarget=null,inviteBusy=false,inviteRevision=0,invitationState={incoming:[],outgoing:[]},requestDisclosure=null;
+ let inviteTarget=null,inviteLength,inviteBusy=false,inviteRevision=0,invitationState={incoming:[],outgoing:[]},requestDisclosure=null;
  const sentInvite=id=>[...invitationState.outgoing].reverse().find(i=>i.to?.playerId===id&&['pending','queued'].includes(i.status));
  function setInvitations(next){if(JSON.stringify(next)===JSON.stringify(invitationState))return;invitationState=next;if(panel&&!panel.hidden&&!$('friends-lists')?.contains(doc.activeElement))renderLists();}
  const node=(tag,text,cls)=>{const el=doc.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el};
@@ -47,20 +49,25 @@ export function createFriendsUI({document:doc=globalThis.document,window:win=glo
   if(!canHostInvite()){message('Davet için önce mevcut odandan ayrılmalısın.');return}
   if(['pending','queued'].includes(sentInvite(id)?.status)){message('Yanıt bekleniyor');return}
   if(!onlineFriend(id)){message('Bu arkadaş artık çevrimiçi değil veya arkadaş listende yok.');return}
-  inviteTarget=id;inviteRevision++;message('');renderLists();$('friends-lists')?.querySelector?.('.friend-invite-send')?.focus();
+  inviteTarget=id;inviteLength=normalizeSeriesLength($('room-series')?.value);inviteRevision++;message('');renderLists();
+  const list=$('friends-lists');
+  list?.querySelector?.(room?'.friend-invite-send':'.invite-round-options input:checked')?.focus();
  }
  async function confirmInvite(id,version,revision){
   if(version!==generation||revision!==inviteRevision||inviteTarget!==id||mutating||inviteBusy||!login?.authToken||panel?.hidden)return;
   if(['pending','queued'].includes(sentInvite(id)?.status)){inviteTarget=null;inviteRevision++;renderLists();return}
   if(!canHostInvite()||!onlineFriend(id)){inviteTarget=null;inviteRevision++;message(canHostInvite()?'Bu arkadaş artık çevrimiçi değil veya arkadaş listende yok.':'Davet için önce mevcut odandan ayrılmalısın.');renderLists();return}
   inviteBusy=true;renderLists();message('İşleniyor…');
-  try{const sent=await onInvite(id);if(version!==generation||revision!==inviteRevision)return;if(sent!==false){inviteTarget=null;inviteRevision++;message('Maç daveti gönderildi.');notify(t('Maç daveti gönderildi.'))}else message('');}
+  try{const sent=await onInvite(id,room?normalizeSeriesLength(room.seriesLength,1):inviteLength);if(version!==generation||revision!==inviteRevision)return;if(sent!==false){inviteTarget=null;inviteRevision++;message('Maç daveti gönderildi.');notify(t('Maç daveti gönderildi.'))}else message('');}
   catch(e){if(version===generation&&revision===inviteRevision)message(e.message)}
   finally{if(version===generation){inviteBusy=false;if(panel&&!panel.hidden)renderLists()}}
  }
  function inviteConfirmation(person){
   const version=generation,revision=inviteRevision,box=node('div',undefined,'friend-invite-confirm');box.setAttribute('role','group');box.setAttribute('aria-label',t('Davet edilecek arkadaş')+': '+person.name);
   const name=node('strong',person.name);name.setAttribute('translate','no');box.append(name,node('p',t('Arkadaşını özel odana davet et. Mevcut maçı varsa bitince katılır. Oda oluşturmak ücretsiz; maça giriş kişi başı 50 altın.'),'hint'));
+  box.append(inviteSeriesField(doc,t,{name:'friend-rounds',value:inviteLength,room,busy:inviteBusy,
+   onChange:length=>{if(version===generation&&revision===inviteRevision&&!inviteBusy)inviteLength=length}
+  }));
   const actions=node('div',undefined,'friend-actions'),confirm=node('button',t(room?'BU ODAYA DAVET ET':'ODA OLUŞTUR VE DAVET ET'),'outline friend-invite-send'),cancel=node('button',t('VAZGEÇ'),'outline');
   confirm.type=cancel.type='button';confirm.disabled=cancel.disabled=inviteBusy;confirm.onclick=()=>void confirmInvite(person.playerId,version,revision);cancel.onclick=()=>{if(version!==generation||revision!==inviteRevision||inviteBusy)return;inviteTarget=null;inviteRevision++;message('');renderLists()};actions.append(confirm,cancel);box.append(actions);return box;
  }

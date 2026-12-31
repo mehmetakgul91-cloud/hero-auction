@@ -166,3 +166,11 @@ test('a delayed commander read cannot block lobby or invite acceptance',async()=
  gate.resolve();await flush();assert.equal(f.run('room.code'),'123');
  assert.equal(f.$('commander-onboarding').hidden,true);
 });
+test('shared link previews the chosen rounds and carries the expectation only on explicit acceptance',async()=>{
+ for(const rounds of [1,3,5,7]){
+  const joined=[];
+  const {c,calls}=controller({url:'https://game.test/?join=012&rounds='+rounds,join:async (...args)=>{joined.push(args);return {token:'seat',room:{code:'012'}}}});
+  c.sync();assert.equal(calls.states.at(-1).seriesLength,rounds);
+  assert.deepEqual(joined,[]);await c.accept();assert.deepEqual(joined,[['012',rounds]]);
+ }
+});

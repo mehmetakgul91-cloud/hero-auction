@@ -14,9 +14,11 @@ test('room invitations wait for authoritative live battle then join once, never 
   const [host,guest,opponent,stranger]=users;
   const [hid,gid]=await Promise.all([host,guest].map(async u=>(await post('/api/friends',u)).playerId));
   await post('/api/friend/add',{...host,playerId:gid});await post('/api/friend/accept',{...guest,playerId:hid});
-  const target=await post('/api/create',host);const send={...host,code:target.room.code,token:target.token,playerId:gid};
+  const target=await post('/api/create',{...host,seriesLength:5});const send={...host,seriesLength:1,code:target.room.code,token:target.token,playerId:gid};
   await post('/api/friend/invite',{},401);await post('/api/friend/invite',{...stranger,code:target.room.code,token:target.token,playerId:gid},403);
   const sent=await post('/api/friend/invite',send);const id=sent.outgoing[0].id;
+  assert.equal(sent.outgoing[0].seriesLength,5,'invite cannot override the room length');
+  assert.equal((await post('/api/friend/invitations',guest)).incoming[0].seriesLength,5);
   assert.equal((await post('/api/friend/invite',send)).outgoing.length,1);
   assert.equal((await post('/api/friend/invitations',guest)).incoming[0].status,'pending');
   const gold=async u=>(await post('/api/wallet',u)).gold;
@@ -46,7 +48,7 @@ test('room invitations wait for authoritative live battle then join once, never 
   const results=await Promise.all(Array.from({length:5},()=>post('/api/friend/invitations',guest)));
   assert.ok(results.every(r=>r.incoming[0].status==='joined'),JSON.stringify(results));assert.equal(new Set(results.map(r=>r.incoming[0].token)).size,1);
   assert.deepEqual(await Promise.all([host,guest].map(gold)),beforeJoin.map(g=>g-50));
-  const joined=results[0].incoming[0];assert.equal(joined.room.code,target.room.code);assert.equal(joined.room.me,1);
+  const joined=results[0].incoming[0];assert.equal(joined.room.code,target.room.code);assert.equal(joined.room.me,1);assert.equal(joined.seriesLength,5);assert.equal(joined.room.seriesLength,5);
   const hostResult=(await post('/api/friend/invitations',host)).outgoing[0];assert.equal(hostResult.status,'joined');assert.ok(!('token' in hostResult));assert.ok(!('room' in hostResult));
   await post('/api/friend/invite/ack',{...host,inviteId:id},404);await post('/api/friend/invite/ack',{...guest,inviteId:id});assert.ok(!('token' in (await post('/api/friend/invitations',guest)).incoming[0]));
  }finally{child.kill('SIGTERM');await new Promise(resolve=>{if(child.exitCode!==null)return resolve();child.once('exit',resolve);setTimeout(resolve,2000).unref()})}

@@ -21,3 +21,13 @@ test('send/cancel spam is rate limited and recipients have bounded pending invit
  for(let n=0;n<20;n++){const i=store.create('a','b',room);store.cancel('a',i.id)}assert.throws(()=>store.create('a','b',room),{status:429});time=60000;assert.ok(store.create('a','b',room));
  for(let n=0;n<49;n++)store.create('sender-'+n,'b',room);assert.throws(()=>store.create('final-sender','b',room),{status:409});
 });
+
+test('a persisted invitation retains the original room format even after a code is reused',()=>{
+ const store=createRoomInvites();
+ const first=store.create('host','guest',{code:'012',created:1,seriesLength:7});
+ const second=store.create('host','guest',{code:'012',created:2,seriesLength:3});
+ const restored=createRoomInvites();restored.restore(JSON.parse(JSON.stringify(store.snapshot())));
+ assert.equal(restored.items.get(first.id).seriesLength,7);
+ assert.equal(restored.items.get(second.id).seriesLength,3);
+ assert.equal(store.create('host','other',{code:'013',created:3}).seriesLength,1);
+});
