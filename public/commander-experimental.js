@@ -67,6 +67,7 @@ function initializeCommanderControls(){
  }
  function renderControls(){
   const selecting=!!magicControls?.isSelecting();
+  if(selecting)delete status.dataset.routine;
   normal.hidden=ultimate.hidden=selecting;
   normal.disabled=!canCast('normal');ultimate.disabled=!!state?.ultimateTargeting||!canCast('ultimate');
   const ready=!selecting&&!ultimate.disabled;ultimate.classList?.toggle('commander-ultimate-ready',ready);
@@ -76,6 +77,8 @@ function initializeCommanderControls(){
   if(state){normal.title=commanderTimingText(state.commanderId);normal.textContent='Normal · '+getCommanderAbilityCost(state.commanderId,'normal')+(perfect&&!normal.disabled?' · Doğru an +%'+Math.round(COMMANDER_TIMING_BONUS[state.commanderId]*100):'');ultimate.textContent=commanderUltimateName(state.commanderId)+' · '+(state.abilities?.[state.side]?.ultimateTargetLocked?'Bu maçta kilitli':ultimateUsed()?'Kullanıldı':getCommanderAbilityCost(state.commanderId,'ultimate')+(ready?' · Hazır':''));ultimate.title=commanderUltimateDescription(state.commanderId);}
   if(!selecting&&state){
    const own=state.abilities?.[state.side]||{},noTarget=commanderTargetMode(state.commanderId,'ultimate')&&!requiredMagicTargets('ultimate',targetHeroes('ultimate'),targetContext('ultimate'));
+   // Keep actionable notices visible; the routine telemetry is not a mobile row.
+   if(!state.finished&&!own.ultimateTargetLocked&&!(own.ultimateTargetRetryMs>0)&&!(!ultimateUsed()&&Number(own.ultimateEnergy)>=getCommanderAbilityCost(state.commanderId,'ultimate')&&noTarget))status.dataset.routine='true';else delete status.dataset.routine;
    status.textContent=state.finished?'Savaş tamamlandı':own.ultimateTargetLocked?'Üç hedef seçimi doldu · Ulti kapalı':own.ultimateTargetRetryMs>0?'Ultiyi tekrar açmak için '+Math.ceil(own.ultimateTargetRetryMs/1000)+' sn':!ultimateUsed()&&Number(own.ultimateEnergy)>=getCommanderAbilityCost(state.commanderId,'ultimate')&&noTarget?'Ulti dolu · uygun hedef yok':`Tur ${state.round} · Sv. ${state.abilityStats?.level||0} · Beceri tabanı +${state.abilityStats?.normalBase??0} · +${state.abilityStats?.energyPerRound||12} / tur (${ultimateUsed()?'normal':'normal + ulti'})`;
   }
  }
@@ -123,7 +126,7 @@ function initializeCommanderControls(){
   refreshing=true;
   try{applySnapshot(await request())}
   catch(e){if(!stopped){
-   status.textContent='⚠ '+e.message;
+   delete status.dataset.routine;status.textContent='⚠ '+e.message;
    if([403,404,410].includes(e.status)||/bulunamadı|sona erdi/i.test(e.message)){
     finish();window.dispatchEvent(new CustomEvent('heroarena:connection-lost'));
    }
@@ -132,7 +135,7 @@ function initializeCommanderControls(){
  }
  async function sendCast({ability,targetIds}){
   if(!canCast(ability))throw Error('Yetenek henüz hazır değil.');
-  busy=true;renderControls();status.textContent='Yetenek sunucuya gönderiliyor…';
+  busy=true;renderControls();delete status.dataset.routine;status.textContent='Yetenek sunucuya gönderiliyor…';
   const targetWindowId=ability==='ultimate'?myTargetWindow()?.id:undefined;
   try{applySnapshot(await request('POST',{ability,requestId:crypto.randomUUID().replaceAll('-','_'),targetIds,targetWindowId}))}
   finally{busy=false;renderControls();void refresh()}
@@ -140,7 +143,7 @@ function initializeCommanderControls(){
  async function openUltimate(){
   busy=true;renderControls();
   try{applySnapshot(await request('POST',{action:'open-ultimate',requestId:crypto.randomUUID().replaceAll('-','_')}));}
-  catch(e){if(!stopped)status.textContent='⚠ '+e.message;}
+  catch(e){if(!stopped){delete status.dataset.routine;status.textContent='⚠ '+e.message;}}
   finally{busy=false;renderControls();refreshSelection();void refresh();}
  }
  function cast(ability){
@@ -148,7 +151,7 @@ function initializeCommanderControls(){
   if(ability==='ultimate'&&hasTargetWindows()){void openUltimate();return;}
   if(commanderTargetMode(state.commanderId,ability)){
    ensureTargetControls().begin(ability,targetHeroes(ability),targetContext(ability));
-  }else void sendCast({ability}).catch(e=>{if(!stopped)status.textContent='⚠ '+e.message});
+  }else void sendCast({ability}).catch(e=>{if(!stopped){delete status.dataset.routine;status.textContent='⚠ '+e.message}});
  }
  window.addEventListener('heroarena:commander-effect-lock',()=>{
   renderControls();if(state)refreshSelection();

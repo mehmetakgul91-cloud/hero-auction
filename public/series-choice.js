@@ -1,5 +1,6 @@
 // Between-battle choice of a best-of-N series: replace one hero with an offer,
 // or give one hero a star. The server owns offers, timers and results.
+import {heroRarity,heroRarityLabel} from './hero-rarity.js';
 import {SERIES_MAX_STARS,SERIES_STAR_BONUS} from './series-rules.js';
 import {TEAM_BONDS,BOND_IDS,MAX_BOND_COUNT,bondName,heroBond,countBonds,bondTier,bondCountLabel,bondPercent} from './team-bonds.js';
 
@@ -70,6 +71,10 @@ export function mountSeriesChoice({root,code,token,completedKey,english=false,fe
  const timer=el('div',undefined,'series-timer'),bar=el('span'),timeLeft=el('small','','series-time-left');timer.append(bar);timer.hidden=true;timeLeft.hidden=true;
  head.append(caption,score,timeLeft,timer);
  const title=el('h2','','series-title');title.id='series-choice-title';
+ const finalCountdown=el('div',undefined,'series-final-countdown');
+ finalCountdown.setAttribute('role','timer');finalCountdown.setAttribute('aria-live','off');finalCountdown.hidden=true;
+ const finalCountdownLabel=el('small',pick('Son saniyeler','Final seconds')),finalCountdownNumber=el('strong','');
+ finalCountdown.append(finalCountdownLabel,finalCountdownNumber);
  // Two large choices instead of tabs: what each one does is written on it.
  const tabs=el('div',undefined,'series-tabs');tabs.setAttribute('role','radiogroup');tabs.setAttribute('aria-labelledby','series-choice-title');
  const modeCard=(id,icon,name,text)=>{const card=el('button',undefined,'series-tab');card.type='button';card.setAttribute('role','radio');card.setAttribute('data-mode',id);card.append(el('span',icon,'series-tab-icon'),el('strong',name),el('small',text));tabs.append(card);return card;};
@@ -83,7 +88,7 @@ export function mountSeriesChoice({root,code,token,completedKey,english=false,fe
  const summary=el('p','','series-summary');summary.hidden=true;
  const confirm=el('button',pick('Seçimi onayla','Confirm choice'),'primary series-confirm');confirm.type='button';
  const status=el('p','','series-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
- panel.append(head,title,tabs,bonds,steps,picked,hint,list,summary,confirm,status);
+ panel.append(finalCountdown,head,title,tabs,bonds,steps,picked,hint,list,summary,confirm,status);
  root.append(panel);
  let data=null,mode=null,offerId=null,outId=null,heroId=null,busy=false,disposed=false,pollTimer=null,tickTimer=null,finished=false;
 
@@ -91,12 +96,18 @@ export function mountSeriesChoice({root,code,token,completedKey,english=false,fe
  function selectMode(next){mode=next;offerId=null;outId=null;heroId=null;render();}
  replaceTab.onclick=()=>selectMode('replace');strengthenTab.onclick=()=>selectMode('strengthen');
  const roleOf=hero=>roleNames[lang][hero.role]||hero.role||'';
+ function rarityChip(hero){
+  const rarity=heroRarity(hero),chip=el('span',heroRarityLabel(rarity,lang),'series-rarity');
+  chip.setAttribute('data-rarity',rarity);
+  return chip;
+ }
 
  function heroRow(hero,{selected,disabled,label,detail,team,tone}){
   const row=el('button',undefined,'series-hero');row.type='button';row.disabled=!!disabled;row.setAttribute('aria-pressed',String(!!selected));
   if(tone)row.setAttribute('data-tone',tone);
   const mark=el('span',selected?'✓':'','series-hero-mark');mark.setAttribute('aria-hidden','true');
   const main=el('span',undefined,'series-hero-main'),info=el('small',roleOf(hero)+(hero.stars!==undefined?' · '+stars(hero.stars):''));
+  info.append(rarityChip(hero));
   const chip=bondChip(seriesHeroBond(hero),team||[hero]);if(chip)info.append(chip);
   main.append(el('strong',hero.name),info);
   if(detail)main.append(el('small',detail,'series-hero-detail'));
@@ -141,7 +152,7 @@ export function mountSeriesChoice({root,code,token,completedKey,english=false,fe
   picked.replaceChildren();picked.hidden=false;
   const info=el('span',undefined,'series-picked-main');
   info.append(el('small',pick('Takıma girecek','Coming in')),el('strong',offer.name));
-  const line=el('small',roleOf(offer));const chip=bondChip(seriesHeroBond(offer),[...team,offer]);if(chip)line.append(chip);info.append(line);
+  const line=el('small',roleOf(offer));line.append(rarityChip(offer));const chip=bondChip(seriesHeroBond(offer),[...team,offer]);if(chip)line.append(chip);info.append(line);
   const back=el('button',pick('Başkasını seç','Pick another'),'series-back');back.type='button';back.onclick=()=>{offerId=null;outId=null;render();};
   picked.append(info,back);
  }
@@ -198,11 +209,19 @@ export function mountSeriesChoice({root,code,token,completedKey,english=false,fe
 
  function renderTimer(){
   const s=data?.series;
-  if(!s||s.phase!=='choice'||!s.deadline){timer.hidden=true;timeLeft.hidden=true;return;}
+  if(!s||s.phase!=='choice'||!s.deadline){timer.hidden=true;timeLeft.hidden=true;finalCountdown.hidden=true;return;}
   const offset=(data.serverNow||now())-data.receivedAt,current=now()+offset;
   const start=s.choiceStartsAt||s.deadline-30000,total=Math.max(1,s.deadline-start),left=Math.max(0,s.deadline-current);
   const seconds=Math.ceil(left/1000);
   timer.hidden=false;timeLeft.hidden=false;bar.style.width=Math.min(100,left/total*100)+'%';timer.setAttribute('data-low',String(seconds<=10));
+  // The server's deadline is unchanged. Warn only a seat that has not
+  // confirmed a choice; never block a last-second tap on a hero or Confirm.
+  finalCountdown.hidden=!!s.chosen||seconds<1||seconds>5;
+  if(!finalCountdown.hidden){
+   const number=String(seconds),label=pick(seconds+' saniye kaldı',seconds+' seconds left');
+   if(finalCountdownNumber.textContent!==number)finalCountdownNumber.textContent=number;
+   finalCountdown.setAttribute('aria-label',label);
+  }
   timeLeft.textContent=pick(seconds+' sn',seconds+' s');
   timer.setAttribute('aria-label',pick(seconds+' saniye kaldı',seconds+' seconds left'));
  }
