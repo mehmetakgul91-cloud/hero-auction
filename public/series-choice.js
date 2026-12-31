@@ -125,6 +125,15 @@ export function mountSeriesChoice({root,code,token,completedKey,scene=null,play=
   chip.setAttribute('data-rarity',rarity);
   return chip;
  }
+ function lineage(hero){
+  const id=seriesHeroBond(hero)||hero.bond?.bond,bond=TEAM_BONDS[id];
+  if(!bond)return el('span',pick('Bağı yok','No bond'),'series-lineage');
+  const chip=el('span',undefined,'series-lineage'),icon=el('span',bond.icon);
+  icon.setAttribute('aria-hidden','true');
+  chip.setAttribute('data-bond',id);chip.setAttribute('style','--lineage:'+bond.color);
+  chip.append(icon,el('span',bondName(id,lang)));
+  return chip;
+ }
  function portrait(hero){
   const img=el('img'),src=heroPortraitSource(hero);
   img.alt='';if(src)img.src=src;else img.hidden=true;
@@ -132,7 +141,15 @@ export function mountSeriesChoice({root,code,token,completedKey,scene=null,play=
  }
  function card(hero,cls,action){
   const card=action?btn(undefined,cls,action):el('div',undefined,cls);
-  card.append(portrait(hero),el('strong',hero.name),badge(hero));return card;
+  card.append(portrait(hero),el('strong',hero.name));
+  // Offers already have the projected bond under the portrait. Keep both
+  // identities visible after choosing, even when the team totals don't change.
+  if(action)card.append(badge(hero));
+  else{
+   const meta=el('span',undefined,'series-card-meta');
+   meta.append(badge(hero),lineage(hero));card.append(meta);
+  }
+  return card;
  }
  function renderField(team,offer,chosen){
   field.replaceChildren();bonds.replaceChildren(el('strong',pick('Bağların','Your bonds')));
@@ -156,7 +173,7 @@ export function mountSeriesChoice({root,code,token,completedKey,scene=null,play=
    if(src)sprite.style.backgroundImage='url("'+src+'")';else sprite.append(portrait(hero));
    const count=clampStars(hero.stars)+(chosen?.heroId===hero.id?1:0);
    const mark=el('span','★'.repeat(Math.min(count,SERIES_MAX_STARS))+(selected&&!chosen?' ✓':''),'series-mark');
-   row.append(sprite,mark,el('strong',hero.name),badge(hero,picking?'series-rarity':'member-rarity'));
+   row.append(sprite,mark,el('strong',hero.name),badge(hero,picking?'series-rarity':'member-rarity'),lineage(hero));
    const detail=offer?swapBondText(swapBondChanges(team,offer,hero.id),english):roleOf(hero)+(full?pick(' · En üst',' · Max'):'');
    row.title=detail;row.append(el('small',detail,'series-hero-detail'));
    field.append(row);

@@ -44,5 +44,5 @@ test('live compact portrait layout removes only the redundant footer and routine
  assert.match(css,/:has\(#arena-commander-dock:not\(\[hidden\]\) #experimental-commander-controls:not\(\[hidden\]\)\):has\(#play:disabled\) :is\(\.controls,\.arena-support\)\{display:none!important\}/);
  assert.match(css,/\[data-status\]\[data-routine="true"\]\{display:none!important\}/);
  assert.match(css,/\[data-status\]:not\(\[data-routine="true"\]\)\{grid-row:1;grid-column:1\/-1/);
- assert.match(css,/\[data-energy-meters\]\{grid-row:5\}/);
+ assert.match(css,/\[data-energy-meters\]\{grid-row:4\}/);
 });

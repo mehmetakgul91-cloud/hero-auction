@@ -5,6 +5,3 @@
 @media(prefers-reduced-motion:reduce){.commander-ultimate-ready:not(:disabled){animation:none;box-shadow:0 0 0 2px #ffe28a88,0 0 12px #e6bd6655}}
 
 .commander-right-moment:not(:disabled){border:2px solid #57c98a!important;box-shadow:0 0 0 2px #57c98a55,0 0 14px #57c98a66!important}
-.commander-rival-alert{margin:6px 0 0;padding:5px 10px;border-radius:8px;font-weight:700;background:#fff1cf;color:#6b4a07}
-.commander-rival-alert[data-level=ready]{background:#8f2f28;color:#fff}
-.commander-rival-alert[hidden]{display:none}

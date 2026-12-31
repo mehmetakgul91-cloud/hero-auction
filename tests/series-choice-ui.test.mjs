@@ -200,3 +200,37 @@ test('a stale read cannot overwrite a successful choice or cause a duplicate sub
  assert.deepEqual(panel.snapshot().data.series.chosen,chosen);assert.equal(posts,1);
  panel.destroy();
 });
+
+test('lineup and swap comparison show each bond without a tap, including same-bond swaps',async()=>{
+ for(const english of [false,true]){
+  const state=choiceState();
+  state.teams[0]=['09','15','11','04','expansion-22'].map((key,i)=>({
+   id:'original:'+key,name:['Morvan','Seraphine','Drogar','Buz Kalesi','Demir Düellocu'][i],stars:0
+  }));
+  state.series.offers=[{id:'original:12',name:'Vandra'}];
+  const f=fixture([state],{english});await flush();
+  const find=cls=>f.root.all().find(n=>n.className===cls);
+  const tag=row=>row.all().find(n=>n.className==='series-lineage');
+  const lineup=()=>find('series-field').children;
+  const labels=english?['Shadow','Frost','Frost','Frost','Steel']:['Gölge','Buz','Buz','Buz','Çelik'];
+  function checkField(){
+   assert.deepEqual(lineup().map(row=>tag(row).getAttribute('data-bond')),['shadow','frost','frost','frost','steel']);
+   for(const [i,row] of lineup().entries()){
+    assert.ok(tag(row).text().includes(labels[i]));
+    assert.ok(row.all().some(n=>n.getAttribute('data-rarity')));
+   }
+  }
+  modeCard(f,'replace').onclick();checkField();
+  find('series-offers').children[0].onclick();checkField();
+  assert.equal(tag(find('series-picked-main')).getAttribute('data-bond'),'shadow');
+  lineup()[4].onclick();checkField();
+  assert.equal(tag(find('series-out')).getAttribute('data-bond'),'steel');
+  assert.match(find('change-bonds').text(),english?/Shadow 2\/2 complete.*Steel 0\/3/:/Gölge 2\/2 tamamlanır.*Çelik 0\/3/);
+  lineup()[0].onclick();
+  assert.equal(tag(find('series-out')).getAttribute('data-bond'),'shadow');
+  assert.equal(find('change-bonds').text(),english?'Bonds stay the same':'Bağlar değişmez');
+  find('series-back').onclick();checkField();
+  assert.equal(f.posts.length,0);
+  f.panel.destroy();
+ }
+});

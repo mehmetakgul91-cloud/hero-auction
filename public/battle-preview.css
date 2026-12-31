@@ -333,7 +333,6 @@ body.arena-fit{height:auto;min-height:var(--arena-viewport-height,100vh);min-hei
    pressed, so it shrinks to a small badge and the arena gets that height. Once
    it can be pressed again it is a full 44px tap target. */
 .arena-fit .controls #play:disabled{min-height:28px;height:28px;padding:2px 4px;font-size:9px;line-height:11px}
-.arena-fit .arena-commander-dock .commander-rival-alert{margin:1px 0 0;padding:2px 8px;font-size:10px;line-height:12px}
 @media(max-height:600px){
  .arena-room.arena-fit .shell{grid-template-rows:54px minmax(280px,1fr) auto auto;gap:3px}
  .arena-room.arena-fit #battle-arena{padding:2px}
@@ -569,10 +568,9 @@ body:not(.arena-room) .formation{margin-top:6px;padding:10px}
  .arena-fit .arena-commander-dock #experimental-commander-controls [data-status][data-routine="true"]{display:none!important}
  .arena-fit .arena-commander-dock #experimental-commander-controls [data-status]:not([data-routine="true"]){grid-row:1;grid-column:1/-1;max-height:none;margin:2px 0}
  .arena-fit .arena-commander-dock #experimental-commander-controls .commander-target-countdown{grid-row:2;grid-column:1/-1;font-size:11px;padding:2px 6px}
- .arena-fit .arena-commander-dock #experimental-commander-controls .commander-rival-alert{grid-row:3;grid-column:1/-1}
- .arena-fit .arena-commander-dock #experimental-commander-controls>p:first-of-type{grid-row:4}
- .arena-fit .arena-commander-dock #experimental-commander-controls [data-energy-meters]{grid-row:5}
- .arena-fit .arena-commander-dock #experimental-commander-controls>div:not([data-energy-meters]){grid-row:4/6}
+ .arena-fit .arena-commander-dock #experimental-commander-controls>p:first-of-type{grid-row:3}
+ .arena-fit .arena-commander-dock #experimental-commander-controls [data-energy-meters]{grid-row:4}
+ .arena-fit .arena-commander-dock #experimental-commander-controls>div:not([data-energy-meters]){grid-row:3/5}
 }
 
 /* Reserve the commander dock before late control initialization. The initial
