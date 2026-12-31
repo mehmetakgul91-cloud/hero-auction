@@ -9,7 +9,7 @@ import {commanderUltimateName,commanderUltimateDescription} from '../public/comm
 
 const source=readFileSync(new URL('../public/commander-experimental.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
 class Node extends EventTarget {
- hidden=false;disabled=false;textContent='';style={};
+ hidden=false;disabled=false;textContent='';style={};dataset={};
  setAttribute(){}
 }
 class DetailEvent extends Event {
@@ -25,7 +25,7 @@ function harness(){
  runInNewContext(source,{commanderTimingReady,commanderTimingText,COMMANDER_TIMING_BONUS,getCommanderAbilityCost,commanderTargetMode,requiredMagicTargets,commanderUltimateName,commanderUltimateDescription,window,document,location:{search:'?commanderTest=1&auctionCode=test&auctionToken=test'},URLSearchParams,CustomEvent:DetailEvent,AbortSignal,
   fetch:(url,options)=>new Promise(resolve=>requests.push({url,options,resolve})),
   setInterval:fn=>{intervals.set(++intervalId,fn);return intervalId;},clearInterval:id=>intervals.delete(id)});
- return {window,document,panel,requests,intervals,normal:nodes.get('[data-command="normal"]'),ultimate:nodes.get('[data-command="ultimate"]'),energy:nodes.get('[data-energy]'),
+ return {window,document,panel,requests,intervals,normal:nodes.get('[data-command="normal"]'),ultimate:nodes.get('[data-command="ultimate"]'),energy:nodes.get('[data-energy]'),status:nodes.get('[data-status]'),
   async respond(index,data,status=200){requests[index].resolve({ok:status===200,status,json:async()=>data});await flush();},
   tick(){for(const fn of [...intervals.values()])fn();}};
 }
@@ -35,7 +35,7 @@ test('finished live battle hides controls and stops network polling and casts',a
  const h=harness();
  await h.respond(0,snapshot());
  assert.equal(h.panel.hidden,false);
- assert.equal(h.normal.disabled,false);
+ assert.equal(h.normal.disabled,false);assert.equal(h.status.dataset.routine,'true');
  h.tick();
  await h.respond(1,{...snapshot(true),version:2});
  assert.equal(h.panel.hidden,true);
@@ -81,6 +81,6 @@ test('an expired room stops repeated requests and reports a connection loss inst
  const h=harness();let lost=0;
  h.window.addEventListener('heroarena:connection-lost',()=>lost++);
  await h.respond(0,snapshot());h.tick();await h.respond(1,{error:'Oda veya oyuncu oturumu geçersiz'},403);
- assert.equal(lost,1);assert.equal(h.intervals.size,0);assert.equal(h.panel.hidden,true);
+ assert.equal(lost,1);assert.equal(h.status.dataset.routine,undefined);assert.equal(h.intervals.size,0);assert.equal(h.panel.hidden,true);
  h.tick();h.document.dispatchEvent(new Event('visibilitychange'));await flush();assert.equal(h.requests.length,2);
 });

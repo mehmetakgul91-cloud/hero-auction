@@ -38,3 +38,11 @@ test('independent lane spans use sixty gapless tracks in fitted and ordinary are
  assert.ok(heroes.some(hero=>hero.height==='calc(100% - 12px)'&&hero['align-self']==='center'));
  assert.equal(heroes.at(-1).height,'calc(100% - 8px)');
 });
+
+test('live compact portrait layout removes only the redundant footer and routine telemetry',()=>{
+ assert.match(css,/@media\(max-width:599px\)\{[\s\S]*?\.shell\{grid-template-rows:54px minmax\(280px,1fr\) auto\}/);
+ assert.match(css,/:has\(#arena-commander-dock:not\(\[hidden\]\) #experimental-commander-controls:not\(\[hidden\]\)\):has\(#play:disabled\) :is\(\.controls,\.arena-support\)\{display:none!important\}/);
+ assert.match(css,/\[data-status\]\[data-routine="true"\]\{display:none!important\}/);
+ assert.match(css,/\[data-status\]:not\(\[data-routine="true"\]\)\{grid-row:1;grid-column:1\/-1/);
+ assert.match(css,/\[data-energy-meters\]\{grid-row:5\}/);
+});

@@ -17,7 +17,7 @@ const documentStub=()=>{const doc={createElement:tag=>new Node(tag,doc)};return 
 const modeCard=(f,mode)=>f.root.all().find(n=>n.className==='series-tab'&&n.getAttribute('data-mode')===mode);
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
-function fixture(states){
+function fixture(states,{english=false,now=()=>Date.now()}={}){
  const doc=documentStub(),root=new Node('div',doc);root.ownerDocument=doc;
  const posts=[];let index=0,navigated=null,done=null;
  const fetcher=async(url,options={})=>{
@@ -26,12 +26,12 @@ function fixture(states){
   return {ok:true,json:async()=>structuredClone(body)};
  };
  const timers=[];
- const panel=mountSeriesChoice({root,code:'123',token:'t',completedKey:'1:5',fetcher,navigate:(...args)=>navigated=args,onDone:data=>done=data,setTimer:(fn)=>{timers.push(fn);return timers.length},clearTimer:()=>{}});
- return {root,panel,posts,navigated:()=>navigated,done:()=>done,poll:async()=>{const pending=timers.splice(0);for(const fn of pending)fn();await flush();}};
+ const panel=mountSeriesChoice({root,code:'123',token:'t',completedKey:'1:5',english,fetcher,navigate:(...args)=>navigated=args,onDone:data=>done=data,now,setTimer:(fn,delay)=>{timers.push({fn,delay});return timers.length},clearTimer:()=>{}});
+ return {root,panel,posts,navigated:()=>navigated,done:()=>done,poll:async()=>{const pending=timers.splice(0);for(const {fn} of pending)fn();await flush();},tick(){const index=timers.findIndex(t=>t.delay===250);assert.ok(index>=0);timers.splice(index,1)[0].fn();}};
 }
-const team=[0,1,2,3,4].map(i=>({id:'h'+i,name:'Hero '+i,role:'fighter',stars:i===0?2:0}));
+const team=[0,1,2,3,4].map(i=>({id:'h'+i,name:'Hero '+i,role:'fighter',rarity:['common','advanced','rare','legendary','common'][i],stars:i===0?2:0}));
 const choiceState=(extra={})=>({seat:0,battleKey:'1:5',names:['Sen','Bilgisayar'],teams:[team,team.map(h=>({...h,id:'r'+h.id}))],serverNow:Date.now(),
- series:{length:3,needed:2,round:2,wins:[1,0],battles:1,phase:'choice',deadline:Date.now()+30000,choiceStartsAt:Date.now(),offers:[{id:'o1',name:'Offer One',role:'tank',bond:{bond:'ember',count:2,size:2,completes:true}},{id:'o2',name:'Offer Two',role:'energy',bond:null}],chosen:null,opponentChosen:false,history:[]},...extra});
+ series:{length:3,needed:2,round:2,wins:[1,0],battles:1,phase:'choice',deadline:Date.now()+30000,choiceStartsAt:Date.now(),offers:[{id:'o1',name:'Offer One',role:'tank',rarity:'legendary',bond:{bond:'ember',count:2,size:2,completes:true}},{id:'o2',name:'Offer Two',role:'energy',rarity:'rare',bond:null}],chosen:null,opponentChosen:false,history:[]},...extra});
 
 test('series key helpers',()=>{
  assert.equal(battleRoundOf('1:5'),1);assert.equal(battleRoundOf('1:5:r3'),3);
@@ -120,4 +120,49 @@ test('team rows carry their bond and the replace step previews the swap',async()
  const details=f.root.all().filter(n=>n.className==='series-hero-detail').map(n=>n.textContent);
  assert.deepEqual(details.slice(0,3),['Bağlar değişmez','Bağlar değişmez','🔥 Kor güçlenir: %11 · ⚔️ Çelik 1/3, bonus gider'],'a third Ember hero strengthens the bond');
  assert.match(details[4],/☀️ Işık 0\/2/);
+});
+
+test('replacement lists and picked hero show all rarity labels in both languages',async()=>{
+ for(const english of [false,true]){
+  const f=fixture([choiceState()],{english});await flush();
+  const labels=()=>f.root.all().filter(n=>n.className==='series-rarity');
+  modeCard(f,'replace').onclick();
+  assert.deepEqual(labels().map(n=>[n.getAttribute('data-rarity'),n.textContent]),[['legendary',english?'Legendary':'Efsanevi'],['rare',english?'Rare':'Nadir']]);
+  f.root.all().filter(n=>n.className==='series-hero')[0].onclick();
+  const picked=f.root.all().find(n=>n.className==='series-picked-main');
+  assert.ok(picked.all().some(n=>n.className==='series-rarity'&&n.getAttribute('data-rarity')==='legendary'));
+  const rows=f.root.all().filter(n=>n.className==='series-hero');
+  assert.deepEqual(rows.map(row=>row.all().find(n=>n.className==='series-rarity').textContent),english?['Common','Advanced','Rare','Legendary','Common']:['Sıradan','Gelişmiş','Nadir','Efsanevi','Sıradan']);
+  rows[3].onclick();
+  assert.equal(f.root.all().filter(n=>n.className==='series-hero')[3].getAttribute('aria-pressed'),'true');
+  f.panel.destroy();
+ }
+});
+
+test('last-five-second reminder uses server time, hides after confirmation and never changes the choice deadline',async()=>{
+ let now=10000;
+ const state=choiceState(),serverNow=20000,deadline=serverNow+7000;
+ const initial={...state,serverNow,series:{...state.series,deadline,choiceStartsAt:deadline-30000}};
+ const selected={...initial,serverNow:deadline-3000,series:{...initial.series,chosen:{type:'replace',offerId:'o1',outId:'h0'}}};
+ const f=fixture([initial,selected],{now:()=>now});await flush();
+ const timer=f.root.all().find(n=>n.className==='series-final-countdown');
+ assert.equal(timer.hidden,true);
+ now+=1999;f.tick();assert.equal(timer.hidden,true,'6 seconds (rounded up) is not displayed');
+ now++;f.tick();assert.equal(timer.hidden,false);assert.equal(timer.children[1].textContent,'5');
+ now+=1000;f.tick();assert.equal(timer.children[1].textContent,'4');
+ modeCard(f,'replace').onclick();f.root.all().filter(n=>n.className==='series-hero')[0].onclick();f.root.all().filter(n=>n.className==='series-hero')[0].onclick();
+ await f.root.all().find(n=>n.className==='primary series-confirm').onclick();await flush();
+ assert.equal(timer.hidden,true,'accepted choice dismisses the reminder');
+ assert.equal(f.panel.snapshot().data.series.deadline,deadline);
+ f.panel.destroy();
+});
+test('final countdown reaches one and disappears at the authoritative deadline',async()=>{
+ let now=5000;const state=choiceState();const deadline=30000;
+ const f=fixture([{...state,serverNow:25000,series:{...state.series,deadline,choiceStartsAt:0}}],{now:()=>now});await flush();
+ const timer=f.root.all().find(n=>n.className==='series-final-countdown');
+ assert.equal(timer.children[1].textContent,'5');
+ for(let n=4;n>=1;n--){now+=1000;f.tick();assert.equal(timer.children[1].textContent,String(n));assert.equal(timer.hidden,false);}
+ now+=1000;f.tick();assert.equal(timer.hidden,true);
+ assert.equal(f.posts.length,0,'countdown never sends a client choice');
+ f.panel.destroy();
 });
