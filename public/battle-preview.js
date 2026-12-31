@@ -9,7 +9,7 @@ import {mountCombinedPreparation} from '/combined-preparation.js';
 import {watchRecoveredRoom} from '/room-recovery-watch.js';
 import {roomReturnStatus} from '/room-return-status.js';
 import {createBotEntryConsent,botSettlementCopy} from '/bot-entry.js';
-import {mountSeriesChoice,seriesScoreText} from '/series-choice.js?v=round-stage-20261231';
+import {mountSeriesChoice,seriesScoreText} from '/series-choice.js?v=quiet-bonds-20261231';
 import {createRoundScene} from './arena-round.js?v=round-stage-20261231';
 const botEntryConsent=createBotEntryConsent();
 import {createVictoryChestPresentation} from '/victory-chest.js';
@@ -455,7 +455,7 @@ function enterArenaWithoutReload(url){
      await build(data.result);
      if(data.result?.live&&data.result.finished!==true){
       $('play').textContent='⚡ CANLI SAVAŞ SÜRÜYOR';
-      await import('/commander-experimental.js?v=compact-live-footer-20261231&live='+encodeURIComponent(auctionCode));
+      await import('/commander-experimental.js?v=quiet-footer-20261231&live='+encodeURIComponent(auctionCode));
      }else if(events.length)startReplay();
     }else $('message').textContent='Rakibin dizilişi bekleniyor… '+data.ready.filter(Boolean).length+'/2 hazır';
    }catch(e){$('message').textContent='⚠ '+e.message}

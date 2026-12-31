@@ -34,19 +34,25 @@ html:has(#arena-victory-reveal[open]){overflow:hidden}
 #arena-victory-reveal .round-scene.stage .series-title{font:bold 1.13em Georgia,serif;letter-spacing:.09em;text-shadow:0 2px 4px #000}
 .series-title:after,.series-drawer:before{content:"◈";display:block;text-align:center;background:linear-gradient(90deg,transparent,#d9ae5b 42%,transparent 48% 52%,#d9ae5b 58%,transparent) center/100% 1px no-repeat;width:62%;margin:.15em auto 0;color:#e9c477;font-size:.75em}
 .series-field{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:0 1.1%;gap:0}
-#arena-victory-reveal .round-scene.stage .series-field button{position:relative;display:grid;grid-template-rows:minmax(0,1fr) 2.45em 1.6em;justify-items:center;align-items:center;font-size:clamp(10px,2.92cqw,15px);line-height:1.12;border-radius:8px;white-space:normal;overflow-wrap:anywhere;text-shadow:0 2px 3px #000}
+#arena-victory-reveal .round-scene.stage .series-field button{position:relative;display:grid;--labels:5.45em;grid-template-rows:minmax(0,1fr) 2.4em 1.16em 1.89em;grid-template-columns:minmax(0,1fr);min-height:0;justify-items:center;align-items:center;font-size:clamp(10px,2.92cqw,15px);line-height:1.12;border-radius:8px;white-space:normal;overflow-wrap:anywhere;text-shadow:0 2px 3px #000}
 .series-field strong{align-self:start;padding:0 1px}
 .series-field [data-rarity]{align-self:start}
-.series-sprite{position:relative;align-self:end;width:128%;max-width:16cqh;aspect-ratio:1;background:no-repeat left top/300% 200%;filter:drop-shadow(0 6px 4px #030710);transform-origin:bottom;transition:transform .22s,filter .22s;pointer-events:none}
+.series-lineage{--lineage:#95a5b5;display:inline-flex;align-items:center;justify-content:center;gap:.22em;border-radius:1em;white-space:nowrap;font-weight:750;font-size:.96em;line-height:1.35;padding:0 .38em;background:#0b1628;color:#f8fcff;border:1px solid var(--lineage);color:color-mix(in srgb,var(--lineage) 36%,white);border-color:color-mix(in srgb,var(--lineage) 68%,transparent)}
+.series-lineage [aria-hidden]{font-size:.93em}
+.series-field .series-lineage{align-self:start}
+.series-card-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.12em .5em;font-size:.94em}
+.series-card-meta .series-lineage{font-size:.92em}
+.series-sprite{position:relative;align-self:end;width:128%;max-width:min(16cqh,calc(24cqh - var(--labels)));aspect-ratio:1;background:no-repeat left top/300% 200%;filter:drop-shadow(0 6px 4px #030710);transform-origin:bottom;transition:transform .22s,filter .22s;pointer-events:none}
 .series-sprite img{height:90%;width:66%;object-fit:cover}
 .series-field button:nth-child(n+4) .series-sprite{scale:-1 1}
-.series-field button:before{content:"";position:absolute;bottom:4.1em;border:1px solid #deb8648f;border-radius:50%;width:98%;height:14%;box-shadow:0 0 14px #e0b46566,inset 0 0 8px #e0b46544}
+.series-field button:before{content:"";position:absolute;bottom:var(--labels);border:1px solid #deb8648f;border-radius:50%;width:98%;height:14%;box-shadow:0 0 14px #e0b46566,inset 0 0 8px #e0b46544}
 .series-field [aria-pressed=true]{z-index:1}
 .series-field [aria-pressed=true] .series-sprite{filter:drop-shadow(0 0 10px #ffc568);transform:scale(1.11)}
 .series-field [aria-pressed=true]:before{border-color:#ffeab3;box-shadow:0 0 15px #f2b44a}
 .series-field [aria-pressed=true] strong{color:#ffe690}
 .series-field[data-selecting=true] [aria-pressed=false] .series-sprite,.series-field .series-hero:disabled:not([aria-pressed=true]) .series-sprite{filter:brightness(.68)}
-.series-mark{position:absolute;bottom:min(calc(15cqh + 3.8em),calc(100% - 1.1em));z-index:1;color:#ffe288;font-size:1.35em;text-shadow:0 1px 3px #150e05,0 0 6px #9c6b19}
+.series-mark:empty{display:none}
+.series-mark{position:absolute;top:.2em;right:4%;z-index:1;color:#ffe288;font-size:1.12em;line-height:1.35;white-space:nowrap;padding:0 .25em;min-width:1.5em;border:1px solid #ffdc8399;border-radius:1em;background:#121725e8;text-shadow:0 1px 3px #150e05,0 0 6px #9c6b19}
 .round-scene [data-rarity]{font-weight:750;font-size:.93em;color:#c2ced6}
 .round-scene [data-rarity=legendary],.round-scene .series-back{color:#ffda84}
 .round-scene [data-rarity=rare]{color:#8be4ff}
@@ -72,6 +78,7 @@ html:has(#arena-victory-reveal[open]){overflow:hidden}
 .series-offers:has(>:nth-child(4)){gap:1%}
 #arena-victory-reveal .round-scene.stage .offer-bond{color:#bdc9d5;font-size:.86em}
 .series-compare{gap:2%;height:25cqh}
+.series-compare img{object-position:center 14%}
 .series-compare>b{align-self:center;font-size:1.5em;color:#fbd58a}
 .series-compare>div{max-width:40%;font-size:1em}
 .series-compare .series-out{border-color:#81cfef}

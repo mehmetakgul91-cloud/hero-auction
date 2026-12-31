@@ -31,7 +31,8 @@ function harness(side=0,commanderId='magic'){
  nodes.get('[data-magic-confirm]').hidden=nodes.get('[data-magic-cancel]').hidden=true;
  panel.querySelector=selector=>nodes.get(selector);
  document.createElement=()=>new Node();
- nodes.get('[data-status]').after=()=>{};
+ const notices=[];
+ nodes.get('[data-status]').after=node=>notices.push(node);
  document.getElementById=id=>id==='experimental-commander-controls'?panel:id===(side===0?'team-b':'team-a')?enemyRoot:id===(side===0?'team-a':'team-b')?allyRoot:null;
  const requests=[],intervals=new Map(),visuals=[];let intervalId=0,uuid=0;
  const c=createLiveCommanderCombat({teams:[0,1].map(s=>['a','b','c'].map(id=>({id:s+id,hp:100,maxHp:100,attack:50}))),commanders:[{commanderId},{commanderId}],abilities:createLiveCommanderAbilities({matchKey:'ui',energy:[100,100],ultimateEnergy:[100,100],now:0})});
@@ -44,7 +45,7 @@ function harness(side=0,commanderId='magic'){
  runInNewContext(source,{commanderTimingReady,commanderTimingText,COMMANDER_TIMING_BONUS,getCommanderAbilityCost,commanderTargetMode,requiredMagicTargets,commanderUltimateName,commanderUltimateDescription,createMagicCastControls,window,document,location:{search:'?commanderTest=1&auctionCode=ui&auctionToken=test'},URLSearchParams,CustomEvent:DetailEvent,AbortSignal,crypto:{randomUUID:()=>`magic_request_${++uuid}`},
   fetch:(url,options)=>new Promise(resolve=>requests.push({url,options,resolve})),setInterval:fn=>{intervals.set(++intervalId,fn);return intervalId},clearInterval:id=>intervals.delete(id)});
  const respond=async(index,data,ok=true)=>{requests[index].resolve({ok,json:async()=>data});await flush()};
- return {window,panel,enemyRoot,allyRoot,nodes,requests,visuals,c,snapshot,respond,
+ return {window,panel,enemyRoot,allyRoot,nodes,notices,requests,visuals,c,snapshot,respond,
   normal:nodes.get('[data-command="normal"]'),ultimate:nodes.get('[data-command="ultimate"]'),confirm:nodes.get('[data-magic-confirm]'),cancel:nodes.get('[data-magic-cancel]'),energy:nodes.get('[data-energy]'),status:nodes.get('[data-status]'),
   click:node=>node.dispatchEvent({type:'click'}),
   target:(index,key)=>enemyRoot.dispatchEvent({type:key?'keydown':'click',key:key||undefined,preventDefault(){},target:enemyRoot.cards[index]}),
@@ -53,6 +54,25 @@ function harness(side=0,commanderId='magic'){
   async accept(index){const payload=JSON.parse(requests[index].options.body);const out=castLiveCommanderCombat(c,{...payload,side,matchKey:'ui',now:2000});await respond(index,snapshot({events:out.events}));}
  };
 }
+
+for(const side of [0,1])test(`seat ${side}: rival charge never posts a notice, own ready cue and targeting clock remain`,async()=>{
+ const h=harness(side,'attack');
+ for(const [i,rivalUltimate] of ['charging','near','ready','used'].entries()){
+  if(i)h.tick();
+  await h.respond(i,h.snapshot({version:i+1,rivalUltimate}));
+  assert.equal(h.notices.filter(node=>!node.hidden).length,0);
+  assert.doesNotMatch(h.status.textContent,/Rakibin ultisi/i);
+  assert.equal(h.ultimate.disabled,false);
+  assert.ok(h.ultimate.classes.has('commander-ultimate-ready'));
+  assert.match(h.ultimate.textContent,/Hazır/);
+ }
+ h.tick();
+ await h.respond(4,h.snapshot({version:5,rivalUltimate:'ready',serverTime:1000,ultimateTargeting:{id:'picker',side:1-side,deadline:6000}}));
+ const active=h.notices.filter(node=>!node.hidden);
+ assert.equal(active.length,1);
+ assert.match(active[0].textContent,/Rakip ulti hedefi seçiyor:/);
+ assert.equal(h.ultimate.disabled,true);
+});
 
 const targetedAbilities=[['magic','normal','enemy'],['magic','ultimate','ally'],['defense','ultimate','ally'],['attack','ultimate','enemy'],['support','ultimate','fallen']];
 for(const side of [0,1])for(const [id,ability,mode] of targetedAbilities)test(`${id} ${ability} seat ${side}: first valid target activation submits once, without confirmation`,async()=>{

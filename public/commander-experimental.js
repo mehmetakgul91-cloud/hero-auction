@@ -16,8 +16,6 @@ function initializeCommanderControls(){
  let state=null,busy=false,refreshing=false,stopped=false,lastVersion=0,effectLockUntil=0,interval=null,magicControls=null;
  let requestSequence=0,appliedSequence=0,targetEndsAt=0,targetDeadline=null,targetTicker=null;
  let countdown=null,clockPaused=false;
- const rivalAlert=typeof status.after==='function'?document.createElement('p'):null;
- if(rivalAlert){rivalAlert.className='commander-rival-alert';rivalAlert.hidden=true;rivalAlert.setAttribute('role','status');status.after(rivalAlert);}
  const hasTargetWindows=()=>!!state&&Object.hasOwn(state,'ultimateTargeting');
  const myTargetWindow=()=>state?.ultimateTargeting?.side===state?.side&&state?.ultimateTargeting?.id?state.ultimateTargeting:null;
  const remaining=()=>Math.max(0,targetEndsAt-Date.now());
@@ -73,7 +71,6 @@ function initializeCommanderControls(){
   const ready=!selecting&&!ultimate.disabled;ultimate.classList?.toggle('commander-ultimate-ready',ready);
   const perfect=!!state&&!state.finished&&commanderTimingReady({commanderId:state.commanderId,teams:state.teams,side:state.side,round:state.round});
   normal.classList?.toggle('commander-right-moment',perfect&&!normal.disabled);
-  if(rivalAlert){const level=state&&!state.finished?state.rivalUltimate:null;rivalAlert.hidden=!['near','ready'].includes(level);rivalAlert.dataset.level=level||'';const text=level==='ready'?'⚠ Rakibin ultisi hazır':level==='near'?'Rakibin ultisi dolmak üzere':'';if(rivalAlert.textContent!==text)rivalAlert.textContent=text;}
   if(state){normal.title=commanderTimingText(state.commanderId);normal.textContent='Normal · '+getCommanderAbilityCost(state.commanderId,'normal')+(perfect&&!normal.disabled?' · Doğru an +%'+Math.round(COMMANDER_TIMING_BONUS[state.commanderId]*100):'');ultimate.textContent=commanderUltimateName(state.commanderId)+' · '+(state.abilities?.[state.side]?.ultimateTargetLocked?'Bu maçta kilitli':ultimateUsed()?'Kullanıldı':getCommanderAbilityCost(state.commanderId,'ultimate')+(ready?' · Hazır':''));ultimate.title=commanderUltimateDescription(state.commanderId);}
   if(!selecting&&state){
    const own=state.abilities?.[state.side]||{},noTarget=commanderTargetMode(state.commanderId,'ultimate')&&!requiredMagicTargets('ultimate',targetHeroes('ultimate'),targetContext('ultimate'));

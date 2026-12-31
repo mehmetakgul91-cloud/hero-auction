@@ -49,8 +49,6 @@ export const battlePhrases = {
  'Av Emri hedefi':'Hunt Order target',
  'Rakip seç':'Select an enemy',
  'Yaşayan rakip yok':'No living enemy',
- 'Rakibin ultisi dolmak üzere':'Rival ultimate almost charged',
- '⚠ Rakibin ultisi hazır':'⚠ Rival ultimate ready',
  'Doğru an':'Right moment',
  'Beceri tabanı':'Ability base',
  'Ulti dolu · uygun hedef yok':'Ultimate charged · no eligible target',

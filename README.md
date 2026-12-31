@@ -190,7 +190,7 @@ Kahraman aktifleri/pasifleri nadirlik ve rol bütçeleriyle kayıtlı parametrel
 - Komutan kendi soy bağını 1,25 ile çarpar: saldırı–Kor, savunma–Çelik, büyü–Gök, destek–Işık.
 - Tur başında en az iki kahraman gerideki taraf iki enerji havuzuna da +5 alır.
 - Ulti kullanılınca komutan sahaya iner (`public/arena-stage-commander.js`, arena sahnesinde kahramanlardan 1,42 kat büyük). Sunucu savaş saatini iki oyuncu için `COMMANDER_ENTRANCE_MS` (2200 ms) dondurur; normal becerinin süresi 1200 ms kalır.
-- Canlı anlık görüntüdeki `rivalUltimate` yalnız kaba bir uyarıdır (charging/near/ready/used).
+- Canlı anlık görüntüdeki `rivalUltimate` uyumluluk için korunur. Arena rakibin ulti dolumunu göstermez; oyuncunun kendi hazır göstergesi ve hedef seçimi sayacı kalır.
 
 ## Komutan nihai becerileri
 
