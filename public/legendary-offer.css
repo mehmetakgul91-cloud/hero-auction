@@ -1,0 +1,83 @@
+/* Only the large offer on the bidding table. No styles for team portraits,
+   the face-down deck, award flights, the automatic tail or the arena. */
+#game[data-phase="auction"]:not(.auction-delivery-active) .auction-hero .legend-offer {
+  --cut: polygon(6% 0,94% 0,100% 4.4%,100% 95.6%,94% 100%,6% 100%,0 95.6%,0 4.4%);
+  width: min(100%,clamp(180px,31vh,268px));
+  max-width: none;
+  margin: 11px auto 24px;
+  container-type: inline-size;
+  filter: drop-shadow(0 3px 5px #0407138a);
+}
+#game .auction-hero .legend-offer::before {
+  content:""; position:absolute; inset:8% -4%;
+  background:radial-gradient(ellipse, var(--jewel), transparent 73%);
+  opacity:.45; pointer-events:none;
+}
+#game[data-phase="auction"]:not(.auction-delivery-active) .auction-hero .legend-offer .card-art {
+  height:auto; aspect-ratio: .713; clip-path:var(--cut);
+  border:none!important; border-radius:0; box-shadow:none!important;
+  background:#0c1524;
+}
+#game[data-phase="auction"]:not(.auction-delivery-active) .auction-hero .legend-wide .card-art {
+  aspect-ratio:.875;
+}
+#game .auction-hero .legend-offer .card-art img {object-position:var(--portrait-x) top}
+.auction-card-glide .legend-motion {display:none}
+@media (prefers-reduced-motion:no-preference) {
+  #game .legend-offer .card-art img:only-child {animation:legend-idle 4s ease-in-out infinite alternate}
+}
+@keyframes legend-idle {to {transform:scale(1.045);filter:brightness(1.14)}}
+#game .legend-offer .legend-motion {
+  display:block; position:absolute; inset:0; width:100%; height:100%; pointer-events:none;
+}
+#game .legend-offer .auction-deck-back {clip-path:var(--cut);border-radius:0;opacity:.48;transform:translate(calc(2px * var(--deck-layer)),calc(-2px * var(--deck-layer)))}
+#game .legend-offer .auction-draw-back {clip-path:var(--cut)}
+#game .legend-offer .legend-bezel {
+  position:absolute;inset:0;z-index:3;pointer-events:none;
+  background:linear-gradient(transparent 68%,#050814b3 86%,#050814f2 99%);
+  clip-path:polygon(0 -4%,100% -4%,100% 95.6%,94% 100%,6% 100%,0 95.6%);
+}
+#game .legend-offer .legend-bezel svg {
+  position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible;z-index:2;
+}
+#game .legend-offer.auction-drawing .legend-bezel {
+  animation:auctionDrawFront .68s cubic-bezier(.2,.7,.25,1) both;
+}
+#game .legend-offer .legend-caption {
+  position:absolute;bottom:5%;left:5%;right:5%;display:grid;justify-items:center;
+  gap:3px;text-align:center;text-shadow:0 1px 4px #010101,0 2px 8px #000;
+}
+#game[data-phase="auction"]:not(.auction-delivery-active) .auction-hero .legend-offer .card-name {
+  color:#fff1cd;font-weight:800;letter-spacing:-.02em;line-height:1.05;
+  font-size:clamp(13px,9.9cqi,27px);margin:0;padding:0;
+  text-shadow:0 1px 4px #070707,0 2px 8px #000;
+}
+#game[data-phase="auction"]:not(.auction-delivery-active) .auction-hero .legend-offer .legend-long {
+  font-size:clamp(11px,8.6cqi,23px);
+}
+#game[data-phase="auction"]:not(.auction-delivery-active) .auction-hero .legend-offer .rarity-feature {
+  display:flex;align-items:center;gap:5px;color:#ffda88;line-height:1.15;
+  font-size:clamp(8px,5.4cqi,13px);letter-spacing:.14em;font-weight:800;
+  background:none;box-shadow:none;border:0;padding:0;margin:0;
+}
+#game .legend-offer .rarity-feature::before,#game .legend-offer .rarity-feature::after {
+  content:"";width:12cqi;height:1px;background:linear-gradient(90deg,transparent,#f9d48a)
+}
+#game .legend-offer .rarity-feature::after {transform:scaleX(-1)}
+.legend-sparks {position:absolute;inset:0;clip-path:var(--cut);pointer-events:none}
+.legend-sparks i {
+  position:absolute;bottom:0;width:3px;height:3px;border-radius:50%;
+  background:var(--jewel);box-shadow:0 0 4px 1px var(--jewel);opacity:0;
+  animation:legend-rise linear infinite;
+}
+.legend-sparks i:nth-child(3n) {width:2px;height:2px;background:#ffeba0}
+.legend-sparks.snow i {animation-direction:reverse;background:#ecffff}
+@keyframes legend-rise {
+  0% {transform:translate(0,-8cqi);opacity:0}
+  45% {transform:translate(4px,-54cqi);opacity:.92}
+  100% {transform:translate(-4px,-114cqi);opacity:0}
+}
+@media (prefers-reduced-motion:reduce) {
+  #game .legend-offer .legend-bezel, .legend-sparks i {animation:none!important}
+  .legend-sparks,.legend-motion {display:none!important}
+}
