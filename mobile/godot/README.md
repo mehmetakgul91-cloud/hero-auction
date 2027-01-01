@@ -30,6 +30,10 @@ Oyun kuralları ve savaş sunucuda çalışır; uygulama aynı `/api/*` uçları
 - Teklif düğmeleri ekranın altında sabit. Biri kahramanı alınca kısa bir not çıkar; kendin alınca telefon hafifçe titrer.
 - Bağ kuralları `scripts/team_bonds.gd` içinde, oyunun `public/team-bonds.js` dosyasından aynen aktarıldı. Savaştaki asıl bonusları sunucu uygular.
 
+## Takım hazırlığı
+- Üstte takımda çalışan bağlar bonuslarıyla listelenir ("Kor 2 · Takım saldırısı +%8"). Seçili komutan kendi bağını ×1,25 güçlendirir; o bağ kalın çerçeveyle ve komutanlı değeriyle görünür ("… +%10 (komutanla)").
+- Her kahraman kartında bağının adı yazar. Takımda çalışan bir bağı güçlendiren komutanın kartında "+Kor bağı" gibi bir not çıkar.
+
 ## Yerelde çalıştırma
 ```
 godot --path mobile/godot -- --server=http://127.0.0.1:8787

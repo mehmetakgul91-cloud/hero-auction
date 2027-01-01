@@ -4,6 +4,10 @@ extends RefCounted
 ## before every battle, so nothing here changes a fight. Keep both in step.
 
 const MAX_COUNT := 5
+## The bond each commander strengthens: its own lineage.
+const COMMANDER_BONDS := {"attack": "ember", "defense": "steel", "magic": "sky", "support": "light"}
+## How much a commander multiplies its lineage's bond bonus.
+const COMMANDER_BOOST := 1.25
 const ORDER := ["frost", "ember", "light", "shadow", "sky", "wild", "steel"]
 
 ## size: heroes for the full bonus. rates: the bonus with 2, 3, 4 and 5 heroes.
@@ -67,9 +71,10 @@ static func rate(id: String, count: int) -> float:
 	return float(rates[mini(count, MAX_COUNT) - 2])
 
 
-## "%11" for a bonus, as the website writes it.
-static func percent(id: String, count: int) -> String:
-	var value := roundf(rate(id, count) * 1000.0) / 10.0
+## "%11" for a bonus, as the website writes it. `boosted` adds the
+## commander's ×1.25 for its own lineage.
+static func percent(id: String, count: int, boosted: bool = false) -> String:
+	var value := roundf(rate(id, count) * (COMMANDER_BOOST if boosted else 1.0) * 1000.0) / 10.0
 	var text := str(int(value)) if is_equal_approx(value, roundf(value)) else str(value).replace(".", ",")
 	return "%" + text
 
@@ -79,8 +84,20 @@ static func count_label(id: String, count: int) -> String:
 	return percent(id, count) if count >= size_of(id) else "%d/%d" % [count, size_of(id)]
 
 
-static func effect_text(id: String, count: int) -> String:
-	return str(BONDS[id].text).replace("%{0}", percent(id, count))
+static func effect_text(id: String, count: int, boosted: bool = false) -> String:
+	return str(BONDS[id].text).replace("%{0}", percent(id, count, boosted))
+
+
+## Bonds that work in this team, most heroes first: [{"id", "count"}].
+static func active(team: Array) -> Array:
+	var c := counts(team)
+	var out: Array = []
+	for id in ORDER:
+		var n := int(c.get(id, 0))
+		if tier(id, n) > 0:
+			out.append({"id": id, "count": mini(n, MAX_COUNT)})
+	out.sort_custom(func(a, b): return int(a.count) > int(b.count))
+	return out
 
 
 ## What winning `card_name` would mean for the bonds, in the website's words.
