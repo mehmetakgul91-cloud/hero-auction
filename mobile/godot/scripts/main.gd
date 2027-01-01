@@ -441,7 +441,7 @@ func _input(event: InputEvent) -> void:
 	if touch == null:
 		return
 	if touch.pressed:
-		swipe_start = touch.position if current_name in TAB_SCREENS else Vector2(-1, -1)
+		swipe_start = touch.position if current_name in TAB_SCREENS and not dialog_open else Vector2(-1, -1)
 		return
 	if swipe_start.x < 0:
 		return
