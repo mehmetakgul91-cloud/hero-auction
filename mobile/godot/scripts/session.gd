@@ -66,7 +66,11 @@ func login_guest(name: String) -> Dictionary:
 func check() -> bool:
 	if not signed_in():
 		return false
-	var res: Dictionary = await Api.post("/api/auth/check", {"authToken": auth_token})
+	var token := auth_token
+	var res: Dictionary = await Api.post("/api/auth/check", {"authToken": token})
+	if token != auth_token:
+		# Signed out or into another account while waiting: this answer is stale.
+		return signed_in()
 	if res.ok:
 		var user: Dictionary = res.data.get("user", {})
 		user_name = str(user.get("name", user_name))
@@ -82,8 +86,9 @@ func check() -> bool:
 func load_wallet() -> void:
 	if not signed_in():
 		return
-	var res: Dictionary = await Api.post("/api/wallet", {"authToken": auth_token})
-	if not res.ok:
+	var token := auth_token
+	var res: Dictionary = await Api.post("/api/wallet", {"authToken": token})
+	if not res.ok or token != auth_token:
 		return
 	gold = int(res.data.get("gold", gold))
 	var d = res.data.get("diamonds")

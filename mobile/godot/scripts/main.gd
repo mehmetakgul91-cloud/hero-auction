@@ -241,6 +241,7 @@ func _switch(screen: String, params: Dictionary) -> void:
 		current.on_shown(params)
 	if screen in TAB_SCREENS:
 		tab_bar.set_active(screen)
+		top_bar.refresh()
 		if not (from in TAB_SCREENS):
 			refresh_wallet()
 	print("[screen] ", screen)

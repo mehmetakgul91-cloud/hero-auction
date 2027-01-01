@@ -17,6 +17,7 @@ var style: StyleBoxFlat
 var labels: Dictionary = {}
 var frames: Dictionary = {}
 var active := ""
+var bottom_inset := 0
 
 
 static func is_open(id: String) -> bool:
@@ -51,11 +52,16 @@ func _ready() -> void:
 	add_child(row)
 	for t in TABS:
 		row.add_child(_tab(t))
+	set_bottom_inset(bottom_inset)
+	if active != "":
+		set_active(active)
 
 
 ## Room under the bar for the phone's home indicator.
 func set_bottom_inset(px: int) -> void:
-	style.content_margin_bottom = 6 + px
+	bottom_inset = px
+	if style:
+		style.content_margin_bottom = 6 + px
 
 
 func set_active(id: String) -> void:
