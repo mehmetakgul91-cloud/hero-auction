@@ -10,19 +10,9 @@ var detail: PanelContainer
 func setup(main_node, _params: Dictionary) -> void:
 	main = main_node
 	add_theme_constant_override("separation", 10)
-	var head := HBoxContainer.new()
-	var back := Art.back_button("← Ana menü")
-	back.custom_minimum_size = Vector2(120, 40)
-	back.pressed.connect(func(): main.back())
-	head.add_child(back)
-	var title := Art.label("Kahramanlar", 24, Art.INK, true)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var title := Art.label("Kahramanlar", 22, Art.INK, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	head.add_child(title)
-	var pad := Control.new()
-	pad.custom_minimum_size = Vector2(120, 0)
-	head.add_child(pad)
-	add_child(head)
+	add_child(title)
 
 	detail = Art.panel()
 	detail.visible = false

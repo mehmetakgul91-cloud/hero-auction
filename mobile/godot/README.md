@@ -12,9 +12,11 @@ Oyun kuralları ve savaş sunucuda çalışır; uygulama aynı `/api/*` uçları
 - Sonuç ve ödül
 
 ## Gezinme
-- Ekranlar arası geçiş animasyonlu: daha derin menü sağdan gelir, geri dönüşte sağa çıkar; maç ekranlarına (açık artırma, hazırlık, arena) adın yazdığı koyu bir perdeyle girilir.
-- Ana menü, Oyna ve Kahramanlar ekranları bir kez kurulur ve saklanır; geri dönünce kaydırma yeri ve seçimler aynen kalır.
-- Geri: Android geri tuşu, masaüstünde Esc ve iPhone'da sol kenardan kaydırma. Önce açık pencereyi ya da kahraman kartını kapatır, sonra bir adım geri gider. Maç sürerken "Bu cihazda odadan ayrılmak istiyor musun?" diye sorar; ilk ekranda uygulamadan çıkmadan önce sorar.
+- Ana ekranlar alttaki sekme çubuğunda: Kahramanlar, Komutan, Oyna (ortada), Mağaza, Sosyal. Henüz açılmayan sekmeler soluk ve "Yakında" rozetli. Uygulama Oyna sekmesinde açılır.
+- Üst çubukta oyuncu adı, altın, (sunucu açtığında) elmas ve büyü tozu, sağda menü düğmesi: oyun rehberi, destek, çıkış.
+- Sekmeler arası geçiş çubuk sırasına göre yana kayar; sekme ekranında yana kaydırmak da bir sonraki açık sekmeye geçer. Sekme ekranları bir kez kurulur ve saklanır.
+- Maç ekranlarında (açık artırma, hazırlık, arena) iki çubuk da gizlenir; bu ekranlara adın yazdığı koyu bir perdeyle girilir.
+- Geri: Android geri tuşu ve masaüstünde Esc. Önce açık pencereyi ya da kahraman kartını kapatır, sonra Oyna sekmesine döner. Maç sürerken "Bu cihazda odadan ayrılmak istiyor musun?" diye sorar; Oyna sekmesinde uygulamadan çıkmadan önce sorar.
 
 ## Yerelde çalıştırma
 ```

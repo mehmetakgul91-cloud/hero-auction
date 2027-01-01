@@ -78,7 +78,7 @@ func _load() -> void:
 		return
 	if not res.ok:
 		main.toast(res.error)
-		main.go("home")
+		main.go("play")
 		return
 	var data: Dictionary = res.data
 	seat = int(data.get("seat", 0))

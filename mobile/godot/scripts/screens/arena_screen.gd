@@ -492,10 +492,10 @@ func _finish() -> void:
 
 
 ## Back button: once the result is showing the match is over, so it goes
-## straight to the lobby like "Yeni maç". During the battle main.gd asks first.
+## straight to Oyna like "Yeni maç". During the battle main.gd asks first.
 func handle_back() -> bool:
 	if is_instance_valid(result_layer):
-		main.go("home")
+		main.go("play")
 		return true
 	return false
 
@@ -526,7 +526,7 @@ func _show_result(won: bool, draw: bool, rewards: Dictionary) -> void:
 	r.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(r)
 	var again := Art.button("Yeni maç", true)
-	again.pressed.connect(func(): main.go("home"))
+	again.pressed.connect(func(): main.go("play"))
 	v.add_child(again)
 	center.add_child(card)
 	get_parent().get_parent().add_child(result_layer)

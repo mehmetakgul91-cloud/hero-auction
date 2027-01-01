@@ -21,20 +21,6 @@ var all_buttons: Array[Button] = []
 func setup(main_node, _params: Dictionary) -> void:
 	main = main_node
 	add_theme_constant_override("separation", 10)
-	var head := HBoxContainer.new()
-	var back := Art.back_button("← Ana menü")
-	back.custom_minimum_size = Vector2(120, 40)
-	back.pressed.connect(func(): main.back())
-	head.add_child(back)
-	var title := Art.label("Oyna", 26, Art.INK, true)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	head.add_child(title)
-	var pad := Control.new()
-	pad.custom_minimum_size = Vector2(120, 0)
-	head.add_child(pad)
-	add_child(head)
-
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
