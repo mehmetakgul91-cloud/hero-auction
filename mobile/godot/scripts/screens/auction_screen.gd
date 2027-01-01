@@ -5,6 +5,7 @@ extends VBoxContainer
 ## docked at the bottom where the thumb is.
 
 const TeamBonds := preload("res://scripts/team_bonds.gd")
+const LegendaryOffer := preload("res://scripts/legendary_offer.gd")
 
 var main
 var room: Dictionary = {}
@@ -12,6 +13,9 @@ var server_offset_ms := 0.0
 var sending := false
 var leaving := false
 var last_card := ""
+var last_rarity := ""
+var last_art_id := ""
+var showcase: LegendaryOffer
 var shot_taken := false
 var bid_amount := 1
 
@@ -356,14 +360,16 @@ func _render() -> void:
 	if card is Dictionary:
 		var title := str(card.get("name", ""))
 		var rarity := str(card.get("rarity", ""))
-		if title != last_card:
-			last_card = title
-			_build_stack(title, rarity)
-		card_name.text = title
-		for c in rarity_holder.get_children():
-			c.queue_free()
-		rarity_holder.add_child(Art.badge(Art.RARITY_NAMES.get(rarity, rarity).to_upper(), Art.SLATE, Art.rarity_color(rarity).lightened(0.35)))
 		var hero := Art.hero_named(title)
+		# The catalogue can finish loading after a resumed room's first snapshot.
+		var art_id := str(hero.get("id", ""))
+		if title != last_card or rarity != last_rarity or art_id != last_art_id:
+			last_card = title
+			last_rarity = rarity
+			last_art_id = art_id
+			_build_stack(title, rarity)
+		if showcase:
+			round_label.text += "   ·   " + left_label.text
 		var active: Dictionary = hero.get("active", {}) if hero.get("active") is Dictionary else {}
 		var role := Art.role_name(str(hero.get("displayRole", hero.get("role", ""))))
 		role_label.text = role if active.is_empty() else "%s  ·  Beceri: %s" % [role, _pretty(str(active.get("name", "")))]
@@ -471,9 +477,29 @@ func _pretty(s: String) -> String:
 
 
 func _build_stack(title: String, rarity: String) -> void:
+	if showcase:
+		showcase.hide()
+		showcase.queue_free()
+		showcase = null
 	for c in stack_holder.get_children():
 		c.queue_free()
+	for c in rarity_holder.get_children():
+		c.queue_free()
+	var legendary := rarity == "legendary"
+	stack_holder.visible = not legendary
+	left_label.visible = not legendary
+	card_name.visible = not legendary
+	rarity_holder.visible = not legendary
+	card_name.text = title
+	if legendary:
+		showcase = LegendaryOffer.new()
+		var column := stack_holder.get_parent()
+		column.add_child(showcase)
+		column.move_child(showcase, stack_holder.get_index())
+		showcase.present(title)
+		return
 	var glow_color := Art.rarity_color(rarity)
+	rarity_holder.add_child(Art.badge(Art.RARITY_NAMES.get(rarity, rarity).to_upper(), Art.SLATE, glow_color.lightened(0.35)))
 	var holder := Control.new()
 	holder.custom_minimum_size = Vector2(190, 200)
 	# A soft pool of the card's colour under the deck.
