@@ -19,6 +19,8 @@ var hero_id := ""
 var busy := false
 var finished := false
 var last_view := ""
+## Test runs (--autoplay) pick once per round; polls must not pick again.
+var autoplay_round := -1
 
 var score_label: Label
 var length_label: Label
@@ -174,7 +176,9 @@ func _settle(value: Dictionary) -> void:
 	data = value
 	received_at = Time.get_ticks_msec()
 	_render()
-	if main.autoplay and str(s.get("phase", "")) == "choice" and s.get("chosen") == null and not busy:
+	if main.autoplay and str(s.get("phase", "")) == "choice" and s.get("chosen") == null and not busy \
+			and autoplay_round != int(s.get("round", 1)):
+		autoplay_round = int(s.get("round", 1))
 		_autoplay_pick()
 
 
@@ -238,12 +242,20 @@ func _pick_hero(id: String) -> void:
 	_render()
 
 
+## Test runs only: a star for the first hero that can take one, otherwise
+## the first offer in place of the first hero.
 func _autoplay_pick() -> void:
 	mode = "strengthen"
+	hero_id = ""
 	for hero in _team():
 		if SeriesRules.clamp_stars(hero.get("stars", 0)) < SeriesRules.MAX_STARS:
 			hero_id = str(hero.get("id", ""))
 			break
+	var offers: Array = data.series.get("offers", [])
+	if hero_id == "" and not offers.is_empty() and not _team().is_empty():
+		mode = "replace"
+		offer_id = str(offers[0].get("id", ""))
+		out_id = str(_team()[0].get("id", ""))
 	await get_tree().create_timer(0.6).timeout
 	if is_instance_valid(self):
 		_submit()
