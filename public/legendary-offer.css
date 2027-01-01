@@ -2,8 +2,10 @@
    the face-down deck, award flights, the automatic tail or the arena. */
 #game[data-phase="auction"]:not(.auction-delivery-active) .auction-hero .legend-offer {
   --cut: polygon(6% 0,94% 0,100% 4.4%,100% 95.6%,94% 100%,6% 100%,0 95.6%,0 4.4%);
-  width: min(100%,clamp(180px,31vh,268px));
-  max-width: none;
+  /* Keep the compact deck and 180px portrait from auction-density.css.
+     The nameplate occupies the space formerly used by separate labels. */
+  width: min(100%,148px);
+  padding-bottom: 39px;
   margin: 11px auto 24px;
   container-type: inline-size;
   filter: drop-shadow(0 3px 5px #0407138a);
@@ -14,12 +16,12 @@
   opacity:.45; pointer-events:none;
 }
 #game[data-phase="auction"]:not(.auction-delivery-active) .auction-hero .legend-offer .card-art {
-  height:auto; aspect-ratio: .713; clip-path:var(--cut);
+  clip-path:polygon(6% 0,94% 0,100% 5.4%,100% 100%,0 100%,0 5.4%);
   border:none!important; border-radius:0; box-shadow:none!important;
   background:#0c1524;
 }
-#game[data-phase="auction"]:not(.auction-delivery-active) .auction-hero .legend-wide .card-art {
-  aspect-ratio:.875;
+#game[data-phase="auction"]:not(.auction-delivery-active) .auction-hero .legend-wide {
+  width: min(100%,165px);
 }
 #game .auction-hero .legend-offer .card-art img {object-position:var(--portrait-x) top}
 .auction-card-glide .legend-motion {display:none}
@@ -34,7 +36,7 @@
 #game .legend-offer .auction-draw-back {clip-path:var(--cut)}
 #game .legend-offer .legend-bezel {
   position:absolute;inset:0;z-index:3;pointer-events:none;
-  background:linear-gradient(transparent 68%,#050814b3 86%,#050814f2 99%);
+  background:linear-gradient(transparent 64%,#05081470 74%,#050814 82%);
   clip-path:polygon(0 -4%,100% -4%,100% 95.6%,94% 100%,6% 100%,0 95.6%);
 }
 #game .legend-offer .legend-bezel svg {
@@ -44,7 +46,7 @@
   animation:auctionDrawFront .68s cubic-bezier(.2,.7,.25,1) both;
 }
 #game .legend-offer .legend-caption {
-  position:absolute;bottom:5%;left:5%;right:5%;display:grid;justify-items:center;
+  position:absolute;bottom:4.5%;left:4%;right:4%;display:grid;justify-items:center;
   gap:3px;text-align:center;text-shadow:0 1px 4px #010101,0 2px 8px #000;
 }
 #game[data-phase="auction"]:not(.auction-delivery-active) .auction-hero .legend-offer .card-name {

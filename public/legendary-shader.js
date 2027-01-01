@@ -108,7 +108,7 @@ void main() {
 	rgb += vec3(0.48,0.33,0.18)*reveal * exp(-60.0*sweep*sweep);
 	vec2 d = min(uv, 1.0-uv);
 	rgb *= 0.73 + 0.27 * smoothstep(0.0,0.16,min(d.x,d.y));
-	rgb = mix(rgb, vec3(0.018,0.027,0.057), smoothstep(0.715,0.98,uv.y)*0.96);
+	rgb = mix(rgb, vec3(0.018,0.027,0.057), smoothstep(0.84,1.0,uv.y)*0.96);
 	pixel = vec4(rgb, 1.0);
 }
 `;
