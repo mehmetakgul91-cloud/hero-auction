@@ -13,7 +13,7 @@ func setup(main_node, _params: Dictionary) -> void:
 	var head := HBoxContainer.new()
 	var back := Art.back_button("← Ana menü")
 	back.custom_minimum_size = Vector2(120, 40)
-	back.pressed.connect(func(): main.go("home"))
+	back.pressed.connect(func(): main.back())
 	head.add_child(back)
 	var title := Art.label("Kahramanlar", 24, Art.INK, true)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -61,6 +61,14 @@ func setup(main_node, _params: Dictionary) -> void:
 		p.add_child(btn)
 		grid.add_child(cell)
 	main.snapshot("02c-heroes")
+
+
+## Back button: an open hero card closes first.
+func handle_back() -> bool:
+	if detail.visible:
+		detail.visible = false
+		return true
+	return false
 
 
 func _show(h: Dictionary) -> void:

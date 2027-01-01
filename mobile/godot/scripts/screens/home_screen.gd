@@ -53,6 +53,11 @@ func setup(main_node, _params: Dictionary) -> void:
 		main.go("play")
 
 
+## Called when the lobby is shown again (it is kept alive between visits).
+func on_shown(_params: Dictionary) -> void:
+	_refresh()
+
+
 func _open(where: String) -> void:
 	match where:
 		"heroes":

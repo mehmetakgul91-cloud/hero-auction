@@ -23,7 +23,7 @@ func setup(main_node, _params: Dictionary) -> void:
 	var head := HBoxContainer.new()
 	var back := Art.back_button("← Ana menü")
 	back.custom_minimum_size = Vector2(120, 40)
-	back.pressed.connect(func(): main.go("home"))
+	back.pressed.connect(func(): main.back())
 	head.add_child(back)
 	var title := Art.label("Oyna", 26, Art.INK, true)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -99,6 +99,11 @@ func setup(main_node, _params: Dictionary) -> void:
 	if main.autoplay:
 		await get_tree().create_timer(0.6).timeout
 		_start_bot("easy")
+
+
+## Called when the kept "Oyna" screen is shown again, e.g. after a match.
+func on_shown(_params: Dictionary) -> void:
+	_set_busy(false)
 
 
 func _mode_card(parent: Control, art_path: String, kicker: String, title: String) -> VBoxContainer:

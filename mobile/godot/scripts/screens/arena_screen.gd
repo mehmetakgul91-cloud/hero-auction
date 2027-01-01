@@ -491,6 +491,15 @@ func _finish() -> void:
 	_show_result(won, winner == null, rewards)
 
 
+## Back button: once the result is showing the match is over, so it goes
+## straight to the lobby like "Yeni maç". During the battle main.gd asks first.
+func handle_back() -> bool:
+	if is_instance_valid(result_layer):
+		main.go("home")
+		return true
+	return false
+
+
 func _show_result(won: bool, draw: bool, rewards: Dictionary) -> void:
 	result_layer = Control.new()
 	result_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
