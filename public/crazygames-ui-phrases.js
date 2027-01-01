@@ -22,6 +22,7 @@ export const uiPhrases = {
  'Kolay · Sv. 15':'Easy · Lv. 15',
  'Orta · Sv. 25':'Medium · Lv. 25',
  'Zor · Sv. 40':'Hard · Lv. 40',
+ 'Tur sayısı':'Rounds',
  '1 tur':'1 round',
  '3 tur':'3 rounds',
  '5 tur':'5 rounds',

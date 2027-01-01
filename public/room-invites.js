@@ -1,3 +1,5 @@
+import {isSeriesLength, normalizeSeriesLength} from './series-rules.js';
+import {inviteSeriesField} from './invite-series.js';
 // Server owns invitation consent, match settlement and exactly-once room admission.
 export const ROOM_INVITE_LABELS={pending:'Yanıt bekleniyor',queued:'Kabul edildi · maçın bitmesi bekleniyor',joined:'Odaya katıldı',declined:'Davet reddedildi',cancelled:'Davet iptal edildi',failed:'Katılım başarısız',expired:'Davetin süresi doldu'};
 // Native modal dialogs make body siblings inert. Keep the same card and live
@@ -30,6 +32,14 @@ export function createRoomInvitesUI({document:doc=globalThis.document,window:win
  if(root&&!root.querySelector?.('.room-invite-surface')){const surface=node('div',undefined,'room-invite-surface');surface.append(...(root.childNodes||[]));root.replaceChildren(surface);}
  const portal=portalRoomInvites({document:doc,window:win,root,announcement:$('room-invites-announcement')});
  let login=null,room=null,seatToken=null,state={incoming:[],outgoing:[]},generation=0,serial=0,pending=false,busy=false,timer=null,suspended=false,roomVersion=0,presentation=0,notice=null,selectedId=null,renderKey='';
+ let inviteLength;
+ function renderSeries(){
+  const slot=$('room-invite-series');
+  if(!slot||$('room-invite-compose')?.hidden)return;
+  slot.replaceChildren(inviteSeriesField(doc,t,{name:'play-rounds',value:inviteLength,room,busy,
+   onChange:length=>{if(!busy&&!room)inviteLength=length}
+  }));
+ }
  const attention=new Set(),handling=new Set();
  const text=(id,value)=>{if($(id))$(id).textContent=t(value)};
  async function request(path,body={},keepalive=false){const auth=login?.authToken;const response=await win.fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,authToken:auth}),keepalive});const data=await response.json();if(!response.ok)throw Error(t(data.error||'İşlem başarısız'));return data}
@@ -43,7 +53,7 @@ export function createRoomInvitesUI({document:doc=globalThis.document,window:win
   const changed=room?.code!==next?.code||seatToken!==token,started=next?.phase==='auction'&&(room?.phase!=='auction'||next.round<room?.round);
   if(changed||room?.phase!==next?.phase||started)roomVersion++;
   room=next;seatToken=token;
-  if(changed||started){presentation++;message(null,'');attention.clear();}
+  if(changed||started){renderSeries();presentation++;message(null,'');attention.clear();}
   text('room-invite-send',canHost()?'BU ODAYA DAVET ET':'ODA OLUŞTUR VE DAVET ET');render();
  }
  function button(label,fn,cls=''){const b=node('button',t(label),'room-invite-action '+cls);b.type='button';b.disabled=busy;b.onclick=fn;return b}
@@ -77,6 +87,11 @@ export function createRoomInvitesUI({document:doc=globalThis.document,window:win
   const copy=node('div',undefined,'room-invite-copy');
   const kicker=node('small',t(invite.incoming?'SANA MAÇ DAVETİ':'GÖNDERDİĞİN DAVET')+' · '+t('ODA')+' '+invite.code,'room-invite-kicker');
   const name=node('strong',(invite.incoming?invite.from:invite.to)?.name||t('Oyuncu'),'room-invite-name');name.setAttribute('translate','no');
+  const hasRounds=isSeriesLength(invite.seriesLength);
+  if(hasRounds){
+   const rounds=node('span',t(invite.seriesLength+' tur'),'room-invite-rounds');
+   rounds.id='room-invite-rounds';copy.append(rounds);
+  }
   copy.append(kicker,name);
   const elsewhere=invite.incoming&&invite.status==='joined'&&!invite.room&&room?.code!==invite.code;
   const status=elsewhere?'Başka sekmede katıldın':invite.incoming&&invite.status==='queued'?'Maç bitince katılacaksın':ROOM_INVITE_LABELS[invite.status]||invite.status;
@@ -86,7 +101,7 @@ export function createRoomInvitesUI({document:doc=globalThis.document,window:win
   row.append(copy);
   if(invite.incoming&&invite.status==='pending'){
    const fee=node('p',t('Onayla: 50 altın giriş ücretini kabul et. Aktif maçın varsa sonucu kesinleşince katılırsın.'),'room-invite-fee');fee.id='room-invite-consent';row.append(fee);
-   const accept=button('Onayla',()=>void respond(invite.id,'accept'),'accept');accept.setAttribute('aria-describedby',fee.id);accept.disabled=busy||!!queued;
+   const accept=button('Onayla',()=>void respond(invite.id,'accept'),'accept');accept.setAttribute('aria-describedby',hasRounds?'room-invite-rounds '+fee.id:fee.id);accept.disabled=busy||!!queued;
    if(queued)copy.append(node('small',t('Önce kabul ettiğin daveti tamamla veya iptal et.')));
    row.append(accept,button('Reddet',()=>void respond(invite.id,'decline'),'decline'));
   }else if(active(invite)){
@@ -105,7 +120,7 @@ export function createRoomInvitesUI({document:doc=globalThis.document,window:win
   state=result;onStateChange(state);
   const change=[...result.incoming,...result.outgoing].find(i=>previous.has(i.id)&&previous.get(i.id).status!==i.status);
   if(change)text('room-invites-announcement',((result.incoming.some(i=>i.id===change.id)?change.from:change.to)?.name||t('Oyuncu'))+' · '+t(ROOM_INVITE_LABELS[change.status]||change.status));
-  else if(fresh)text('room-invites-announcement',t('Yeni maç daveti')+': '+(fresh.from?.name||t('Oyuncu'))+'. '+t('Onayla veya reddet.'));
+  else if(fresh)text('room-invites-announcement',t('Yeni maç daveti')+': '+(fresh.from?.name||t('Oyuncu'))+(isSeriesLength(fresh.seriesLength)?' · '+t(fresh.seriesLength+' tur'):'')+'. '+t('Onayla veya reddet.'));
 
  }
  async function openJoinedRoom(invite){
@@ -148,18 +163,19 @@ export function createRoomInvitesUI({document:doc=globalThis.document,window:win
  const cancel=inviteId=>change('/api/friend/invite/cancel',{inviteId});
  async function open(){
   if(!login?.authToken)return;const panel=$('room-invite-compose');if(!panel)return;panel.hidden=!panel.hidden;$('room-invite-open')?.setAttribute('aria-expanded',String(!panel.hidden));if(panel.hidden)return;
+  inviteLength=normalizeSeriesLength($('room-series')?.value);renderSeries();
   const version=generation;text('room-invite-compose-message','Yükleniyor…');
   try{const data=await request('/api/friends');if(version!==generation)return;const select=$('room-invite-friend');select.replaceChildren();for(const person of data.friends){const option=node('option',person.name+' · '+t(person.online?'Çevrimiçi':'Çevrimdışı'));option.value=person.playerId;option.setAttribute('translate','no');select.append(option)}if($('room-invite-send'))$('room-invite-send').disabled=!data.friends.length;text('room-invite-compose-message',data.friends.length?'':'Önce Arkadaşlar sekmesinden bir arkadaş ekle.');}
   catch(e){if(version===generation)text('room-invite-compose-message',e.message)}
  }
- async function sendTo(playerId){
+ async function sendTo(playerId,length){
   if(busy||!login?.authToken||!playerId)return false;
   if(!canStart()){const error=t('Oda işlemi sürüyor. Lütfen bekle.');text('room-invite-compose-message',error);message('action',error);render();throw Error(error)}
-  const version=generation,previousRoom=roomVersion;let view=presentation,created=null;busy=true;if($('room-invite-send'))$('room-invite-send').disabled=true;text('room-invite-compose-message','İşleniyor…');
+  const version=generation,previousRoom=roomVersion;let view=presentation,created=null;busy=true;renderSeries();if($('room-invite-send'))$('room-invite-send').disabled=true;text('room-invite-compose-message','İşleniyor…');
   try{
    if(room&&!canHost())throw Error(t('Davet için boş bir özel oda oluşturmalısın.'));
    if(!room){
-    created=await request('/api/create',{seriesLength:Number(globalThis.document?.getElementById?.('room-series')?.value||1)});if(version!==generation||previousRoom!==roomVersion)return false;
+    created=await request('/api/create',{seriesLength:normalizeSeriesLength(length)});if(version!==generation||previousRoom!==roomVersion)return false;
     // Persist/show first. A failed save must not leave a reusable, invisible host room.
     await onHosted(created);if(version!==generation)return false;
     if(previousRoom===roomVersion)setRoom(created.room,created.token);
@@ -170,9 +186,9 @@ export function createRoomInvitesUI({document:doc=globalThis.document,window:win
    view=presentation;const sent=await request('/api/friend/invite',{code:room.code,token:seatToken,playerId});if(version!==generation)return false;applyState(sent,view);
    if(view===presentation){text('room-invite-compose-message','Maç daveti gönderildi.');message(null,'');}return true;
   }catch(e){if(version===generation&&(view===presentation||(created&&room?.code===created.room.code&&seatToken===created.token))){text('room-invite-compose-message',e.message);message('action',e.message);render();throw e}return false;}
-  finally{if(version===generation){busy=false;if($('room-invite-send'))$('room-invite-send').disabled=false;await refresh(true)}}
+  finally{if(version===generation){busy=false;renderSeries();if($('room-invite-send'))$('room-invite-send').disabled=false;await refresh(true)}}
  }
- async function send(){try{await sendTo($('room-invite-friend')?.value)}catch{/* Displayed by the shared send flow. */}}
+ async function send(){try{await sendTo($('room-invite-friend')?.value,inviteLength)}catch{/* Displayed by the shared send flow. */}}
  async function cancelRoomInvites(code){const version=generation;await refresh(true);if(version!==generation)return;for(const invite of state.outgoing.filter(i=>i.code===code&&active(i)))await request('/api/friend/invite/cancel',{inviteId:invite.id});await refresh(true)}
  if($('room-invite-open'))$('room-invite-open').onclick=()=>void open();if($('room-invite-send'))$('room-invite-send').onclick=()=>void send();
  const stored=event=>{if(event.key==='hero-auction-session'&&!suspended)void refresh(true)};win.addEventListener('storage',stored);

@@ -45,3 +45,10 @@ test('app wiring retains platform branch and never opens a WhatsApp tab',()=>{
  assert.ok(source.includes("copy.id='copy-invite-link'"));assert.ok(source.includes('await inviteSharer.share(code)'));
  assert.ok(!source.includes('window.open('));assert.ok(!source.includes('wa.me'));
 });
+test('native and copied room links include the same round count, never a seat token',async()=>{
+ const shares=[],copies=[];
+ const c=createInviteSharer({origin:'https://game.test',navigator:{share:async x=>shares.push(x),clipboard:{writeText:async x=>copies.push(x)}},notify(){},getSeriesLength:()=>5});
+ await c.share('012');await c.copy('012');
+ assert.equal(shares[0].url,'https://game.test/?join=012&rounds=5');assert.match(shares[0].text,/5 tur/);
+ assert.equal(copies[0],shares[0].url);
+});

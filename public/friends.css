@@ -35,3 +35,21 @@ html[lang="en"] #home .home-quick-nav{grid-template-columns:repeat(4,minmax(0,1f
 .friends-section.friends-roster{margin-top:8px;border-top:0}.friends-roster>h3{font-size:11px;letter-spacing:.7px;margin:14px 0 8px}
 #friends-message:empty{display:none}#friends-message{margin:8px 0;font-size:12px;line-height:1.5}
 @media(max-width:400px){.friends-tools>summary,.friends-requests>summary{font-size:11px;padding:9px 10px}.friends-tools-body{padding-inline:10px}.friends-tools-body .friends-input-row input{flex-basis:150px}}
+
+/* One tap per format, without another dialog or a trip to Private room. */
+.invite-series{border:0;min-width:0;padding:0;margin:0 0 12px;text-align:left}
+.invite-series legend{padding:0;margin:0 0 5px;font-size:12px;font-weight:700;letter-spacing:.2px}
+.invite-series strong{font-size:15px}
+.invite-round-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+:is(#room-invite-compose,#friends-panel) .invite-round-options label{position:relative;display:block;min-width:0;margin:0;cursor:pointer;touch-action:manipulation}
+.invite-round-options label input[type=radio]{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor:inherit}
+.invite-round-options span{display:flex;align-items:center;justify-content:center;min-height:44px;box-sizing:border-box;border:1px solid #758396;border-radius:8px;color:#eef4ff;background:#192939;font:700 13px/1.2 system-ui;text-align:center}
+.invite-round-options input:checked+span{color:#32230d;background:linear-gradient(140deg,#ffe29e,#dcac58);border-color:#b38b40;box-shadow:inset 0 1px #fff1c3}
+.invite-round-options input:focus-visible+span{outline:3px solid #42a5d8;outline-offset:2px}
+.invite-round-options input:disabled+span{opacity:.75}
+@media(max-width:400px){.invite-round-options{gap:3px}.invite-round-options span{font-size:11px}html[lang=en] .invite-round-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#home-play-panel:has(#room-invite-compose:not([hidden]),#join-invite:not([hidden])) .match-default-rounds{display:none}
+#room-invite-compose #room-invite-friend{min-height:44px;padding:6px 10px;border:1px solid #a99b80;border-radius:8px;font-size:16px}
+#friends-panel .friend-roster-row .friend-invite-confirm .friend-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+#friends-panel .friend-roster-row .friend-invite-confirm .friend-actions>button{font-size:11px;letter-spacing:0;padding:7px;line-height:1.25}
+#friends-panel .friend-roster-row .friend-invite-confirm .friend-actions>.friend-invite-send:not(:disabled){background:linear-gradient(110deg,#f7d693,#d9ae60);border-color:#b38b40;color:#302517}

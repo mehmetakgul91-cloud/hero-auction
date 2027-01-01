@@ -13,7 +13,7 @@ try{execFileSync(process.execPath,[path.join(root,'tools/preview-commander-profi
 const index=read('public/index.html');
 const dock=index.slice(index.indexOf('<p id="room-invites-announcement"'),index.indexOf('<main class="shell">'));
 const friends=index.slice(index.indexOf('<section id="friends-panel"'),index.indexOf('<section class="home-guide"'));
-const controllers=['public/room-invites.js','public/friends.js'].map(file=>read(file).replace(/^import .*;\n/gm,'').replace(/\bexport /g,'')).join('\n');
+const controllers=['public/team-bonds.js','public/series-rules.js','public/invite-series.js','public/room-invites.js','public/friends.js'].map(file=>read(file).replace(/^import .*;\n/gm,'').replace(/\bexport /g,'')).join('\n');
 const portrait='data:image/png;base64,'+fs.readFileSync(path.join(root,'public/images/Kozmik Rünlerin Büyücü Komutanı.png')).toString('base64');
 const heroPortraits=['hero-01.png','hero-02.png'].map(name=>'data:image/png;base64,'+fs.readFileSync(path.join(root,'public/images/original',name)).toString('base64'));
 const heroGallery='<section id="preview-heroes" class="preview-hero-gallery" hidden><h1>Kahramanlar</h1><p>Örnek galeri. Sayfayı kaydır: davet kartı ekranın üzerinde kalır.</p><div>'+Array.from({length:12},(_,i)=>'<article><img data-preview-hero="'+i%2+'" alt="Örnek kahraman"><strong>Kahraman '+(i+1)+'</strong><small>KOLEKSİYON ÖRNEĞİ</small></article>').join('')+'</div></section>';
@@ -38,8 +38,8 @@ const el=id=>document.getElementById(id),memory=new Map();
 const people=[{playerId:'HA-SELIN',name:'Selin',online:true},{playerId:'HA-EREN',name:'Eren',online:true},{playerId:'HA-DENIZ',name:'Deniz',online:false}];
 const localState={incoming:[],outgoing:[]};let activeMatch=false,friendRequests={incoming:[],outgoing:[]},friendRoster=[...people],sequence=0;
 const samplePortrait=${JSON.stringify(portrait)},sampleHeroes=${JSON.stringify(heroPortraits)};for(const img of document.querySelectorAll('[data-preview-portrait]'))img.src=samplePortrait;for(const img of document.querySelectorAll('[data-preview-hero]'))img.src=sampleHeroes[Number(img.dataset.previewHero)];
-const invitation=(id='example-1',name='Selin')=>({id,from:{name,playerId:'HA-SELIN'},to:{name:'Sen',playerId:'HA-YOU'},code:'248',status:'pending',expiresAt:Date.now()+20*60000});
-const hostRoom={code:'248',phase:'waiting',mode:'friend',me:0,players:[{name:'Sen',playerId:'HA-YOU'},null]};
+const invitation=(id='example-1',name='Selin')=>({id,from:{name,playerId:'HA-SELIN'},to:{name:'Sen',playerId:'HA-YOU'},code:'248',seriesLength:3,status:'pending',expiresAt:Date.now()+20*60000});
+const hostRoom={code:'248',seriesLength:3,phase:'waiting',mode:'friend',me:0,players:[{name:'Sen',playerId:'HA-YOU'},null]};
 const joinedRoom={code:'248',phase:'auction',mode:'friend',me:1,players:[{name:'Selin',playerId:'HA-SELIN'},{name:'Sen',playerId:'HA-YOU'}]};
 const server=async(path,options)=>{const b=JSON.parse(options.body||'{}');
  if(path==='/api/friends')return {ok:true,json:async()=>({playerId:'HA-YOU',friends:friendRoster,incoming:friendRequests.incoming,outgoing:friendRequests.outgoing,guest:false,persistent:true})};
@@ -47,15 +47,15 @@ const server=async(path,options)=>{const b=JSON.parse(options.body||'{}');
  if(path==='/api/friend/decline')friendRequests.incoming=friendRequests.incoming.filter(p=>p.playerId!==b.playerId);
  if(path==='/api/friend/remove'){friendRequests.outgoing=friendRequests.outgoing.filter(p=>p.playerId!==b.playerId);friendRoster=friendRoster.filter(p=>p.playerId!==b.playerId)}
  if(path==='/api/friend/add'&&b.playerId&&!friendRequests.outgoing.some(p=>p.playerId===b.playerId))friendRequests.outgoing.push({name:'Örnek arkadaş',playerId:b.playerId});
- if(path==='/api/create')return {ok:true,json:async()=>({token:'offline-host',room:hostRoom})};
- if(path==='/api/friend/invite'){const target=people.find(p=>p.playerId===b.playerId);localState.outgoing=[{...invitation('example-sent'),from:{name:'Sen',playerId:'HA-YOU'},to:target}];}
+ if(path==='/api/create'){hostRoom.seriesLength=b.seriesLength;return {ok:true,json:async()=>({token:'offline-host',room:hostRoom})}}
+ if(path==='/api/friend/invite'){const target=people.find(p=>p.playerId===b.playerId);localState.outgoing=[{...invitation('example-sent'),seriesLength:hostRoom.seriesLength,from:{name:'Sen',playerId:'HA-YOU'},to:target}];}
  if(path==='/api/friend/invite/respond'){const i=localState.incoming.find(i=>i.id===b.inviteId);if(i){i.status=b.response==='decline'?'declined':activeMatch?'queued':'joined';if(i.status==='joined'){i.room=joinedRoom;i.token='offline-seat'}}}
  if(path==='/api/friend/invite/cancel')for(const i of [...localState.incoming,...localState.outgoing])if(i.id===b.inviteId)i.status='cancelled';
  if(path==='/api/friend/invite/ack')for(const i of localState.incoming)if(i.id===b.inviteId){delete i.room;delete i.token;}
  return {ok:true,json:async()=>structuredClone(localState)};
 };
 const environment={fetch:server,crypto:{randomUUID:()=> 'offline-preview-tab'},setInterval:()=>0,clearInterval(){},addEventListener(){},removeEventListener(){},MutationObserver:window.MutationObserver,navigator:{clipboard:{writeText:async()=>{}}},localStorage:{getItem:key=>memory.get(key),setItem:(key,value)=>memory.set(key,value)}};
-let invites;const roster=createFriendsUI({document,window:environment,onInvite:id=>invites.sendTo(id)});
+let invites;const roster=createFriendsUI({document,window:environment,onInvite:(id,length)=>invites.sendTo(id,length)});
 invites=createRoomInvitesUI({document,window:environment,onStateChange:state=>roster.setInvitations(state),onHosted:({room,token})=>{invites.setRoom(room,token);roster.setRoom(room)},onJoined:({room,token})=>{invites.setRoom(room,token);el('preview-result').textContent='Önizleme: yeni odaya katıldın. Gerçek işlem yapılmadı.'}});
 async function scenario(){
  const mode=el('preview-scenario').value;if(el('hero-story-dialog').open)el('hero-story-dialog').close();activeMatch=['match','queued'].includes(mode);friendRoster=[...people];friendRequests={incoming:mode==='friend-requests'?[{name:'Örnek oyuncu',playerId:'HA-EXAMPLE-IN'}]:[],outgoing:mode==='friend-requests'?[{name:'Örnek arkadaş',playerId:'HA-EXAMPLE-OUT'}]:[]};localState.incoming=[];localState.outgoing=[];el('preview-result').textContent='';
@@ -65,7 +65,7 @@ async function scenario(){
  if(['incoming','match','failed','heroes','hero-detail','friends-invite'].includes(mode))localState.incoming=[invitation()];
  if(mode==='queued')localState.incoming=[{...invitation(),status:'queued'}];
  if(mode==='multiple')localState.incoming=[invitation(),invitation('example-2','Eren'),invitation('example-3','Deniz')];
- if(mode==='sent')localState.outgoing=[{...invitation('example-sent'),from:{name:'Sen',playerId:'HA-YOU'},to:people[0]}];
+ if(mode==='sent')localState.outgoing=[{...invitation('example-sent'),seriesLength:hostRoom.seriesLength,from:{name:'Sen',playerId:'HA-YOU'},to:people[0]}];
  if(mode==='hero-detail'){el('hero-story-title').textContent='Örnek kahraman';el('hero-detail-rarity').textContent='EFSANEVİ';el('hero-detail-role').textContent='Ön saf · Örnek detay';el('hero-detail-power').textContent='86';el('hero-detail-skills').textContent='Bu yerel örnekte davet kartı açık kahraman detayının üzerinde de yanıtlanabilir. Kart kendi başına odağa dokunmaz; detay penceresi mevcut açılış davranışını korur.';el('hero-story-dialog').showModal();}
  const login={authToken:'offline-'+(++sequence),type:'fixture'};roster.setLogin(login);invites.setLogin(login);
  if(activeMatch)invites.setRoom({code:'719',mode:'friend',phase:'finished',me:0,players:[{},{}]},'offline-source-seat');

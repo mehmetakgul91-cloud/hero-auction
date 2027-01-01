@@ -17,7 +17,9 @@ test('normal web invite over isolated HTTP: consent, single debit, full/missing 
   for(let i=0;i<3;i++){const auth=await post('/api/auth/guest',{name:'Isolated invite '+i});const player={authToken:auth.authToken};await post('/api/commander/select',{...player,commanderId:'attack'});players.push(player)}
   const gold=async player=>(await post('/api/wallet',player)).gold;
   const before=await Promise.all(players.map(gold));
-  const created=await post('/api/create',players[0]);
+  const created=await post('/api/create',{...players[0],seriesLength:7});
+  await assert.rejects(post('/api/join',{...players[1],code:created.room.code,expectedSeriesLength:3}),/tur sayısı/);
+  assert.deepEqual(await Promise.all(players.map(gold)),before,'mismatched link cannot charge either account');
   const makeInvite=(code,player)=>{
    let state,requests=0,cleared=0,saved=null;
    const invite=createWebInvite({url:base+'/?join='+code,view:value=>state=value,identity:()=>({ready:true,authToken:player.authToken}),validate:async()=>{await post('/api/auth/check',player);return true},savedRoom:async()=>null,join:async target=>{requests++;return post('/api/join',{...player,code:target})},save:(token,room)=>saved={token,room},clearUrl:()=>cleared++,restore:()=>{}});

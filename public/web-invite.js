@@ -1,10 +1,13 @@
+import {isSeriesLength} from './series-rules.js';
 // Normal-web invitations are an intent, not permission to charge an entry fee.
 // Keep the code in the URL until explicit acceptance succeeds or the user cancels.
 export function createWebInvite({url, platform=false, view, identity, validate, savedRoom, join, save, clearUrl, restore}) {
- const candidate=new URL(url).searchParams.get('join');
+ const params=new URL(url).searchParams,candidate=params.get('join'),rounds=Number(params.get('rounds'));
+ // The URL describes the offer only. The server checks it before charging.
+ const seriesLength=isSeriesLength(rounds)?rounds:undefined;
  let code=!platform&&/^\d{3}$/.test(candidate||'')?candidate:null;
  let busy=false,committing=false,generation=0,error='';
- const sync=()=>view({code,busy,committing,error,...identity()});
+ const sync=()=>view({code,seriesLength,busy,committing,error,...identity()});
  function clear(){code=null;generation++;error='';clearUrl();sync();}
  async function accept(){
   if(!code||busy||!identity().ready)return;
@@ -21,7 +24,7 @@ export function createWebInvite({url, platform=false, view, identity, validate, 
    }
    if(!identity().ready)return;
    committing=true;sync();
-   const result=await join(target);
+   const result=await join(target,seriesLength);
    if(!current())return;
    clear();save(result.token,result.room);
   }catch(e){if(current())error='Davete katılınamadı: '+e.message;}
@@ -38,10 +41,11 @@ export function createWebInvite({url, platform=false, view, identity, validate, 
 export function renderWebInvite(document,state){
  const $=id=>document.getElementById(id);
  const {code,ready,busy,committing,error}=state;
+ const description=code?code+(state.seriesLength?' · '+state.seriesLength+' tur':''):'';
  $('join-invite').hidden=!code||!ready;
  $('join-invite-notice').hidden=!code||ready;
- $('join-invite-notice-text').textContent=code?'Oda '+code+' davetin hazır. Giriş yap ve gerekiyorsa komutanını seç. Katılım ancak onayınla gerçekleşir.':'';
- $('join-invite-code').textContent=code||'';
+ $('join-invite-notice-text').textContent=code?'Maç daveti: Oda '+description+'. Giriş yap ve gerekiyorsa komutanını seç. Katılım ancak onayınla gerçekleşir.':'';
+ $('join-invite-code').textContent=description;
  $('join-invite-message').textContent=error||(committing?'Odaya katılınıyor…':'Oyunculu maça katılım: 50 altın.');
  $('join-invite-button').disabled=busy||!ready;
  $('join-invite-cancel').disabled=committing;

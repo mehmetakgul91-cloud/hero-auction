@@ -1,3 +1,4 @@
+import {normalizeSeriesLength} from './public/series-rules.js';
 import crypto from 'node:crypto';
 export const ROOM_INVITE_TTL=30*60*1000;
 export function createRoomInvites({now=Date.now}={}){
@@ -13,7 +14,7 @@ export function createRoomInvites({now=Date.now}={}){
    const time=now(),recent=(attempts.get(from)||[]).filter(t=>time-t<60000);if(recent.length>=20)fail('Çok fazla davet. Bir dakika bekle.',429);recent.push(time);attempts.set(from,recent);for(const [id,times] of attempts)if(time-times.at(-1)>=60000)attempts.delete(id);
    if([...items.values()].filter(i=>i.to===to&&pending(i)).length>=50)fail('Oyuncunun bekleyen davet listesi dolu.');
    if([...items.values()].filter(i=>i.from===from&&pending(i)).length>=20)fail('Çok fazla bekleyen davet var.');
-   const item={id:crypto.randomUUID(),from,to,code:room.code,created:room.created,status:'pending',expiresAt:now()+ROOM_INVITE_TTL};items.set(item.id,item);return item;
+   const item={id:crypto.randomUUID(),from,to,code:room.code,created:room.created,seriesLength:normalizeSeriesLength(room.seriesLength,1),status:'pending',expiresAt:now()+ROOM_INVITE_TTL};items.set(item.id,item);return item;
   },
   respond(actor,id,response,consent){const i=items.get(String(id));if(!i||i.to!==actor)fail('Davet bulunamadı.',404);
    if(!pending(i))return i;
