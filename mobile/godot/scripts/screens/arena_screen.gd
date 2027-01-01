@@ -4,6 +4,8 @@ extends VBoxContainer
 
 const HeroToken := preload("res://scripts/hero_token.gd")
 
+const NORMAL_COSTS := {"attack": 40, "defense": 40, "magic": 60, "support": 40}
+const ULTIMATE_COSTS := {"attack": 75, "defense": 85, "magic": 100, "support": 90}
 const DAMAGE_TYPES := ["special", "splash", "commander", "basic"]
 const STATUS_NAMES := {
 	"weaken": "Zayıflatma", "armor-break": "Zırh kırma", "haste": "Hız", "stun-skip": "Sersemledi",
@@ -25,6 +27,15 @@ var shot_taken := false
 
 var stage: Panel
 var round_label: Label
+var time_label: Label
+var alive_labels: Array[Label] = []
+var my_cmd_label: Label
+var rival_cmd_label: Label
+var rival_pic: TextureRect
+var energy_label: Label
+var log_label: Label
+var started_at := 0.0
+var rival_commander := ""
 var hp_labels: Array[Label] = []
 var hp_bars: Array[ProgressBar] = []
 var banner: Label
@@ -42,27 +53,50 @@ func setup(main_node, _params: Dictionary) -> void:
 	main = main_node
 	add_theme_constant_override("separation", 8)
 
+	var top := Art.panel()
 	var score := HBoxContainer.new()
-	score.add_theme_constant_override("separation", 10)
+	score.add_theme_constant_override("separation", 8)
+	top.add_child(score)
 	for side in 2:
 		var box := VBoxContainer.new()
 		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var l := Art.label("SEN" if side == 0 else "RAKİP", 14, Art.BLUE if side == 0 else Art.RED, true)
+		box.add_theme_constant_override("separation", 1)
+		var color: Color = Art.BLUE if side == 0 else Art.RED
+		var l := Art.label("● MAVİ TAKIM" if side == 0 else "● KIRMIZI TAKIM", 12, color, true)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(l)
-		var bar := Art.hp_bar(Art.BLUE if side == 0 else Art.RED)
-		bar.custom_minimum_size = Vector2(0, 10)
-		box.add_child(bar)
-		var hp := Art.label("", 13, Art.MUTED)
+		var alive := Art.label("5 / 5", 22, Art.INK, true)
+		alive.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(alive)
+		alive_labels.append(alive)
+		var hp := Art.label("", 12, Art.MUTED, true)
+		hp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(hp)
+		var bar := Art.hp_bar(color)
+		bar.custom_minimum_size = Vector2(0, 8)
+		box.add_child(bar)
 		hp_bars.append(bar)
 		hp_labels.append(hp)
 		score.add_child(box)
 		if side == 0:
-			round_label = Art.label("TUR 1", 18, Art.INK, true)
+			var mid := VBoxContainer.new()
+			mid.alignment = BoxContainer.ALIGNMENT_CENTER
+			var tb := Art.soft_box(Art.PANEL_LIGHT, Art.BORDER)
+			var tv := VBoxContainer.new()
+			tv.add_theme_constant_override("separation", 0)
+			var tl := Art.label("SÜRE", 10, Art.MUTED, true)
+			tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			tv.add_child(tl)
+			time_label = Art.label("00:00", 18, Art.INK, true)
+			time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			tv.add_child(time_label)
+			tb.add_child(tv)
+			mid.add_child(tb)
+			round_label = Art.label("TUR 1", 13, Art.INK, true)
 			round_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			round_label.custom_minimum_size = Vector2(80, 0)
-			score.add_child(round_label)
-	add_child(score)
+			mid.add_child(round_label)
+			score.add_child(mid)
+	add_child(top)
 
 	stage = Panel.new()
 	var stage_sb := Art.panel_style(Color("1b2433"), 18, Art.BORDER)
@@ -91,34 +125,61 @@ func setup(main_node, _params: Dictionary) -> void:
 	add_child(stage)
 
 	var cmd := Art.panel()
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	cmd.add_child(row)
+	var cv := VBoxContainer.new()
+	cv.add_theme_constant_override("separation", 6)
+	cmd.add_child(cv)
+	var vs := PanelContainer.new()
+	var vsb := Art.panel_style(Color("efe9da"), 10, Color("d8ccb0"))
+	vsb.shadow_size = 0
+	vs.add_theme_stylebox_override("panel", vsb)
+	var vrow := HBoxContainer.new()
+	vrow.add_theme_constant_override("separation", 6)
 	commander_pic = TextureRect.new()
-	commander_pic.custom_minimum_size = Vector2(64, 64)
+	commander_pic.custom_minimum_size = Vector2(28, 28)
 	commander_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	commander_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	row.add_child(commander_pic)
-	var meters := VBoxContainer.new()
-	meters.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	meters.alignment = BoxContainer.ALIGNMENT_CENTER
-	meters.add_child(Art.label("Beceri enerjisi", 12, Art.MUTED))
-	energy_bar = Art.hp_bar(Color("c99a3e"))
-	meters.add_child(energy_bar)
-	meters.add_child(Art.label("Nihai", 12, Art.MUTED))
-	ultimate_bar = Art.hp_bar(Color("b36bff"))
-	meters.add_child(ultimate_bar)
-	row.add_child(meters)
-	normal_button = Art.button("Normal", true, 17)
-	normal_button.custom_minimum_size = Vector2(92, 56)
+	vrow.add_child(commander_pic)
+	my_cmd_label = Art.label("Komutan", 13, Art.INK, true)
+	my_cmd_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vrow.add_child(my_cmd_label)
+	vrow.add_child(Art.label("VS", 13, Art.MUTED, true))
+	rival_cmd_label = Art.label("Rakip", 13, Art.INK, true)
+	rival_cmd_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rival_cmd_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	vrow.add_child(rival_cmd_label)
+	rival_pic = TextureRect.new()
+	rival_pic.custom_minimum_size = Vector2(28, 28)
+	rival_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rival_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	vrow.add_child(rival_pic)
+	vs.add_child(vrow)
+	cv.add_child(vs)
+	energy_label = Art.label("Normal: 0 / 100   ·   Nihai: 0 / 100", 13, Art.INK, true)
+	cv.add_child(energy_label)
+	energy_bar = Art.hp_bar(Color("2f8fd6"))
+	energy_bar.custom_minimum_size = Vector2(0, 6)
+	cv.add_child(energy_bar)
+	ultimate_bar = Art.hp_bar(Color("c66bd9"))
+	ultimate_bar.custom_minimum_size = Vector2(0, 6)
+	cv.add_child(ultimate_bar)
+	var brow := HBoxContainer.new()
+	brow.add_theme_constant_override("separation", 8)
+	normal_button = Art.button("Normal", false, 16)
+	normal_button.custom_minimum_size = Vector2(0, 50)
+	normal_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	normal_button.disabled = true
 	normal_button.pressed.connect(_cast.bind("normal"))
-	row.add_child(normal_button)
-	ultimate_button = Art.button("Nihai", false, 17)
-	ultimate_button.custom_minimum_size = Vector2(84, 56)
+	brow.add_child(normal_button)
+	ultimate_button = Art.button("Nihai", false, 16)
+	ultimate_button.custom_minimum_size = Vector2(0, 50)
+	ultimate_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ultimate_button.disabled = true
 	ultimate_button.pressed.connect(_cast.bind("ultimate"))
-	row.add_child(ultimate_button)
+	brow.add_child(ultimate_button)
+	cv.add_child(brow)
+	log_label = Art.label("Savaş başlıyor…", 12, Art.MUTED)
+	log_label.clip_text = true
+	cv.add_child(log_label)
 	add_child(cmd)
 
 	poll_timer = Timer.new()
@@ -159,6 +220,12 @@ func _apply(snap: Dictionary) -> void:
 	if commander_id == "" and snap.has("commanderId"):
 		commander_id = str(snap.commanderId)
 		commander_pic.texture = Art.commander_texture(commander_id)
+		my_cmd_label.text = str(Art.commander_info(commander_id).name).split(" ")[0]
+	var cmds = snap.get("commanderIds")
+	if rival_commander == "" and cmds is Array and cmds.size() == 2:
+		rival_commander = str(cmds[1])
+		rival_pic.texture = Art.commander_texture(rival_commander)
+		rival_cmd_label.text = str(Art.commander_info(rival_commander).name).split(" ")[0]
 	if tokens.is_empty():
 		_build_tokens(snap.get("teams", []))
 	var events: Array = snap.get("events", [])
@@ -224,7 +291,15 @@ func _layout() -> void:
 	banner.position = Vector2(0, h / 2.0 - 30)
 
 
+func _process(_delta: float) -> void:
+	if started_at > 0.0 and not finished and time_label:
+		var t := int(Time.get_unix_time_from_system() - started_at)
+		time_label.text = "%02d:%02d" % [t / 60, t % 60]
+
+
 func _sync_from(snap: Dictionary) -> void:
+	if started_at == 0.0:
+		started_at = Time.get_unix_time_from_system()
 	for team in snap.get("teams", []):
 		for hero in team:
 			var t = tokens.get(str(hero.id))
@@ -244,7 +319,16 @@ func _update_totals() -> void:
 	for side in 2:
 		hp_bars[side].max_value = max(1.0, max_hp[side])
 		hp_bars[side].value = hp[side]
-		hp_labels[side].text = "%d / %d can" % [int(hp[side]), int(max_hp[side])]
+		hp_labels[side].text = "%d / %d CAN" % [int(hp[side]), int(max_hp[side])]
+	var alive := [0, 0]
+	var total := [0, 0]
+	for id in tokens:
+		var t = tokens[id]
+		total[t.side] += 1
+		if t.hp > 0:
+			alive[t.side] += 1
+	for side in 2:
+		alive_labels[side].text = "%d / %d" % [alive[side], total[side]]
 
 
 func _update_abilities(snap: Dictionary) -> void:
@@ -256,6 +340,11 @@ func _update_abilities(snap: Dictionary) -> void:
 	energy_bar.value = float(mine.get("energy", 0) if mine.get("energy") != null else 0)
 	ultimate_bar.max_value = 100
 	ultimate_bar.value = float(mine.get("ultimateEnergy", 0) if mine.get("ultimateEnergy") != null else 0)
+	var normal_cost: int = NORMAL_COSTS.get(commander_id, 40)
+	var ult_cost: int = ULTIMATE_COSTS.get(commander_id, 85)
+	energy_label.text = "Normal: %d / 100   ·   Nihai: %d / 100" % [int(energy_bar.value), int(ultimate_bar.value)]
+	normal_button.text = "Normal · %d" % normal_cost
+	ultimate_button.text = "Nihai · %d" % ult_cost
 	var done := bool(snap.get("finished", false))
 	normal_button.disabled = casting or done or not bool(mine.get("canUseNormal", false))
 	ultimate_button.disabled = casting or done or not bool(mine.get("canUseUltimate", false))
@@ -327,6 +416,8 @@ func _play_event(e: Dictionary) -> float:
 		_show_banner("Komutan saldırısı", Art.BLUE if side == 0 else Art.RED)
 	elif bool(e.get("heroSpecial", false)) and is_damage and actor:
 		actor.show_skill(_pretty(action))
+	if is_damage and target and actor and log_label:
+		log_label.text = "%s → %s · %d hasar" % [actor.hero_name, target.hero_name, int(value)]
 	if is_damage and target:
 		target.take_damage(value, float(e.get("absorbed", 0)), bool(e.get("critical", false)))
 	elif action in ["heal", "passive-heal"]:

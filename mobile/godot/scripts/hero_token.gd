@@ -16,6 +16,7 @@ var frame: Control
 var hp_bar: ProgressBar
 var shield_bar: ProgressBar
 var name_label: Label
+var hero_name := ""
 var flash: ColorRect
 var dead := false
 
@@ -33,7 +34,7 @@ func setup(hero: Dictionary, team_side: int) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pivot_offset = Vector2(SIZE / 2.0, SIZE / 2.0)
 
-	var hero_name := str(hero.get("name", ""))
+	hero_name = str(hero.get("name", ""))
 	var rarity := str(Art.hero_named(hero_name).get("rarity", ""))
 	frame = Art.portrait(hero_name, SIZE, rarity)
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE

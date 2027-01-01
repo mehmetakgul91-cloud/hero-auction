@@ -16,18 +16,36 @@ var rows_box: VBoxContainer
 var commander_row: HBoxContainer
 var commander_cards: Dictionary = {}
 var stats_label: Label
+var team_count_label: Label
+var team_power_label: Label
 var start_button: Button
 
 
 func setup(main_node, _params: Dictionary) -> void:
 	main = main_node
 	add_theme_constant_override("separation", 12)
-	var title := Art.label("TAKIM HAZIRLIĞI", 26, Art.INK, true)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(title)
-	var hint := Art.label("Kahramana dokunarak ön ya da arka safa al. Öndekiler darbeleri karşılar.", 15, Art.MUTED)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(hint)
+	var info := Art.panel()
+	var iv := VBoxContainer.new()
+	iv.add_theme_constant_override("separation", 6)
+	info.add_child(iv)
+	iv.add_child(Art.label("🛡  TAKIM DİZİLİŞİ", 18, Art.INK, true))
+	var counts := HBoxContainer.new()
+	var c1 := Art.soft_box(Art.PANEL_LIGHT, Art.BORDER)
+	c1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	team_count_label = Art.label("Takımdaki kahraman  5 / 5", 14, Art.INK, true)
+	c1.add_child(team_count_label)
+	counts.add_child(c1)
+	var c2 := Art.soft_box(Art.PANEL_LIGHT, Art.BORDER)
+	c2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	team_power_label = Art.label("Takım gücü  —", 14, Art.INK, true)
+	team_power_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	c2.add_child(team_power_label)
+	counts.add_child(c2)
+	iv.add_child(counts)
+	var hint := Art.label("Kahramanların sevdikleri safa yerleşti. İstersen ÖN / ARKA safı değiştir.", 13, Art.MUTED)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	iv.add_child(hint)
+	add_child(info)
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -46,7 +64,7 @@ func setup(main_node, _params: Dictionary) -> void:
 	stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(stats_label)
-	start_button = Art.button("Savaşa başla", true, 22)
+	start_button = Art.button("✓  HAZIR", true, 22)
 	start_button.disabled = true
 	start_button.pressed.connect(_start)
 	add_child(start_button)
@@ -106,44 +124,90 @@ func _formation() -> Dictionary:
 func _build_rows() -> void:
 	for c in rows_box.get_children():
 		c.queue_free()
+	var total := 0
+	for hero in team:
+		total += int(hero.get("power", 0))
+	team_power_label.text = "Takım gücü  %d" % total
+	team_count_label.text = "Takımdaki kahraman  %d / 5" % team.size()
+	_lane_box("ÖN SAF · DÜŞMANA YAKIN", "front", Color("d8cdb9"), Color("bfae90"))
+	_lane_box("ARKA SAF · DÜŞMANDAN UZAK", "back", Color("bcd3da"), Color("8fb1bd"))
+
+
+func _lane_box(title: String, lane_id: String, bg: Color, edge: Color) -> void:
+	var box := PanelContainer.new()
+	var sb := Art.panel_style(bg, 14, edge)
+	sb.shadow_size = 0
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 10
+	box.add_theme_stylebox_override("panel", sb)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	box.add_child(v)
+	var pill := Art.soft_box(Art.PANEL_LIGHT, Art.BORDER)
+	pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	pill.add_child(Art.label(title, 12, Art.SLATE, true))
+	v.add_child(pill)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 6)
+	var count := 0
 	for i in team.size():
-		var hero: Dictionary = team[i]
-		var row := Button.new()
-		row.custom_minimum_size = Vector2(0, 84)
-		row.flat = true
-		var front := str(lanes[i]) == "front"
-		var sb := Art.panel_style(Art.RED_SOFT if front else Art.BLUE_SOFT, 16, Color("d2a9b1") if front else Color("9fb7c9"))
-		sb.shadow_size = 0
-		for s in ["normal", "hover", "pressed", "focus"]:
-			row.add_theme_stylebox_override(s, sb)
-		var h := HBoxContainer.new()
-		h.set_anchors_preset(Control.PRESET_FULL_RECT)
-		h.offset_left = 10
-		h.offset_right = -12
-		h.add_theme_constant_override("separation", 12)
-		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var pic := Art.portrait(str(hero.get("name", "")), 66, str(Art.hero_named(str(hero.get("name", ""))).get("rarity", "")))
-		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		h.add_child(pic)
-		var text := VBoxContainer.new()
-		text.alignment = BoxContainer.ALIGNMENT_CENTER
-		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var n := Art.label(str(hero.get("name", "")), 19, Art.TEXT, true)
-		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		text.add_child(n)
-		var m := Art.label("%s  ·  güç %d" % [Art.role_name(str(hero.get("displayRole", hero.get("role", "")))), int(hero.get("power", 0))], 15, Art.MUTED)
-		m.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		text.add_child(m)
-		h.add_child(text)
-		var lane := Art.label("ÖN SAF" if front else "ARKA SAF", 14, Art.RED if front else Art.BLUE, true)
-		lane.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		lane.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		h.add_child(lane)
-		row.add_child(h)
-		row.pressed.connect(_toggle_lane.bind(i))
-		rows_box.add_child(row)
+		if str(lanes[i]) != lane_id:
+			continue
+		row.add_child(_hero_tile(i))
+		count += 1
+	if count == 0:
+		var empty := Art.label("Bu safta kahraman yok", 14, Art.MUTED)
+		empty.custom_minimum_size = Vector2(0, 60)
+		empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(empty)
+	v.add_child(row)
+	rows_box.add_child(box)
+
+
+func _hero_tile(i: int) -> Control:
+	var hero: Dictionary = team[i]
+	var name := str(hero.get("name", ""))
+	var card := PanelContainer.new()
+	var sb := Art.panel_style(Art.SURFACE, 12, Art.BORDER)
+	sb.shadow_size = 0
+	sb.content_margin_left = 4
+	sb.content_margin_right = 4
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	card.add_theme_stylebox_override("panel", sb)
+	card.custom_minimum_size = Vector2(86, 0)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 3)
+	card.add_child(v)
+	var role := Art.label(Art.role_name(str(hero.get("displayRole", hero.get("role", "")))).to_upper(), 10, Art.MUTED, true)
+	role.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(role)
+	var pic := Art.portrait(name, 64, str(Art.hero_named(name).get("rarity", "")))
+	pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(pic)
+	var n := Art.label(name, 12, Art.INK, true)
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	n.clip_text = true
+	v.add_child(n)
+	var power := PanelContainer.new()
+	var psb := Art.panel_style(Art.SLATE, 8, Art.SLATE)
+	psb.shadow_size = 0
+	psb.content_margin_top = 2
+	psb.content_margin_bottom = 2
+	power.add_theme_stylebox_override("panel", psb)
+	var pl := Art.label("⚡ GÜÇ %d" % int(hero.get("power", 0)), 11, Color("f2d27a"), true)
+	pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	power.add_child(pl)
+	v.add_child(power)
+	var front := str(lanes[i]) == "front"
+	var move := Art.button("↓ Arka safa" if front else "↑ Ön safa", false, 11)
+	move.custom_minimum_size = Vector2(0, 30)
+	move.pressed.connect(_toggle_lane.bind(i))
+	v.add_child(move)
+	return card
 
 
 func _toggle_lane(i: int) -> void:

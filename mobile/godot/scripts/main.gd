@@ -4,6 +4,8 @@ extends Control
 const SCREENS := {
 	"login": preload("res://scripts/screens/login_screen.gd"),
 	"home": preload("res://scripts/screens/home_screen.gd"),
+	"play": preload("res://scripts/screens/play_screen.gd"),
+	"heroes": preload("res://scripts/screens/heroes_screen.gd"),
 	"auction": preload("res://scripts/screens/auction_screen.gd"),
 	"prepare": preload("res://scripts/screens/prepare_screen.gd"),
 	"arena": preload("res://scripts/screens/arena_screen.gd"),
@@ -48,7 +50,11 @@ func _ready() -> void:
 	Session.load_info()
 	Art.load_heroes()
 	if Session.signed_in() and await Session.check():
-		go("home")
+		var start := ""
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--start="):
+				start = a.substr(8)
+		go(start if start != "" and SCREENS.has(start) else "home")
 	else:
 		go("login")
 

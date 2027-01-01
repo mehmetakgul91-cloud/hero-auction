@@ -371,3 +371,122 @@ func _fill_portrait(rect: TextureRect, hero_name: String) -> void:
 	var tex: Texture2D = await hero_texture(hero_name)
 	if tex and is_instance_valid(rect):
 		rect.texture = tex
+
+
+## Illustrated menu tile like the website's lobby ("quick-nav-item").
+func art_tile(texture: Texture2D, title: String, accent: Color, top: Color, bottom: Color, height: float = 120.0, sub: String = "") -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(0, height)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.clip_contents = true
+	for state in ["normal", "hover", "pressed", "focus"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = bottom if state != "hover" else bottom.lightened(0.06)
+		sb.set_corner_radius_all(14)
+		sb.border_color = accent.darkened(0.35) if state == "normal" else accent
+		sb.set_border_width_all(1)
+		sb.shadow_color = Color(0.01, 0.04, 0.08, 0.35)
+		sb.shadow_size = 6
+		sb.shadow_offset = Vector2(0, 4)
+		sb.anti_aliasing = true
+		b.add_theme_stylebox_override(state, sb)
+	var glow := TextureRect.new()
+	var g := Gradient.new()
+	g.set_color(0, top)
+	g.set_color(1, bottom)
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.1)
+	gt.fill_to = Vector2(0.5, 0.95)
+	glow.texture = gt
+	glow.set_anchors_preset(Control.PRESET_FULL_RECT)
+	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	glow.stretch_mode = TextureRect.STRETCH_SCALE
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(glow)
+	if texture:
+		var art := TextureRect.new()
+		art.texture = texture
+		art.set_anchors_preset(Control.PRESET_FULL_RECT)
+		art.offset_bottom = -30
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(art)
+		var fade := TextureRect.new()
+		var fg := Gradient.new()
+		fg.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+		fg.colors = PackedColorArray([Color(bottom, 0.0), Color(bottom, 0.35), Color(bottom, 1.0)])
+		var ft := GradientTexture2D.new()
+		ft.gradient = fg
+		ft.fill_from = Vector2(0, 0)
+		ft.fill_to = Vector2(0, 1)
+		fade.texture = ft
+		fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+		fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		fade.stretch_mode = TextureRect.STRETCH_SCALE
+		fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(fade)
+	var text := VBoxContainer.new()
+	text.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	text.offset_top = -44 if sub == "" else -56
+	text.offset_bottom = -8
+	text.alignment = BoxContainer.ALIGNMENT_END
+	text.add_theme_constant_override("separation", 0)
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := label(title, 18, Color("e6f1fb"), true)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_constant_override("outline_size", 6)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.55))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text.add_child(l)
+	if sub != "":
+		var s := label(sub, 12, Color("a9c2d9"))
+		s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		s.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		text.add_child(s)
+	b.add_child(text)
+	var bar := ColorRect.new()
+	bar.color = accent
+	bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	bar.custom_minimum_size = Vector2(0, 2)
+	bar.anchor_left = 0.28
+	bar.anchor_right = 0.72
+	bar.offset_top = -2
+	bar.offset_bottom = 0
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(bar)
+	return b
+
+
+## Header row like the website's account bar: crest, name, gold wallet.
+func account_bar(gold_text: String) -> Dictionary:
+	var header := panel()
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	header.add_child(row)
+	var crest := TextureRect.new()
+	crest.texture = load("res://assets/ui/lobby/lobby-crest.svg")
+	crest.custom_minimum_size = Vector2(40, 40)
+	crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	row.add_child(crest)
+	var who := VBoxContainer.new()
+	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	who.add_theme_constant_override("separation", 0)
+	who.add_child(label("HERO AUCTION", 12, GOLD_INK, true))
+	who.add_child(label(Session.user_name, 20, INK, true))
+	row.add_child(who)
+	var wallet := soft_box(Color("f3ead3"), Color("d7b97d"))
+	wallet.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var gold := label(gold_text, 16, GOLD_INK, true)
+	wallet.add_child(gold)
+	row.add_child(wallet)
+	return {"root": header, "gold": gold}
+
+
+func back_button(text: String = "← ANA MENÜ") -> Button:
+	var b := button(text, false, 14)
+	b.custom_minimum_size = Vector2(0, 40)
+	return b

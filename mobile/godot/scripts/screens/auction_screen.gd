@@ -250,8 +250,13 @@ func _render() -> void:
 	var my_credits := int(mine.get("credits", 0))
 	my_credit_value.text = str(my_credits)
 	rival_credit_value.text = str(int(rival.get("credits", 0)))
-	var my_turn := str(room.get("phase", "")) == "auction" and int(room.get("turn", -1)) == me
-	if top_seat == null:
+	var phase := str(room.get("phase", ""))
+	var my_turn := phase == "auction" and int(room.get("turn", -1)) == me
+	if phase == "waiting":
+		status_label.text = "Arkadaşın bekleniyor · Oda kodu: %s" % str(room.get("code", Session.room_code))
+	elif phase == "matching":
+		status_label.text = "Rakip aranıyor…"
+	elif top_seat == null:
 		status_label.text = "Henüz teklif yok" if my_turn else "%s düşünüyor…" % str(rival.get("name", "Rakip"))
 	else:
 		var who := "Sen" if int(top_seat) == me else str(rival.get("name", "Rakip"))
