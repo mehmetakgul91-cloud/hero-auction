@@ -153,6 +153,20 @@ func hero_texture(hero_name_or_id: String) -> Texture2D:
 	return await texture(portrait)
 
 
+## The hero standing still: the first frame of the website's six-frame fight
+## sheet (3 by 2), downloaded once like a portrait. Null when there is none.
+func hero_sprite(hero_id: String) -> Texture2D:
+	if not hero_id.begins_with("original:"):
+		return null
+	var sheet: Texture2D = await texture("/images/effects/melee/hero-%s-v2.webp" % hero_id.trim_prefix("original:"))
+	if sheet == null:
+		return null
+	var frame := AtlasTexture.new()
+	frame.atlas = sheet
+	frame.region = Rect2(0, 0, sheet.get_width() / 3.0, sheet.get_height() / 2.0)
+	return frame
+
+
 func _texture_from_bytes(bytes: PackedByteArray, path: String) -> Texture2D:
 	if bytes.is_empty():
 		return null
