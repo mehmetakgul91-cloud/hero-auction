@@ -178,7 +178,9 @@ func _render_bonds() -> void:
 		if boosted:
 			text += " (komutanla)"
 		var l := Art.label(text, 12, Art.INK, true)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		# HFlowContainer wraps whole chips. A wrapping label advertises a
+		# near-zero minimum width and can push the entire formation offscreen.
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		chip.add_child(l)
 		bonds_box.add_child(chip)
 
