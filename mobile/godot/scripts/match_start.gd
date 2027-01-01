@@ -46,6 +46,16 @@ static func can_repeat(mode: Dictionary) -> bool:
 	return str(mode.get("kind", "")) in ["bot", "duel"]
 
 
+## The kind of match a room is, in the same form `again` takes.
+static func mode_of(room: Dictionary) -> Dictionary:
+	match str(room.get("mode", "")):
+		"bot":
+			return {"kind": "bot", "difficulty": str(room.get("difficulty", "medium"))}
+		"friend":
+			return {"kind": "room"}
+	return {"kind": "duel"}
+
+
 ## One line for the VS screen, e.g. "Bilgisayar · Kolay".
 static func mode_label(room: Dictionary) -> String:
 	match str(room.get("mode", "")):
@@ -59,14 +69,18 @@ static func mode_label(room: Dictionary) -> String:
 
 static func _enter(res: Dictionary, mode: Dictionary) -> Dictionary:
 	var data: Dictionary = res.data if res.ok else {}
+	var recovered := false
 	if not res.ok and res.status == 409:
 		# Already in a room: continue that one instead of starting another.
 		var cur: Dictionary = await Api.post("/api/room/current", {"authToken": Session.auth_token})
 		if cur.ok and cur.data.get("room") is Dictionary:
 			data = cur.data
+			recovered = true
 	if data.is_empty() or not data.get("room") is Dictionary:
 		return {"ok": false, "screen": "", "error": str(res.get("error", ""))}
 	var room: Dictionary = data.room
 	Session.set_room(str(room.get("code", "")), str(data.get("token", "")), room)
-	Session.last_mode = mode
+	# A 409 can hand back a different room than the one asked for, so repeat
+	# whatever kind of match was actually entered.
+	Session.last_mode = mode_of(room) if recovered else mode
 	return {"ok": true, "screen": "prepare" if str(room.get("phase", "")) == "finished" else "auction", "error": ""}
