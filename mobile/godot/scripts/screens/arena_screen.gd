@@ -2,6 +2,8 @@ extends VBoxContainer
 ## Live arena. The server fights the battle in real time; this screen animates
 ## each event, shows health and lets the player fire commander abilities.
 
+const MatchStart := preload("res://scripts/match_start.gd")
+
 const HeroToken := preload("res://scripts/hero_token.gd")
 
 const NORMAL_COSTS := {"attack": 40, "defense": 40, "magic": 60, "support": 40}
@@ -501,41 +503,120 @@ func handle_back() -> bool:
 
 
 func _show_result(won: bool, draw: bool, rewards: Dictionary) -> void:
+	# Full-screen result: the outcome, your team, the rewards counting up,
+	# and one tap to play the same kind of match again.
 	result_layer = Control.new()
 	result_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.6)
+	dim.color = Color(0.055, 0.067, 0.11, 0.92)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	result_layer.add_child(dim)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	result_layer.add_child(center)
-	var card := Art.panel()
-	card.custom_minimum_size = Vector2(420, 0)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
-	card.add_child(v)
-	var title := "BERABERE" if draw else ("ZAFER!" if won else "YENİLGİ")
-	var t := Art.label(title, 40, Art.GOLD_INK if won else (Art.MUTED if draw else Art.RED), true)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(t)
+	v.custom_minimum_size = Vector2(420, 0)
+	v.add_theme_constant_override("separation", 16)
+	center.add_child(v)
+
+	var light := Color("f1e6c8")
+	var title_text := "BERABERE" if draw else ("ZAFER!" if won else "YENİLGİ")
+	var title_color: Color = Art.GOLD if won else (Color("aab4c3") if draw else Art.RED.lightened(0.15))
+	var title := Art.label(title_text, 52, title_color, true)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(title)
+	var line_text := "Kimse üstün gelemedi." if draw else ("Takımın arenayı kazandı." if won else "Bu sefer olmadı, bir sonrakinde.")
+	var line := Art.label(line_text, 17, light)
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(line)
+
+	var team_row := HBoxContainer.new()
+	team_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	team_row.add_theme_constant_override("separation", 6)
+	var room: Dictionary = Session.last_room
+	var players: Array = room.get("players", [])
+	var me := int(room.get("me", 0))
+	if players.size() > me and players[me] is Dictionary:
+		for hero in players[me].get("team", []):
+			team_row.add_child(Art.portrait(str(hero.get("name", "")), 60, str(hero.get("rarity", ""))))
+	v.add_child(team_row)
+
 	var gold := int(rewards.get("gold", 0))
 	var dust := int(rewards.get("magicDust", 0))
-	var reward_text := "Bu maçtan ödül yok." if gold == 0 and dust == 0 else "+%d altın%s" % [gold, "" if dust == 0 else "  ·  +%d büyü tozu" % dust]
-	var r := Art.label(reward_text, 20, Art.TEXT)
-	r.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(r)
-	var again := Art.button("Yeni maç", true)
-	again.pressed.connect(func(): main.go("play"))
-	v.add_child(again)
-	center.add_child(card)
+	var reward_box := HBoxContainer.new()
+	reward_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	reward_box.add_theme_constant_override("separation", 10)
+	v.add_child(reward_box)
+	if gold == 0 and dust == 0:
+		var none := Art.label("Bu maçtan ödül yok.", 18, light)
+		none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		reward_box.add_child(none)
+	var counters: Array = []
+	if gold > 0:
+		counters.append([_reward_chip(reward_box, Color("f3ead3"), Color("d7b97d"), Art.GOLD_INK), gold, "altın"])
+	if dust > 0:
+		counters.append([_reward_chip(reward_box, Color("ece4f6"), Color("b9a2dc"), Color("6b4a9e")), dust, "büyü tozu"])
+
+	var buttons := VBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 10)
+	v.add_child(buttons)
+	var again: Button = null
+	if MatchStart.can_repeat(Session.last_mode):
+		again = Art.button("Tekrar oyna  →", true, 20)
+		buttons.add_child(again)
+		var mode := Art.label(MatchStart.mode_label(room), 13, Color("aab4c3"))
+		mode.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		buttons.add_child(mode)
+	var home := Art.button("Oyna'ya dön", false, 18)
+	home.pressed.connect(func(): main.go("play"))
+	buttons.add_child(home)
+	if again:
+		again.pressed.connect(func(): _play_again(again, home))
+
 	get_parent().get_parent().add_child(result_layer)
-	result_layer.tree_exiting.connect(func(): pass)
 	tree_exiting.connect(func():
 		if is_instance_valid(result_layer):
 			result_layer.queue_free())
+
+	# Entrance: title pops in, then the rewards count up.
+	title.pivot_offset = Vector2(210, 30)
+	title.scale = Vector2(0.7, 0.7)
+	result_layer.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_property(result_layer, "modulate:a", 1.0, 0.2)
+	tw.tween_property(title, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	for c in counters:
+		var label: Label = c[0]
+		var amount: int = c[1]
+		var unit: String = c[2]
+		tw.tween_method(func(x: float): label.text = "+%d %s" % [int(x), unit], 0.0, float(amount), 0.7)
+	if won:
+		Input.vibrate_handheld(60)
 	main.snapshot("06-result")
 	print("[result] won=%s draw=%s rewards=%s" % [won, draw, rewards])
 	if main.autoplay:
 		await get_tree().create_timer(1.0).timeout
 		get_tree().quit(0 if true else 1)
+
+
+func _reward_chip(parent: Control, bg: Color, border: Color, ink: Color) -> Label:
+	var box := Art.soft_box(bg, border)
+	var l := Art.label("+0", 20, ink, true)
+	box.add_child(l)
+	parent.add_child(box)
+	return l
+
+
+## Starts the same kind of match again straight from the result.
+func _play_again(again: Button, home: Button) -> void:
+	again.disabled = true
+	home.disabled = true
+	var result: Dictionary = await MatchStart.again(Session.last_mode)
+	if not is_instance_valid(self):
+		return
+	if result.ok:
+		main.go(result.screen, {"fresh": true})
+		return
+	main.toast(result.error)
+	again.disabled = false
+	home.disabled = false

@@ -2,6 +2,7 @@ extends VBoxContainer
 ## "Oyna" panel like the website: bot match with difficulty and reward, online
 ## duel and private room. Series longer than one battle come in a later version.
 
+const MatchStart := preload("res://scripts/match_start.gd")
 const DIFFICULTIES := [
 	{"id": "easy", "name": "Kolay", "level": 15},
 	{"id": "medium", "name": "Orta", "level": 25},
@@ -142,65 +143,36 @@ func _set_busy(value: bool) -> void:
 
 
 func _start_bot(difficulty: String) -> void:
-	if busy:
-		return
-	_set_busy(true)
-	requesting = true
-	if Session.bot_economy.is_empty():
-		await Session.load_info()
-	var res: Dictionary = await Api.post("/api/bot", {
-		"authToken": Session.auth_token, "requestId": Api.uuid(), "difficulty": difficulty,
-		"botTermsVersion": str(Session.bot_economy.get("version", "")), "seriesLength": 1, "name": Session.user_name})
-	await _after_entry(res)
+	await _start(func(): return await MatchStart.bot(difficulty))
 
 
 func _find_match() -> void:
-	if busy:
-		return
-	_set_busy(true)
-	requesting = true
-	var res: Dictionary = await Api.post("/api/match", {"authToken": Session.auth_token, "name": Session.user_name, "seriesLength": 1})
-	await _after_entry(res)
+	await _start(func(): return await MatchStart.duel())
 
 
 func _create_room() -> void:
+	await _start(func(): return await MatchStart.create_room())
+
+
+func _join_room() -> void:
+	var code := code_edit.text.strip_edges()
+	if code == "":
+		return
+	await _start(func(): return await MatchStart.join_room(code))
+
+
+## Runs one start request with the buttons locked, then opens the match.
+func _start(request: Callable) -> void:
 	if busy:
 		return
 	_set_busy(true)
 	requesting = true
-	var res: Dictionary = await Api.post("/api/create", {"authToken": Session.auth_token, "name": Session.user_name, "seriesLength": 1})
-	await _after_entry(res)
-
-
-func _join_room() -> void:
-	if busy or code_edit.text.strip_edges() == "":
-		return
-	_set_busy(true)
-	requesting = true
-	var res: Dictionary = await Api.post("/api/join", {"authToken": Session.auth_token, "name": Session.user_name,
-		"code": code_edit.text.strip_edges()})
-	await _after_entry(res)
-
-
-func _after_entry(res: Dictionary) -> void:
+	var result: Dictionary = await request.call()
 	if not is_instance_valid(self):
 		return
-	if res.ok:
-		requesting = false
-		_enter(res.data)
-		return
-	if res.status == 409:
-		var cur: Dictionary = await Api.post("/api/room/current", {"authToken": Session.auth_token})
-		if cur.ok and cur.data.get("room") is Dictionary:
-			requesting = false
-			_enter(cur.data)
-			return
 	requesting = false
-	main.toast(res.error)
+	if result.ok:
+		main.go(result.screen)
+		return
+	main.toast(result.error)
 	_set_busy(false)
-
-
-func _enter(data: Dictionary) -> void:
-	var room: Dictionary = data.get("room", {})
-	Session.set_room(str(room.get("code", "")), str(data.get("token", "")), room)
-	main.go("prepare" if str(room.get("phase", "")) == "finished" else "auction")

@@ -24,6 +24,7 @@ const SCREENS := {
 
 const TopBar := preload("res://scripts/top_bar.gd")
 const TabBar := preload("res://scripts/tab_bar.gd")
+const MatchStart := preload("res://scripts/match_start.gd")
 ## Tabs that have a screen. They are kept alive after you leave them.
 const TAB_SCREENS := ["heroes", "play"]
 ## The tab the app opens on and returns to.
@@ -36,6 +37,7 @@ const FADE_OUT_TIME := 0.10
 const FADE_IN_TIME := 0.14
 const CURTAIN_IN := 0.20
 const CURTAIN_HOLD := 0.30
+const VS_HOLD := 0.9
 const CURTAIN_OUT := 0.26
 const CURTAIN_COLOR := Color("0e111c")
 
@@ -56,6 +58,8 @@ var shell_shown := false
 var blocker: Control
 var curtain: ColorRect
 var curtain_label: Label
+var vs_box: VBoxContainer
+var show_vs := false
 var modal_root: Control
 var dialog_open := false
 var toast_label: Label
@@ -119,6 +123,12 @@ func _ready() -> void:
 	curtain_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	curtain_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	curtain.add_child(curtain_label)
+	vs_box = VBoxContainer.new()
+	vs_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vs_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	vs_box.add_theme_constant_override("separation", 18)
+	vs_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	curtain.add_child(vs_box)
 
 	toast_box = PanelContainer.new()
 	var tsb := Art.panel_style(Color("e9dfc4"), 14, Color("c9b78d"))
@@ -206,6 +216,8 @@ func is_match_screen() -> bool:
 func _switch(screen: String, params: Dictionary) -> void:
 	var from := current_name
 	var kind := _transition_kind(from, screen)
+	# Entering a new match shows who plays whom while the auction loads.
+	show_vs = screen in ["auction", "prepare"] and (not MATCH_TITLES.has(from) or bool(params.get("fresh", false)))
 	var old_page := current_page
 	if old_page:
 		# Stops the old screen's timers and polling while it animates out.
@@ -300,8 +312,9 @@ func _animate(kind: String, old_page: Control, page: Control, screen: String) ->
 				t_slide.tween_property(old_page, "position:x", -w * dir, SLIDE_TIME)
 			await t_slide.finished
 		"curtain":
-			curtain_label.text = MATCH_TITLES.get(screen, "")
+			curtain_label.text = "" if show_vs else MATCH_TITLES.get(screen, "")
 			curtain_label.modulate.a = 0.0
+			vs_box.visible = false
 			curtain.modulate.a = 0.0
 			curtain.visible = true
 			var t_in := create_tween()
@@ -311,7 +324,15 @@ func _animate(kind: String, old_page: Control, page: Control, screen: String) ->
 				old_page.visible = false
 			page.visible = true
 			_show_shell(with_shell, 0.0)
-			if curtain_label.text != "":
+			if show_vs:
+				_build_vs()
+				vs_box.visible = true
+				vs_box.modulate.a = 0.0
+				var t_vs := create_tween()
+				t_vs.tween_property(vs_box, "modulate:a", 1.0, 0.15)
+				t_vs.tween_interval(VS_HOLD)
+				await t_vs.finished
+			elif curtain_label.text != "":
 				var t_label := create_tween()
 				t_label.tween_property(curtain_label, "modulate:a", 1.0, 0.12)
 				t_label.tween_interval(CURTAIN_HOLD)
@@ -322,6 +343,63 @@ func _animate(kind: String, old_page: Control, page: Control, screen: String) ->
 			curtain.visible = false
 	page.position = Vector2.ZERO
 	page.modulate = Color.WHITE
+
+
+## The VS card on the curtain: you, the rival and how the match was started.
+func _build_vs() -> void:
+	for c in vs_box.get_children():
+		c.queue_free()
+	var room: Dictionary = Session.last_room
+	var players: Array = room.get("players", [])
+	var me := int(room.get("me", 0))
+	var rival = players[1 - me] if players.size() > 1 - me else null
+	var light := Color("f1e6c8")
+	var soft := Color("aab4c3")
+	var mode := Art.label(MatchStart.mode_label(room), 15, soft, true)
+	mode.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vs_box.add_child(mode)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	row.add_child(_vs_side("SEN", Session.user_name, Art.BLUE))
+	var vs := Art.label("VS", 44, Art.GOLD, true)
+	vs.pivot_offset = Vector2(30, 28)
+	row.add_child(vs)
+	var rival_name := str(rival.get("name", "Rakip")) if rival is Dictionary else "Rakip bekleniyor…"
+	row.add_child(_vs_side("RAKİP", rival_name, Art.RED))
+	vs_box.add_child(row)
+	var phase := Art.label(MATCH_TITLES.get(current_name, ""), 17, light, true)
+	phase.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vs_box.add_child(phase)
+	vs.scale = Vector2(1.4, 1.4)
+	create_tween().tween_property(vs, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _vs_side(tag: String, who: String, color: Color) -> Control:
+	var box := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = color.darkened(0.55)
+	sb.border_color = color
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 12
+	sb.content_margin_bottom = 12
+	box.add_theme_stylebox_override("panel", sb)
+	box.custom_minimum_size = Vector2(170, 0)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	box.add_child(v)
+	var t := Art.label(tag, 12, color.lightened(0.4), true)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	var n := Art.label(who, 19, Color("f1e6c8"), true)
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	n.clip_text = true
+	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	v.add_child(n)
+	return box
 
 
 ## The tab a page belongs to, read from the kept pages.

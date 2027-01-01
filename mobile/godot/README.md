@@ -18,6 +18,12 @@ Oyun kuralları ve savaş sunucuda çalışır; uygulama aynı `/api/*` uçları
 - Maç ekranlarında (açık artırma, hazırlık, arena) iki çubuk da gizlenir; bu ekranlara adın yazdığı koyu bir perdeyle girilir.
 - Geri: Android geri tuşu ve masaüstünde Esc. Önce açık pencereyi ya da kahraman kartını kapatır, sonra Oyna sekmesine döner. Maç sürerken "Bu cihazda odadan ayrılmak istiyor musun?" diye sorar; Oyna sekmesinde uygulamadan çıkmadan önce sorar.
 
+## Maç akışı
+- Maç başlarken koyu perdede VS kartı çıkar: sen, rakip (henüz yoksa "Rakip bekleniyor…") ve maçın türü ("Bilgisayar · Kolay", "Çevrimiçi düello", "Özel oda · KOD"). Açık artırma bu sırada yüklenir.
+- Aşamalar arasında perde aşamanın adını gösterir: "Takım hazırlığı", "Arena".
+- Sonuç tam ekran: zafer, yenilgi ya da beraberlik, takımın, sayarak artan ödüller. "Tekrar oyna" aynı türde maçı (aynı zorlukta bilgisayar ya da yeni bir düello) tek dokunuşla başlatır; özel odada çıkmaz, çünkü arkadaşın yeniden katılması gerekir. "Oyna'ya dön" sekmeye döner.
+- Maç başlatma `scripts/match_start.gd` içinde; Oyna ekranı ve "Tekrar oyna" aynı yolu kullanır.
+
 ## Açık artırma ekranı
 - Üstte iki oyuncu yan yana: kredi, beş kahraman yeri, bağ satırı (örneğin "Buz 1/2", bağ çalışınca renkli ve yüzdeli) ve sırası gelen oyuncunun çerçevesi vurgulu.
 - Ortada teklifteki kahraman; altında kahramanın bağı, sende ve rakipte kaç tane olduğu ve alırsan ne olacağı ("Bağını tamamlar!" gibi, web sitesindeki cümlelerle).

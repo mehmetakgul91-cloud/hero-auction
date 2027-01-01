@@ -1,0 +1,72 @@
+extends RefCounted
+## Starting a match: bot, online duel, private room or joining one. Used by the
+## Oyna screen and by "Tekrar oyna" on the result screen, so both start a game
+## the same way. Each call returns {"ok", "screen", "error"}; on success the
+## room is stored in Session and "screen" is where the match continues.
+
+const DIFFICULTY_NAMES := {"easy": "Kolay", "medium": "Orta", "hard": "Zor"}
+
+
+static func bot(difficulty: String) -> Dictionary:
+	if Session.bot_economy.is_empty():
+		await Session.load_info()
+	var res: Dictionary = await Api.post("/api/bot", {
+		"authToken": Session.auth_token, "requestId": Api.uuid(), "difficulty": difficulty,
+		"botTermsVersion": str(Session.bot_economy.get("version", "")), "seriesLength": 1, "name": Session.user_name})
+	return await _enter(res, {"kind": "bot", "difficulty": difficulty})
+
+
+static func duel() -> Dictionary:
+	var res: Dictionary = await Api.post("/api/match", {"authToken": Session.auth_token, "name": Session.user_name, "seriesLength": 1})
+	return await _enter(res, {"kind": "duel"})
+
+
+static func create_room() -> Dictionary:
+	var res: Dictionary = await Api.post("/api/create", {"authToken": Session.auth_token, "name": Session.user_name, "seriesLength": 1})
+	return await _enter(res, {"kind": "room"})
+
+
+static func join_room(code: String) -> Dictionary:
+	var res: Dictionary = await Api.post("/api/join", {"authToken": Session.auth_token, "name": Session.user_name, "code": code})
+	return await _enter(res, {"kind": "room"})
+
+
+## Starts the same kind of match as `mode` again. Private rooms can't be
+## repeated this way, because the friend has to join again.
+static func again(mode: Dictionary) -> Dictionary:
+	match str(mode.get("kind", "")):
+		"bot":
+			return await bot(str(mode.get("difficulty", "easy")))
+		"duel":
+			return await duel()
+	return {"ok": false, "screen": "", "error": "Bu maç tekrar başlatılamıyor."}
+
+
+static func can_repeat(mode: Dictionary) -> bool:
+	return str(mode.get("kind", "")) in ["bot", "duel"]
+
+
+## One line for the VS screen, e.g. "Bilgisayar · Kolay".
+static func mode_label(room: Dictionary) -> String:
+	match str(room.get("mode", "")):
+		"bot":
+			var d := str(room.get("difficulty", ""))
+			return "Bilgisayar · %s" % DIFFICULTY_NAMES.get(d, d)
+		"friend":
+			return "Özel oda · %s" % str(room.get("code", ""))
+	return "Çevrimiçi düello"
+
+
+static func _enter(res: Dictionary, mode: Dictionary) -> Dictionary:
+	var data: Dictionary = res.data if res.ok else {}
+	if not res.ok and res.status == 409:
+		# Already in a room: continue that one instead of starting another.
+		var cur: Dictionary = await Api.post("/api/room/current", {"authToken": Session.auth_token})
+		if cur.ok and cur.data.get("room") is Dictionary:
+			data = cur.data
+	if data.is_empty() or not data.get("room") is Dictionary:
+		return {"ok": false, "screen": "", "error": str(res.get("error", ""))}
+	var room: Dictionary = data.room
+	Session.set_room(str(room.get("code", "")), str(data.get("token", "")), room)
+	Session.last_mode = mode
+	return {"ok": true, "screen": "prepare" if str(room.get("phase", "")) == "finished" else "auction", "error": ""}
