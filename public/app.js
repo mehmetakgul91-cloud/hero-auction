@@ -41,6 +41,7 @@ const tailReceipts=createTailReceipts({storage:()=>window.sessionStorage,scope:l
 let tailReveal=null;
 const awardFlights=new Set(),seenAwardFlights=new Set();
 import {auctionDeckMarkup,revealAuctionCard,cancelAuctionReveal} from '/auction-deck.js';
+import {prepareLegendaryOffer} from '/legendary-offer.js?v=legend-1';
 import {commanderAbilityStats,COMMANDER_START_ENERGY} from '/commander-ability-rules.js?v=commander-attack-fix-20261021';
 import {normalizeSeriesLength,seriesBonusGold,SERIES_GOLD_FACTOR,SERIES_DUST_CHANCE,SERIES_DIAMOND_CHANCE} from '/series-rules.js';
 import {bondChipsMarkup,bondInfoButtonMarkup,auctionBondTrackerMarkup,heroBondBadgeMarkup,bondNews} from '/team-bonds.js';
@@ -866,6 +867,8 @@ window.addEventListener('hero:platform-auth',()=>{
 
 async function loadHeroInfo(card){
  const key=card.universe+':'+card.name;
+ const target=document.querySelector('#stage .auction-hero .card-art');
+ const animate=target&&prepareLegendaryOffer(target,card,lastCardKey);
  if(!infoMemo.has(key)){
   try{const response=await fetch('/api/art?universe='+encodeURIComponent(card.universe)+'&name='+encodeURIComponent(card.name));if(!response.ok)throw Error('Karakter bilgisi alınamadı');infoMemo.set(key,await response.json())}
   catch{infoMemo.set(key,{url:null,description:null})}
@@ -880,9 +883,11 @@ async function loadHeroInfo(card){
  if(passiveNode)passiveNode.textContent='✦ Pasif: '+abilityImpact(data?.passive,{compact:true});
  const tag=document.getElementById('auction-role');
  if(tag)tag.textContent=auctionRoleLabel(data?.role||card.role)||'ROL TANIMLI DEĞİL';
- const target=document.querySelector('#stage .card-art');if(!target)return;
+ if(!target?.isConnected)return;
  if(data?.url){
-  target.innerHTML='';const img=document.createElement('img');img.onload=()=>img.classList.toggle('hero-portrait-wide',img.naturalWidth>img.naturalHeight);img.src=data.url;img.alt=card.name;
+  target.innerHTML='';const img=document.createElement('img');
+  img.onload=()=>{img.classList.toggle('hero-portrait-wide',img.naturalWidth>img.naturalHeight);animate?.(img);};
+  img.src=data.url;img.alt=card.name;
   img.onerror=()=>{target.innerHTML='<div class="hero-art-placeholder">'+emojis[card.universe]+'<small>Görsel yüklenemedi</small></div>'};
   target.append(img);
   if(data.source){const link=document.createElement('a');link.href=data.source;link.target='_blank';link.rel='noopener noreferrer';link.className='art-credit';link.textContent='Görsel kaynağı';target.append(link)}

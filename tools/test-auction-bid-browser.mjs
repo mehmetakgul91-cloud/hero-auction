@@ -6,6 +6,7 @@ import {readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {crazyGamesSource} from '../crazygames-build.js';
+import {heroPortraitSource} from '../public/hero-rarity.js';
 const {chromium}=await import(process.env.HERO_BROWSER_TEST_RUNTIME||'playwright');
 const root=path.resolve(fileURLToPath(new URL('../public/',import.meta.url)));
 const bridge=`\nwindow.__auctionTest={show,connect,sync:syncRoomSnapshot,
@@ -56,7 +57,8 @@ try{
    else if(url.pathname==='/api/pass'){snapshot={...snapshot,revision:snapshot.revision+1,turn:1,deadline:Date.now()+20000};data={room:snapshot};}
    else if(url.pathname==='/api/heroes')data={heroes:[]};
    else if(url.pathname==='/api/online')data={players:0,matches:0,waiting:0};
-   else if(url.pathname==='/api/art')data={description:'Synthetic hero',active:{},passive:{}};
+   else if(url.pathname==='/api/art')data={description:'Synthetic hero',active:{},passive:{},
+     url:heroPortraitSource({name:url.searchParams.get('name')})};
    else if(url.pathname==='/api/auth/check')data={user:{sub:'synthetic-user'}};
    else if(url.pathname==='/api/room/current')data={room:null};
    await route.fulfill({contentType:'application/json',body:JSON.stringify(data)});
@@ -66,6 +68,14 @@ try{
   const setAmount=async amount=>page.locator('#bidrange').evaluate((el,value)=>{el.value=String(value);el.dispatchEvent(new Event('input',{bubbles:true}));},amount);
   const show=async room=>{snapshot=room;await page.evaluate(r=>window.__auctionTest.show(r),room);};
   const amount=()=>page.locator('#bidrange').inputValue();
+  // Reduced motion keeps the legendary art, name, deck count and bid controls.
+  await page.waitForFunction(()=>document.querySelector('.legend-offer img')?.naturalWidth>0);
+  assert.equal(await page.locator('.legend-caption .card-name').textContent(),'Morvan');
+  assert.equal(await page.locator('.legend-offer canvas').count(),0);
+  assert.equal(await page.locator('.legend-offer .auction-deck-count').isVisible(),true);
+  const artRect=await page.locator('.legend-offer .card-art').boundingBox();
+  const bidRect=await page.locator('#bidbutton').boundingBox();
+  assert.ok(artRect.x+artRect.width<=bidRect.x,'portrait stays inside the hero column');
 
   // Reproduce the original bug using the real snapshot path and changing serverNow.
   await setAmount(6);await page.locator('#bidrange').focus();
@@ -98,6 +108,7 @@ try{
   await show({...snapshot,revision:5,turn:0,topBid:8,topSeat:1,deadline:Date.now()+60000});assert.equal(await amount(),'9');
   await setAmount(10);await show({...snapshot,revision:6,players:[{...snapshot.players[0],credits:9},snapshot.players[1]]});assert.equal(await amount(),'9');assert.equal(await page.locator('#bidrange').getAttribute('max'),'9');
   await show({...snapshot,revision:7,round:7,topBid:0,topSeat:null,card:{...snapshot.card,name:'Next hero'}});assert.equal(await amount(),'1');
+  assert.equal(await page.locator('.legend-offer').count(),0,'no stale portrait after a new offer');
   await setAmount(5);await show({...snapshot,matchKey:'123:2:100',matchNumber:2,revision:1});assert.equal(await amount(),'1');
   await setAmount(5);await page.evaluate(()=>window.__auctionTest.switchSeat());await show({...snapshot,revision:2});assert.equal(await amount(),'1');
   await setAmount(5);await page.evaluate(()=>window.__auctionTest.switchAccount());await show({...snapshot,revision:3});assert.equal(await amount(),'1');
