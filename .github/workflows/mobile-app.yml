@@ -87,11 +87,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/godot" && cd "$RUNNER_TEMP/godot"
-          curl -fsSLO "$GODOT_BASE/Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+          curl -fsSLO "$GODOT_BASE/Godot_v${GODOT_VERSION}-stable_macos.arm64.zip"
           curl -fsSLO "$GODOT_BASE/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
           curl -fsSLO "$GODOT_BASE/SHA512-SUMS.txt"
-          grep -E " Godot_v${GODOT_VERSION}-stable_(macos.universal.zip|export_templates.tpz)$" SHA512-SUMS.txt | shasum -a 512 -c -
-          unzip -q "Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+          grep -E " Godot_v${GODOT_VERSION}-stable_(macos.arm64.zip|export_templates.tpz)$" SHA512-SUMS.txt | shasum -a 512 -c -
+          unzip -q "Godot_v${GODOT_VERSION}-stable_macos.arm64.zip"
           echo "GODOT=$RUNNER_TEMP/godot/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
           templates="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
           mkdir -p "$templates"
