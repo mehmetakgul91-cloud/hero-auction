@@ -12,7 +12,7 @@ class StubApi extends Node:
 	func get_json(path: String, _query: Dictionary = {}) -> Dictionary:
 		if path == "/api/battle-auction-team":
 			var team := []
-			for hero in ["Vandra", "Morvan", "Eloren", "Sis Bilgesi", "Kış Kraliçesi"]:
+			for hero in ["Vandra", "Gölge Suikastçı", "Eloren", "Sis Bilgesi", "Kış Kraliçesi"]:
 				team.append({"name": hero, "role": "mage", "power": 80})
 			return {"ok": true, "data": {"teams": [team]}}
 		return {"ok": false, "status": 409, "error": "not ready"}
@@ -84,7 +84,17 @@ func _run() -> void:
 	for chip in prep.bonds_box.get_children():
 		check(chip.size.y < 48 and chip.size.x <= prep.bonds_box.size.x, "bond text clipped or vertical")
 	check(prep.start_button.get_global_rect().end.y <= 928, "ready button pushed offscreen")
-	check(prep.rows_box.size.x <= prep.rows_box.get_parent().size.x, "five heroes overflow the row")
+	for lane in ["back", "front"]:
+		prep.lanes.fill(lane)
+		prep._build_rows()
+		for frame in 5:
+			await process_frame
+		check(prep.rows_box.size.x <= prep.rows_box.get_parent().size.x, "five heroes overflow " + lane)
+		var lane_box = prep.rows_box.get_child(0 if lane == "front" else 1)
+		check(lane_box.find_children("*", "Button", true, false).size() == 5, "missing heroes")
+		var labels = lane_box.find_children("*", "Label", true, false)
+		check(labels.any(func(l): return l.text == "Gölge Suikastçı" and l.get_line_count() == 2 \
+			and not l.clip_text), "hero name clipped")
 	prep.queue_free()
 
 	var arena_script = load("res://scripts/screens/arena_screen.gd")

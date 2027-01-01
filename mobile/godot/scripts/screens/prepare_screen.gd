@@ -199,7 +199,7 @@ func _lane_box(title: String, lane_id: String, bg: Color, edge: Color) -> void:
 	box.add_child(v)
 	var pill := Art.soft_box(Art.PANEL_LIGHT, Art.BORDER)
 	pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	pill.add_child(Art.label(title, 12, Art.SLATE, true))
+	pill.add_child(Art.label(title, 12, Art.ON_SLATE, true))
 	v.add_child(pill)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -245,7 +245,9 @@ func _hero_tile(i: int) -> Control:
 	v.add_child(pic)
 	var n := Art.label(name, 12, Art.INK, true)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	n.clip_text = true
+	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	n.custom_minimum_size.y = n.get_line_height() * 2 + n.get_theme_constant("line_spacing")
 	v.add_child(n)
 	var bond_id := TeamBonds.bond_of(name)
 	if bond_id != "":
@@ -264,6 +266,11 @@ func _hero_tile(i: int) -> Control:
 	v.add_child(power)
 	var front := str(lanes[i]) == "front"
 	var move := Art.button("↓ Arka safa" if front else "↑ Ön safa", false, 11)
+	# Leave room for five tiles, including the scroll bar on short screens.
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var style := move.get_theme_stylebox(state)
+		style.content_margin_left = 6
+		style.content_margin_right = 6
 	move.custom_minimum_size = Vector2(0, 30)
 	move.pressed.connect(_toggle_lane.bind(i))
 	v.add_child(move)
