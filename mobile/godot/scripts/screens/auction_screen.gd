@@ -31,6 +31,7 @@ var offer_counts: Label
 var offer_news: Label
 var banner: PanelContainer
 var banner_label: Label
+var banner_tween: Tween
 var status_label: Label
 var amount_label: Label
 var minus_button: Button
@@ -309,10 +310,12 @@ func _show_banner(text: String) -> void:
 	banner_label.text = text
 	banner.reset_size()
 	banner.position = Vector2((banner.get_parent().size.x - banner.size.x) / 2.0, 10)
-	var tw := create_tween()
-	tw.tween_property(banner, "modulate:a", 1.0, 0.15)
-	tw.tween_interval(1.6)
-	tw.tween_property(banner, "modulate:a", 0.0, 0.35)
+	if banner_tween and banner_tween.is_valid():
+		banner_tween.kill()
+	banner_tween = create_tween()
+	banner_tween.tween_property(banner, "modulate:a", 1.0, 0.15)
+	banner_tween.tween_interval(1.6)
+	banner_tween.tween_property(banner, "modulate:a", 0.0, 0.35)
 
 
 # ----------------------------------------------------------------- render
@@ -403,7 +406,8 @@ func _render_offer(title: String, own: Array, rival: Array) -> void:
 	sb.content_margin_bottom = 6
 	offer_box.add_theme_stylebox_override("panel", sb)
 	offer_title.text = "%s bağı" % b.name
-	offer_text.text = "%d kahraman: %s" % [TeamBonds.size_of(id), TeamBonds.effect_text(id, 2)]
+	var full := TeamBonds.size_of(id)
+	offer_text.text = "%d kahraman: %s" % [full, TeamBonds.effect_text(id, full)]
 	offer_counts.text = "Sende %d · Rakipte %d" % [int(TeamBonds.counts(own).get(id, 0)), int(TeamBonds.counts(rival).get(id, 0))]
 	var news := TeamBonds.offer_news(title, own, rival)
 	offer_news.text = news
