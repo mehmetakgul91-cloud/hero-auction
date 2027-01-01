@@ -1,6 +1,6 @@
 import {showSpecialBanner,createArenaFinale} from './arena-motion.js?v=round-stage-20261231';
 import {createArenaStage} from './arena-stage.js?v=packed-lane-20261231';
-import {createArenaSfx} from './arena-sfx.js?v=long-sfx-20261231';
+import {createArenaSfx} from './arena-sfx.js?v=skirmish-20270101';
 import {abilityName,abilityEffects} from './hero-ability-text.js';
 import {campaignResultCopy,campaignNextStageId,startCampaignNext} from '/commander-campaign-ui.js?v=campaign-entry-20261224';
 import {preloadMeleeSprite} from '/hero-melee-sprites.js';
@@ -591,7 +591,7 @@ function animateMove(e,onContact){
    onContact:()=>{strikeSound();if(Number(e.thorns?.value)>0)arenaStage.note(actor,(document.documentElement.lang==='en'?'THORNS −':'DİKEN −')+e.thorns.value);if(!heal&&!shield)onContact?.();}});
   if(timing){
    if(heal||shield)onContact?.();
-   const castPlayed=!splash&&arenaSfx.cast(signature,{arrival:timing.arrival,special});
+   const castPlayed=!splash&&arenaSfx.approach(signature,{arrival:timing.arrival,special});
    if(special&&timing.arrival>0&&!String(e.action).startsWith('passive')){
     showSpecialBanner({arena:$('battle-arena'),effects:combatEffects,side,heroName:actor.querySelector('.arena-hero-label')?.textContent||'',skillName:specialSkillName(hero.id,side),ms:timing.arrival});
     if(!castPlayed&&timing.arrival>=350)arenaSfx.play('charge',{fitMs:timing.arrival});
@@ -605,7 +605,7 @@ function animateMove(e,onContact){
  const onImpact=()=>{if(amount)floatingArenaEffect(target,'arena-floating-damage'+(!heal&&!shield?' contact-synced':'')+(heal?' healing':shield?' shielding':e.critical?' critical':'')+(splash?' area-hit':''),amount);strikeSound();onContact?.();};
  const timing=heroAttacks.play({actor,target,hero,kind,special,splash,time,reducedMotion,onImpact:heal||shield?undefined:onImpact,castKey});
  if(heal||shield)onImpact();
- else if(!splash&&!reducedMotion)arenaSfx.cast(signature,{arrival:timing?.arrival,special});
+ else if(!splash&&!reducedMotion)arenaSfx.approach(signature,{arrival:timing?.arrival,special});
  const settled=actor.classList.contains('dead')||target?.classList.contains('dead');
  if(target&&!heal&&!shield){
   if(!splash&&!settled&&!reducedMotion&&timing?.arrival>0){
