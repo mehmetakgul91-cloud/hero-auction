@@ -13,6 +13,7 @@ var selected := "easy"
 var difficulty_buttons: Dictionary = {}
 var reward_label: Label
 var busy := false
+var requesting := false
 var code_edit: LineEdit
 var all_buttons: Array[Button] = []
 
@@ -102,8 +103,10 @@ func setup(main_node, _params: Dictionary) -> void:
 
 
 ## Called when the kept "Oyna" screen is shown again, e.g. after a match.
+## A start that is still waiting for the server keeps the buttons disabled.
 func on_shown(_params: Dictionary) -> void:
-	_set_busy(false)
+	if not requesting:
+		_set_busy(false)
 
 
 func _mode_card(parent: Control, art_path: String, kicker: String, title: String) -> VBoxContainer:
@@ -156,6 +159,7 @@ func _start_bot(difficulty: String) -> void:
 	if busy:
 		return
 	_set_busy(true)
+	requesting = true
 	if Session.bot_economy.is_empty():
 		await Session.load_info()
 	var res: Dictionary = await Api.post("/api/bot", {
@@ -168,6 +172,7 @@ func _find_match() -> void:
 	if busy:
 		return
 	_set_busy(true)
+	requesting = true
 	var res: Dictionary = await Api.post("/api/match", {"authToken": Session.auth_token, "name": Session.user_name, "seriesLength": 1})
 	await _after_entry(res)
 
@@ -176,6 +181,7 @@ func _create_room() -> void:
 	if busy:
 		return
 	_set_busy(true)
+	requesting = true
 	var res: Dictionary = await Api.post("/api/create", {"authToken": Session.auth_token, "name": Session.user_name, "seriesLength": 1})
 	await _after_entry(res)
 
@@ -184,6 +190,7 @@ func _join_room() -> void:
 	if busy or code_edit.text.strip_edges() == "":
 		return
 	_set_busy(true)
+	requesting = true
 	var res: Dictionary = await Api.post("/api/join", {"authToken": Session.auth_token, "name": Session.user_name,
 		"code": code_edit.text.strip_edges()})
 	await _after_entry(res)
@@ -193,13 +200,16 @@ func _after_entry(res: Dictionary) -> void:
 	if not is_instance_valid(self):
 		return
 	if res.ok:
+		requesting = false
 		_enter(res.data)
 		return
 	if res.status == 409:
 		var cur: Dictionary = await Api.post("/api/room/current", {"authToken": Session.auth_token})
 		if cur.ok and cur.data.get("room") is Dictionary:
+			requesting = false
 			_enter(cur.data)
 			return
+	requesting = false
 	main.toast(res.error)
 	_set_busy(false)
 

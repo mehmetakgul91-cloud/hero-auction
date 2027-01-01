@@ -55,7 +55,6 @@ var curtain: ColorRect
 var curtain_label: Label
 var modal_root: Control
 var dialog_open := false
-var dialog_tween: Tween
 var toast_label: Label
 var toast_box: PanelContainer
 
@@ -147,8 +146,9 @@ func go(screen: String, params: Dictionary = {}) -> void:
 		push_error("Unknown screen: " + screen)
 		return
 	if switching:
-		if screen != switch_target:
-			pending = [screen, params]
+		# The newest request wins. Asking again for the screen being opened
+		# drops an older queued request.
+		pending = [] if screen == switch_target else [screen, params]
 		return
 	if screen == current_name and kept.has(screen):
 		if current.has_method("on_shown"):
@@ -408,12 +408,7 @@ func _input(event: InputEvent) -> void:
 func confirm(title: String, body: String, ok_text: String, cancel_text: String) -> bool:
 	if dialog_open:
 		_close_dialog(false)
-	if dialog_tween and dialog_tween.is_valid():
-		dialog_tween.kill()
-	for c in modal_root.get_children():
-		c.queue_free()
 	dialog_open = true
-	modal_root.modulate.a = 1.0
 	modal_root.visible = true
 
 	var dim := ColorRect.new()
@@ -473,16 +468,23 @@ func _close_dialog(result: bool) -> void:
 	if not dialog_open:
 		return
 	dialog_open = false
-	var closing := modal_root.get_children()
-	dialog_tween = create_tween()
-	dialog_tween.tween_property(modal_root, "modulate:a", 0.0, 0.12)
-	dialog_tween.tween_callback(func():
-		for c in closing:
-			if is_instance_valid(c):
-				c.queue_free()
+	# Fade this dialog's own parts, so a dialog opened right after keeps showing.
+	var closing: Array[Control] = []
+	for c in modal_root.get_children():
+		var part := c as Control
+		if part and not part.has_meta("closing"):
+			part.set_meta("closing", true)
+			part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			closing.append(part)
+	var tw := create_tween()
+	for part in closing:
+		tw.parallel().tween_property(part, "modulate:a", 0.0, 0.12)
+	tw.tween_callback(func():
+		for part in closing:
+			if is_instance_valid(part):
+				part.queue_free()
 		if not dialog_open:
-			modal_root.visible = false
-			modal_root.modulate.a = 1.0)
+			modal_root.visible = false)
 	dialog_closed.emit(result)
 
 
