@@ -3,6 +3,7 @@ extends VBoxContainer
 ## each event, shows health and lets the player fire commander abilities.
 
 const MatchStart := preload("res://scripts/match_start.gd")
+const SeriesRules := preload("res://scripts/series_rules.gd")
 
 const HeroToken := preload("res://scripts/hero_token.gd")
 
@@ -487,12 +488,45 @@ func _finish() -> void:
 	if not is_instance_valid(self):
 		return
 	var rewards: Dictionary = {}
+	var draw: bool = winner == null
+	var series: Dictionary = {}
 	if res.ok:
 		var receipt = res.data.get("botSettlement")
 		if receipt is Dictionary:
 			rewards = receipt.get("rewards", {})
 			won = str(receipt.get("outcome", "")) == "win" or won
-	_show_result(won, winner == null, rewards)
+		var sm = res.data.get("seriesMatch")
+		if sm is Dictionary and SeriesRules.normalize(sm.get("length"), 1) > 1:
+			if str(sm.get("phase", "")) != "done":
+				# More battles to come: the between-battle choice is next.
+				main.go("series", {"round": int(sm.get("round", 1))})
+				return
+			var seat := int(res.data.get("seat", 0))
+			series = await _series_summary(sm, seat)
+			if not is_instance_valid(self):
+				return
+			var series_winner = sm.get("winner")
+			draw = series_winner == null
+			won = not draw and int(series_winner) == seat
+			var prize = res.data.get("seriesReward")
+			if prize is Dictionary:
+				rewards = prize
+	_show_result(won, draw, rewards, series)
+
+
+## The finished series for the result page: score, length and the team as
+## it ended, after replacements and stars.
+func _series_summary(sm: Dictionary, seat: int) -> Dictionary:
+	var wins: Array = sm.get("wins", [0, 0])
+	var out := {"length": SeriesRules.normalize(sm.get("length"), 1),
+		"mine": int(wins[seat]) if wins.size() > seat else 0,
+		"theirs": int(wins[1 - seat]) if wins.size() > 1 - seat else 0, "team": []}
+	var res: Dictionary = await Api.get_json("/api/series-choice", {"code": Session.room_code, "token": Session.room_token})
+	if res.ok:
+		var teams: Array = res.data.get("teams", [])
+		if teams.size() > seat and teams[seat] is Array:
+			out.team = teams[seat]
+	return out
 
 
 ## Back button: once the result is showing the match is over, so it goes
@@ -507,7 +541,7 @@ func handle_back() -> bool:
 	return false
 
 
-func _show_result(won: bool, draw: bool, rewards: Dictionary) -> void:
+func _show_result(won: bool, draw: bool, rewards: Dictionary, series: Dictionary = {}) -> void:
 	# Full-screen result: the outcome, your team, the rewards counting up,
 	# and one tap to play the same kind of match again.
 	result_layer = Control.new()
@@ -525,12 +559,17 @@ func _show_result(won: bool, draw: bool, rewards: Dictionary) -> void:
 	center.add_child(v)
 
 	var light := Color("f1e6c8")
+	var in_series := not series.is_empty()
 	var title_text := "BERABERE" if draw else ("ZAFER!" if won else "YENİLGİ")
+	if in_series:
+		title_text = "SERİ BERABERE" if draw else ("SERİYİ KAZANDIN" if won else "SERİYİ KAYBETTİN")
 	var title_color: Color = Art.GOLD if won else (Color("aab4c3") if draw else Art.RED.lightened(0.15))
-	var title := Art.label(title_text, 52, title_color, true)
+	var title := Art.label(title_text, 44 if in_series else 52, title_color, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
 	var line_text := "Kimse üstün gelemedi." if draw else ("Takımın arenayı kazandı." if won else "Bu sefer olmadı, bir sonrakinde.")
+	if in_series:
+		line_text = "%d turluk seri · Sen %d – %d Rakip" % [int(series.length), int(series.mine), int(series.theirs)]
 	var line := Art.label(line_text, 17, light)
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(line)
@@ -541,18 +580,21 @@ func _show_result(won: bool, draw: bool, rewards: Dictionary) -> void:
 	var room: Dictionary = Session.last_room
 	var players: Array = room.get("players", [])
 	var me := int(room.get("me", 0))
-	if players.size() > me and players[me] is Dictionary:
-		for hero in players[me].get("team", []):
-			team_row.add_child(Art.portrait(str(hero.get("name", "")), 60, str(hero.get("rarity", ""))))
+	var final_team: Array = series.get("team", [])
+	if final_team.is_empty() and players.size() > me and players[me] is Dictionary:
+		final_team = players[me].get("team", [])
+	for hero in final_team:
+		team_row.add_child(Art.portrait(str(hero.get("name", "")), 60, str(hero.get("rarity", ""))))
 	v.add_child(team_row)
 
 	var gold := int(rewards.get("gold", 0))
 	var dust := int(rewards.get("magicDust", 0))
+	var diamonds := int(rewards.get("diamonds", 0))
 	var reward_box := HBoxContainer.new()
 	reward_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	reward_box.add_theme_constant_override("separation", 10)
 	v.add_child(reward_box)
-	if gold == 0 and dust == 0:
+	if gold == 0 and dust == 0 and diamonds == 0:
 		var none := Art.label("Bu maçtan ödül yok.", 18, light)
 		none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		reward_box.add_child(none)
@@ -561,6 +603,8 @@ func _show_result(won: bool, draw: bool, rewards: Dictionary) -> void:
 		counters.append([_reward_chip(reward_box, Color("f3ead3"), Color("d7b97d"), Art.GOLD_INK), gold, "altın"])
 	if dust > 0:
 		counters.append([_reward_chip(reward_box, Color("ece4f6"), Color("b9a2dc"), Color("6b4a9e")), dust, "büyü tozu"])
+	if diamonds > 0:
+		counters.append([_reward_chip(reward_box, Color("dcecf5"), Color("8fc0dc"), Color("2f6f93")), diamonds, "elmas"])
 
 	var buttons := VBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 10)

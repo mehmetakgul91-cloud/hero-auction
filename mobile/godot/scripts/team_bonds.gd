@@ -117,3 +117,70 @@ static func offer_news(card_name: String, own: Array, rival: Array) -> String:
 	if theirs == size - 1:
 		return "Rakibin bağını tamamlar!"
 	return ""
+
+
+## How the bonds move when `offer_name` joins and `out_name` leaves, growing
+## bonds first: [{"id", "from", "to", "size", "tier_from", "tier_to"}].
+## Same rules as swapBondChanges in public/series-choice.js.
+static func swap_changes(team: Array, offer_name: String, out_name: String) -> Array:
+	var before := counts(team)
+	var after_team: Array = team.filter(func(h): return str(h.get("name", "")) != out_name)
+	after_team.append({"name": offer_name})
+	var after := counts(after_team)
+	var out: Array = []
+	for id in ORDER:
+		var from := int(before.get(id, 0))
+		var to := int(after.get(id, 0))
+		if mini(from, MAX_COUNT) == mini(to, MAX_COUNT):
+			continue
+		out.append({"id": id, "from": from, "to": to, "size": size_of(id),
+			"tier_from": tier(id, from), "tier_to": tier(id, to)})
+	out.sort_custom(func(a, b): return int(a.to > a.from) > int(b.to > b.from))
+	return out
+
+
+## The website's words for swap_changes, e.g. "Kor 2/2 tamamlanır".
+static func swap_text(changes: Array) -> String:
+	if changes.is_empty():
+		return "Bağlar değişmez"
+	var parts: PackedStringArray = []
+	for c in changes:
+		var id: String = c.id
+		var name: String = BONDS[id].name
+		var head := "%s %d/%d" % [name, int(c.to), int(c.size)]
+		var t_from := int(c.tier_from)
+		var t_to := int(c.tier_to)
+		var text := head
+		if int(c.to) > int(c.from):
+			if t_from == 2:
+				text = "%s güçlenir: %s" % [name, percent(id, int(c.to))]
+			elif t_to == 2:
+				text = head + " tamamlanır"
+			elif t_to == 1 and t_from == 0:
+				text = head + " küçük bonus"
+		elif t_to == 2:
+			text = "%s zayıflar: %s" % [name, percent(id, int(c.to))]
+		elif t_to < t_from:
+			text = head + (", bonus gider" if t_to == 0 else ", tam bonus gider")
+		parts.append(text)
+	return " · ".join(parts)
+
+
+## What taking `offer_name` would do for the team's bonds, as the website's
+## series offer card says it.
+static func offer_text(team: Array, offer_name: String) -> String:
+	var id := bond_of(offer_name)
+	if id == "":
+		return "Bağı yok"
+	var name: String = BONDS[id].name
+	var have := int(counts(team).get(id, 0))
+	var size := size_of(id)
+	var next := mini(size, have + 1)
+	if have >= MAX_COUNT:
+		return name + " · bağ en güçlü halinde"
+	if have >= size:
+		return "%s güçlenir: %s" % [name, percent(id, have + 1)]
+	var text := "%s %d/%d" % [name, next, size]
+	if tier(id, next) > tier(id, have):
+		text += " tamamlar" if next == size else " küçük bonus"
+	return text

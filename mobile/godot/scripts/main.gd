@@ -20,6 +20,7 @@ const SCREENS := {
 	"auction": preload("res://scripts/screens/auction_screen.gd"),
 	"prepare": preload("res://scripts/screens/prepare_screen.gd"),
 	"arena": preload("res://scripts/screens/arena_screen.gd"),
+	"series": preload("res://scripts/screens/series_screen.gd"),
 }
 
 const TopBar := preload("res://scripts/top_bar.gd")
@@ -30,7 +31,7 @@ const TAB_SCREENS := ["heroes", "play"]
 ## The tab the app opens on and returns to.
 const HOME_TAB := "play"
 ## Match screens and the phase name shown on the curtain.
-const MATCH_TITLES := {"auction": "Açık artırma", "prepare": "Takım hazırlığı", "arena": "Arena"}
+const MATCH_TITLES := {"auction": "Açık artırma", "prepare": "Takım hazırlığı", "arena": "Arena", "series": "Tur arası"}
 
 const SLIDE_TIME := 0.22
 const FADE_OUT_TIME := 0.10
@@ -60,6 +61,9 @@ var curtain: ColorRect
 var curtain_label: Label
 var vs_box: VBoxContainer
 var show_vs := false
+## The curtain's words for the current switch; a screen can pass its own
+## ("2. savaş") as params.title.
+var curtain_title := ""
 var modal_root: Control
 var dialog_open := false
 var toast_label: Label
@@ -218,6 +222,7 @@ func _switch(screen: String, params: Dictionary) -> void:
 	var kind := _transition_kind(from, screen)
 	# Entering a new match shows who plays whom while the auction loads.
 	show_vs = screen in ["auction", "prepare"] and (not MATCH_TITLES.has(from) or bool(params.get("fresh", false)))
+	curtain_title = str(params.get("title", MATCH_TITLES.get(screen, "")))
 	var old_page := current_page
 	if old_page:
 		# Stops the old screen's timers and polling while it animates out.
@@ -312,7 +317,7 @@ func _animate(kind: String, old_page: Control, page: Control, screen: String) ->
 				t_slide.tween_property(old_page, "position:x", -w * dir, SLIDE_TIME)
 			await t_slide.finished
 		"curtain":
-			curtain_label.text = "" if show_vs else MATCH_TITLES.get(screen, "")
+			curtain_label.text = "" if show_vs else curtain_title
 			curtain_label.modulate.a = 0.0
 			vs_box.visible = false
 			curtain.modulate.a = 0.0
