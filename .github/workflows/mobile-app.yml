@@ -62,7 +62,17 @@ jobs:
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
       - name: Import project
         working-directory: mobile/godot
-        run: timeout 300 "$GODOT" --headless --import || true
+        run: timeout 300 "$GODOT" --headless --import 2>&1 | tee "$RUNNER_TEMP/import.log" || true
+      - name: Check scripts load
+        working-directory: mobile/godot
+        # The export still succeeds when a script fails to parse, and the app
+        # then starts blank, so a script error fails the build here.
+        run: |
+          set -euo pipefail
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" "$RUNNER_TEMP/import.log"; then
+            echo "::error::A GDScript file failed to load; see the lines above."
+            exit 1
+          fi
       - name: Export debug APK
         working-directory: mobile/godot
         run: |
