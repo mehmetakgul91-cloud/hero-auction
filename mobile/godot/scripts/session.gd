@@ -16,6 +16,8 @@ var bot_economy: Dictionary = {}
 var room_code := ""
 var room_token := ""
 var last_room: Dictionary = {}
+## How the current match was started, so "Tekrar oyna" can start the same kind.
+var last_mode: Dictionary = {}
 
 
 func _ready() -> void:
