@@ -24,7 +24,7 @@ const SCREENS := {
 }
 
 const TopBar := preload("res://scripts/top_bar.gd")
-const TabBar := preload("res://scripts/tab_bar.gd")
+const BottomBar := preload("res://scripts/tab_bar.gd")
 const MatchStart := preload("res://scripts/match_start.gd")
 const PlayScreen := preload("res://scripts/screens/play_screen.gd")
 const HomeBackdrop := preload("res://scripts/home_backdrop.gd")
@@ -121,7 +121,7 @@ func _ready() -> void:
 	top_bar.menu_pressed.connect(open_menu)
 	top_bar.visible = false
 	add_child(top_bar)
-	tab_bar = TabBar.new()
+	tab_bar = BottomBar.new()
 	tab_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	tab_bar.tab_pressed.connect(_on_tab)
 	tab_bar.visible = false
@@ -337,7 +337,7 @@ func _animate(kind: String, old_page: Control, page: Control, screen: String) ->
 			await t_fade.finished
 		"slide":
 			# Tabs slide in bar order: a tab to the right comes in from the right.
-			var ids := TabBar.order()
+			var ids := BottomBar.order()
 			var dir := 1.0 if ids.find(screen) > ids.find(current_tab_before(old_page)) else -1.0
 			page.position.x = w * dir
 			var t_slide := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -463,7 +463,7 @@ func _show_shell(wanted: bool, time: float) -> void:
 
 
 func _on_tab(id: String) -> void:
-	if not TabBar.is_open(id):
+	if not BottomBar.is_open(id):
 		toast("Bu bölüm yakında açılacak.")
 		return
 	if id == HOME_TAB:
@@ -478,10 +478,10 @@ func _on_tab(id: String) -> void:
 
 ## The next open tab to the left (-1) or right (+1) of the current one.
 func _neighbour_tab(step: int) -> String:
-	var ids := TabBar.order()
+	var ids := BottomBar.order()
 	var i := ids.find(current_name) + step
 	while i >= 0 and i < ids.size():
-		if TabBar.is_open(ids[i]) and ids[i] in TAB_SCREENS:
+		if BottomBar.is_open(ids[i]) and ids[i] in TAB_SCREENS:
 			return ids[i]
 		i += step
 	return ""
@@ -898,7 +898,7 @@ func _apply_safe_area() -> void:
 	if sheet_panel:
 		var ssb: StyleBoxFlat = sheet_panel.get_theme_stylebox("panel")
 		ssb.content_margin_bottom = 12 + int(bottom)
-	tab_bar.offset_top = -(TabBar.HEIGHT + bottom)
+	tab_bar.offset_top = -(BottomBar.HEIGHT + bottom)
 	tab_bar.offset_bottom = 0
 	for page in pages.get_children():
 		var m := page.get_node_or_null("Margins")
@@ -912,7 +912,7 @@ func _set_margins(m: MarginContainer, with_shell: bool) -> void:
 	var bottom := int(safe_margins["bottom"])
 	if with_shell:
 		top += TopBar.HEIGHT + 8
-		bottom += TabBar.HEIGHT + 8
+		bottom += BottomBar.HEIGHT + 8
 	m.add_theme_constant_override("margin_left", int(safe_margins["left"]))
 	m.add_theme_constant_override("margin_right", int(safe_margins["right"]))
 	m.add_theme_constant_override("margin_top", top)
