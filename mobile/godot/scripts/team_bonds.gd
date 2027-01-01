@@ -4,8 +4,9 @@ extends RefCounted
 ## before every battle, so nothing here changes a fight. Keep both in step.
 
 const MAX_COUNT := 5
-## A commander strengthens the bond of its own lineage by this factor.
+## The bond each commander strengthens: its own lineage.
 const COMMANDER_BONDS := {"attack": "ember", "defense": "steel", "magic": "sky", "support": "light"}
+## How much a commander multiplies its lineage's bond bonus.
 const COMMANDER_BOOST := 1.25
 const ORDER := ["frost", "ember", "light", "shadow", "sky", "wild", "steel"]
 

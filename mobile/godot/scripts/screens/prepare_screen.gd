@@ -13,6 +13,9 @@ var positions: Array = [0, 1, 2, 3, 4]
 var lanes: Array = []
 var commander := "attack"
 var locked_commander := ""
+## False until the server says whether the series already fixed a commander,
+## so the bonds don't mark the default commander's lineage before that.
+var commander_known := false
 var previews: Dictionary = {}
 var busy := false
 
@@ -154,7 +157,7 @@ func _render_bonds() -> void:
 	if list.is_empty():
 		bonds_box.add_child(Art.label("Takımda çalışan bağ yok.", 13, Art.MUTED))
 		return
-	var boosted_id: String = TeamBonds.COMMANDER_BONDS.get(commander, "")
+	var boosted_id: String = TeamBonds.COMMANDER_BONDS.get(commander, "") if commander_known else ""
 	for entry in list:
 		var id: String = entry.id
 		var n: int = entry.count
@@ -337,6 +340,7 @@ func _paint_commanders() -> void:
 
 func _pick_commander(id: String) -> void:
 	commander = id
+	commander_known = true
 	_paint_commanders()
 	_render_bonds()
 
@@ -348,8 +352,10 @@ func _load_previews() -> void:
 	if not is_instance_valid(self):
 		return
 	start_button.disabled = false
+	commander_known = true
 	if not res.ok:
 		_paint_commanders()
+		_render_bonds()
 		return
 	previews.clear()
 	for option in res.data.get("options", []):
