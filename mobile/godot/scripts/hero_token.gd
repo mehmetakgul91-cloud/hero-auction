@@ -36,6 +36,12 @@ func setup(hero: Dictionary, team_side: int) -> void:
 
 	hero_name = str(hero.get("name", ""))
 	var rarity := str(Art.hero_named(hero_name).get("rarity", ""))
+	# A soft pool of the team's colour under the hero, as in the website's arena.
+	var pool := Pool.new()
+	pool.color = Art.BLUE if side == 0 else Art.RED
+	pool.position = Vector2(-10, SIZE - 10)
+	pool.size = Vector2(SIZE + 20, 22)
+	add_child(pool)
 	frame = Art.portrait(hero_name, SIZE, rarity)
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(frame)
@@ -163,3 +169,20 @@ func float_text(text: String, color: Color, font_size: int = 16, y_offset: float
 	tw.tween_property(l, "position:y", l.position.y - 40, 0.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.8).set_delay(0.35)
 	tw.finished.connect(l.queue_free)
+
+
+class Pool extends Control:
+	var color := Color.WHITE
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size / 2.0
+		for k in 5:
+			var t := 1.0 - k / 5.0
+			var pts := PackedVector2Array()
+			for j in 28:
+				var a := j * TAU / 28.0
+				pts.append(c + Vector2(cos(a) * c.x * t, sin(a) * c.y * t))
+			draw_colored_polygon(pts, Color(color, 0.09))

@@ -19,6 +19,7 @@ var me_card: Dictionary
 var rival_card: Dictionary
 var round_label: Label
 var timer_label: Label
+var left_label: Label
 var stack_holder: Control
 var card_name: Label
 var rarity_holder: HBoxContainer
@@ -70,12 +71,26 @@ func setup(main_node, _params: Dictionary) -> void:
 	round_label = Art.label("", 13, Art.GOLD_INK, true)
 	round_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(round_label)
-	timer_label = Art.label("", 16, Art.MUTED, true)
+	timer_label = Art.label("", 14, Art.INK, true)
+	# A round pill, as on the website.
+	var pill := StyleBoxFlat.new()
+	pill.bg_color = Art.PANEL_LIGHT
+	pill.border_color = Art.BORDER
+	pill.set_border_width_all(1)
+	pill.set_corner_radius_all(14)
+	pill.content_margin_left = 10
+	pill.content_margin_right = 10
+	pill.content_margin_top = 3
+	pill.content_margin_bottom = 3
+	timer_label.add_theme_stylebox_override("normal", pill)
 	top.add_child(timer_label)
 	hv.add_child(top)
 	stack_holder = CenterContainer.new()
-	stack_holder.custom_minimum_size = Vector2(0, 176)
+	stack_holder.custom_minimum_size = Vector2(0, 206)
 	hv.add_child(stack_holder)
+	left_label = Art.label("", 12, Art.MUTED, true)
+	left_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hv.add_child(left_label)
 	card_name = Art.label("", 28, Art.INK, true)
 	card_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hv.add_child(card_name)
@@ -129,7 +144,8 @@ func setup(main_node, _params: Dictionary) -> void:
 	dv.add_child(stepper)
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 8)
-	bid_button = Art.button("TEKLİF VER  →", true, 18)
+	# Teal, like the website's bid button; gold stays for the big game actions.
+	bid_button = Art.button("TEKLİF VER  →", "blue", 18)
 	bid_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bid_button.pressed.connect(_bid)
 	actions.add_child(bid_button)
@@ -333,6 +349,8 @@ func _render() -> void:
 	_render_player(rival_card, rival, str(rival.get("name", "Rakip")), turn_seat == 1 - me)
 	var round_i := int(room.get("round", 0))
 	round_label.text = "KAHRAMAN %d / 10" % (round_i + 1)
+	var cards_left := maxi(0, 10 - (round_i + 1))
+	left_label.text = "%d kart kaldı" % cards_left if cards_left > 0 else "Son kart"
 
 	var card = room.get("card")
 	if card is Dictionary:
@@ -455,27 +473,90 @@ func _pretty(s: String) -> String:
 func _build_stack(title: String, rarity: String) -> void:
 	for c in stack_holder.get_children():
 		c.queue_free()
+	var glow_color := Art.rarity_color(rarity)
 	var holder := Control.new()
-	holder.custom_minimum_size = Vector2(184, 172)
+	holder.custom_minimum_size = Vector2(190, 200)
+	# A soft pool of the card's colour under the deck.
+	var pool := CardPool.new()
+	pool.color = glow_color
+	pool.position = Vector2(-10, 168)
+	pool.size = Vector2(210, 34)
+	holder.add_child(pool)
 	for i in 2:
 		var back := Panel.new()
-		var sb := Art.panel_style(Art.SOFT, 18, Art.rarity_color(rarity).lerp(Art.BORDER, 0.5))
+		var sb := Art.panel_style(Color("314154"), 18, Color("73818c"))
 		sb.shadow_size = 0
 		back.add_theme_stylebox_override("panel", sb)
-		back.size = Vector2(160, 160)
-		back.position = Vector2(12 + (2 - i) * 7, 8 - (2 - i) * 5)
-		back.rotation_degrees = (2 - i) * 3.0
+		back.size = Vector2(150, 176)
+		back.position = Vector2(20 + (1 - i) * 8, 4 + (1 - i) * 2)
+		back.pivot_offset = Vector2(75, 88)
+		back.rotation_degrees = 3.0 + (1 - i) * 3.0
 		holder.add_child(back)
-	var pic := Art.portrait(title, 160, rarity)
-	pic.position = Vector2(12, 8)
+	# The glowing card on top: the portrait in a frame of its rarity's colour.
+	var halo := Panel.new()
+	var hsb := StyleBoxFlat.new()
+	hsb.bg_color = Color(0, 0, 0, 0)
+	hsb.border_color = glow_color
+	hsb.set_border_width_all(3)
+	hsb.set_corner_radius_all(18)
+	hsb.shadow_color = Color(glow_color, 0.6)
+	hsb.shadow_size = 22
+	hsb.anti_aliasing = true
+	halo.add_theme_stylebox_override("panel", hsb)
+	halo.size = Vector2(156, 182)
+	halo.position = Vector2(9, 1)
+	holder.add_child(halo)
+	var pic := PanelContainer.new()
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Art.SOFT
+	psb.set_corner_radius_all(16)
+	psb.anti_aliasing = true
+	pic.add_theme_stylebox_override("panel", psb)
+	pic.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	pic.size = Vector2(150, 176)
+	pic.position = Vector2(12, 4)
+	var face := TextureRect.new()
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	face.custom_minimum_size = Vector2(150, 176)
+	pic.add_child(face)
 	holder.add_child(pic)
+	_fill_face(face, title)
 	stack_holder.add_child(holder)
-	holder.pivot_offset = Vector2(92, 86)
+	holder.pivot_offset = Vector2(95, 100)
 	holder.scale = Vector2(0.9, 0.9)
 	holder.modulate.a = 0.0
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(holder, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
 	tw.tween_property(holder, "modulate:a", 1.0, 0.15)
+	# The card's glow breathes while it waits for bids.
+	var breathe := halo.create_tween().set_loops()
+	breathe.tween_property(halo, "modulate:a", 0.65, 1.2).set_trans(Tween.TRANS_SINE)
+	breathe.tween_property(halo, "modulate:a", 1.0, 1.2).set_trans(Tween.TRANS_SINE)
+
+
+func _fill_face(face: TextureRect, title: String) -> void:
+	var tex: Texture2D = await Art.hero_texture(title)
+	if tex and is_instance_valid(face):
+		face.texture = tex
+
+
+## The glowing ellipse under the deck.
+class CardPool extends Control:
+	var color := Color.WHITE
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size / 2.0
+		for k in 6:
+			var t := 1.0 - k / 6.0
+			var pts := PackedVector2Array()
+			for j in 32:
+				var a := j * TAU / 32.0
+				pts.append(c + Vector2(cos(a) * c.x * t, sin(a) * c.y * t))
+			draw_colored_polygon(pts, Color(color, 0.07))
 
 
 # ---------------------------------------------------------------- actions

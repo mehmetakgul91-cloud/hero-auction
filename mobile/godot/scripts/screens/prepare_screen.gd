@@ -237,6 +237,9 @@ func _hero_tile(i: int) -> Control:
 	v.add_child(role)
 	var pic := Art.portrait(name, 64, str(Art.hero_named(name).get("rarity", "")))
 	pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	# Round portraits, as on the website's formation board.
+	var round_frame: StyleBoxFlat = pic.get_theme_stylebox("panel")
+	round_frame.set_corner_radius_all(32)
 	v.add_child(pic)
 	var n := Art.label(name, 12, Art.INK, true)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -244,7 +247,7 @@ func _hero_tile(i: int) -> Control:
 	v.add_child(n)
 	var bond_id := TeamBonds.bond_of(name)
 	if bond_id != "":
-		var bl := Art.label(TeamBonds.BONDS[bond_id].name, 10, (TeamBonds.BONDS[bond_id].color as Color).darkened(0.25), true)
+		var bl := Art.label(TeamBonds.BONDS[bond_id].name, 10, (TeamBonds.BONDS[bond_id].color as Color).lightened(0.2), true)
 		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(bl)
 	var power := PanelContainer.new()
