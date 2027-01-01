@@ -1,5 +1,9 @@
 extends VBoxContainer
-## After the auction: choose front/back rows and a commander, then start the battle.
+## After the auction: choose front/back rows and a commander, then start the
+## battle. The team's working bonds are listed with their bonus, and the
+## commander that strengthens one of them says so.
+
+const TeamBonds := preload("res://scripts/team_bonds.gd")
 
 var main
 var seat := 0
@@ -18,6 +22,7 @@ var commander_cards: Dictionary = {}
 var stats_label: Label
 var team_count_label: Label
 var team_power_label: Label
+var bonds_box: HFlowContainer
 var start_button: Button
 
 
@@ -28,7 +33,7 @@ func setup(main_node, _params: Dictionary) -> void:
 	var iv := VBoxContainer.new()
 	iv.add_theme_constant_override("separation", 6)
 	info.add_child(iv)
-	iv.add_child(Art.label("🛡  TAKIM DİZİLİŞİ", 18, Art.INK, true))
+	iv.add_child(Art.label("TAKIM DİZİLİŞİ", 18, Art.INK, true))
 	var counts := HBoxContainer.new()
 	var c1 := Art.soft_box(Art.PANEL_LIGHT, Art.BORDER)
 	c1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -45,6 +50,10 @@ func setup(main_node, _params: Dictionary) -> void:
 	var hint := Art.label("Kahramanların sevdikleri safa yerleşti. İstersen ÖN / ARKA safı değiştir.", 13, Art.MUTED)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	iv.add_child(hint)
+	bonds_box = HFlowContainer.new()
+	bonds_box.add_theme_constant_override("h_separation", 6)
+	bonds_box.add_theme_constant_override("v_separation", 6)
+	iv.add_child(bonds_box)
 	add_child(info)
 
 	var scroll := ScrollContainer.new()
@@ -131,6 +140,44 @@ func _build_rows() -> void:
 	team_count_label.text = "Takımdaki kahraman  %d / 5" % team.size()
 	_lane_box("ÖN SAF · DÜŞMANA YAKIN", "front", Color("d8cdb9"), Color("bfae90"))
 	_lane_box("ARKA SAF · DÜŞMANDAN UZAK", "back", Color("bcd3da"), Color("8fb1bd"))
+	_render_bonds()
+
+
+## The team's working bonds with their bonus; the commander's own lineage
+## shows the stronger value it gives.
+func _render_bonds() -> void:
+	if bonds_box == null:
+		return
+	for c in bonds_box.get_children():
+		c.queue_free()
+	var list := TeamBonds.active(team)
+	if list.is_empty():
+		bonds_box.add_child(Art.label("Takımda çalışan bağ yok.", 13, Art.MUTED))
+		return
+	var boosted_id: String = TeamBonds.COMMANDER_BONDS.get(commander, "")
+	for entry in list:
+		var id: String = entry.id
+		var n: int = entry.count
+		var boosted := id == boosted_id
+		var b: Dictionary = TeamBonds.BONDS[id]
+		var chip := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.set_corner_radius_all(10)
+		sb.bg_color = (b.color as Color).lerp(Art.PANEL, 0.8)
+		sb.border_color = b.color
+		sb.set_border_width_all(2 if boosted else 1)
+		sb.content_margin_left = 8
+		sb.content_margin_right = 8
+		sb.content_margin_top = 3
+		sb.content_margin_bottom = 3
+		chip.add_theme_stylebox_override("panel", sb)
+		var text := "%s %d · %s" % [b.name, n, TeamBonds.effect_text(id, n, boosted)]
+		if boosted:
+			text += " (komutanla)"
+		var l := Art.label(text, 12, Art.INK, true)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		chip.add_child(l)
+		bonds_box.add_child(chip)
 
 
 func _lane_box(title: String, lane_id: String, bg: Color, edge: Color) -> void:
@@ -192,13 +239,18 @@ func _hero_tile(i: int) -> Control:
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	n.clip_text = true
 	v.add_child(n)
+	var bond_id := TeamBonds.bond_of(name)
+	if bond_id != "":
+		var bl := Art.label(TeamBonds.BONDS[bond_id].name, 10, (TeamBonds.BONDS[bond_id].color as Color).darkened(0.25), true)
+		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(bl)
 	var power := PanelContainer.new()
 	var psb := Art.panel_style(Art.SLATE, 8, Art.SLATE)
 	psb.shadow_size = 0
 	psb.content_margin_top = 2
 	psb.content_margin_bottom = 2
 	power.add_theme_stylebox_override("panel", psb)
-	var pl := Art.label("⚡ GÜÇ %d" % int(hero.get("power", 0)), 11, Color("f2d27a"), true)
+	var pl := Art.label("GÜÇ %d" % int(hero.get("power", 0)), 11, Color("f2d27a"), true)
 	pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	power.add_child(pl)
 	v.add_child(power)
@@ -239,6 +291,16 @@ func _build_commanders() -> void:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(l)
+		var own_bond: String = TeamBonds.COMMANDER_BONDS.get(c.id, "")
+		var working := false
+		for entry in TeamBonds.active(team):
+			if entry.id == own_bond:
+				working = true
+		if working:
+			var bond_note := Art.label("+%s bağı" % TeamBonds.BONDS[own_bond].name, 10, Art.GOLD_INK, true)
+			bond_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			bond_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			v.add_child(bond_note)
 		b.add_child(v)
 		b.pressed.connect(_pick_commander.bind(c.id))
 		commander_row.add_child(b)
@@ -276,6 +338,7 @@ func _paint_commanders() -> void:
 func _pick_commander(id: String) -> void:
 	commander = id
 	_paint_commanders()
+	_render_bonds()
 
 
 func _load_previews() -> void:
@@ -296,6 +359,7 @@ func _load_previews() -> void:
 		locked_commander = str(carried.get("commanderId", ""))
 		commander = locked_commander
 	_paint_commanders()
+	_render_bonds()
 
 
 func _start() -> void:
