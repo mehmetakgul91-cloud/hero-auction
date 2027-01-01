@@ -2,6 +2,7 @@
 // and damage numbers share the same coordinates and the same frame. The DOM
 // cards stay on top for names, health, targeting and assistive technology.
 // Presentation only: it never calculates damage or delays a server snapshot.
+import {arenaLightProfile,drawCloak,drawHeroLight,heroLightLevel,makeArenaHaze} from './arena-hero-light.js?v=tiers-1';
 import {heroSpriteProfile} from './hero-melee-sprites.js';
 import {heroAttackSignature,heroAttackTiming} from './hero-attack-effects.js';
 import {abilitySpec,playAbility,playStrike} from './arena-stage-abilities.js';
@@ -76,7 +77,7 @@ export function castTiming(time,{special=false,splash=false,self=false,reducedMo
  return heroAttackTiming(time,{special:special||splash,self:false,settled:reducedMotion||self&&!special});
 }
 
-export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeout}){
+export function createArenaStage({root,allowHeroLight=()=>true,setTimer=setTimeout,clearTimer=clearTimeout}){
  // Read-only record of painted numbers: canvas text has no DOM node for tests to find.
  const painted=[];
  const doc=root.ownerDocument,view=doc.defaultView;
@@ -84,6 +85,7 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
  ground.className='arena-canvas arena-canvas-ground';air.className='arena-canvas arena-canvas-air';
  for(const c of [ground,air])c.setAttribute('aria-hidden','true');
  const g=ground.getContext?.('2d'),a=air.getContext?.('2d');
+ const hazeTile=makeArenaHaze(doc);
  const actors=new Map(),byCard=new WeakMap(),casts=new Map(),timers=new Set();
  const effects=[],particles=[],glows=new Map(),worlds=new Map();
  const camera={x:0,y:0,z:1,fx:0,fy:0,fz:1,shake:0};
@@ -184,6 +186,7 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
     const lane=unit.lane==='front'?'front':'back';
     if(!actor||actor.card!==card){
      actor={key,id:unit.id,side,index,lane,card,profile,role:unit.role,name:unit.name,x:0,y:0,hx:0,hy:0,size:90,phase:(index*1.7+side*.9)%TAU,cast:null,hit:null,dead:unit.hp<=0,fall:unit.hp<=0?9:0,rise:0,art:null};
+     actor.light=arenaLightProfile(unit,profile);
      actors.set(key,actor);byCard.set(card,actor);changed=true;
      loadImage(profile.src).then(image=>{actor.art=sheetFrom(image);activate();}).catch(fail);
     }
@@ -366,15 +369,21 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
    for(let i=2;i>0;i--){ctx.save();ctx.globalAlpha=.13*o.trail*(3-i);ctx.translate(o.x-o.face*i*S*.17,o.y-o.lift);ctx.scale(o.face,1);cell(o.cell);ctx.restore();}
   }
   ctx.save();ctx.translate(o.x,o.y-o.lift);ctx.rotate(o.rot);ctx.scale(o.face*o.sx,o.sy);
+  if(t.lightLevel)drawHeroLight(ctx,t,o,S,clock,false,t.lightLevel,quality,hazeTile);
   if(t.dead&&!(finale&&finale.who===t)){
    const fade=clamp((t.fall-.3)/.6);
    if(fade<1){cell(0);}
    ctx.globalAlpha=fade*.8;if(fade<1)ctx.globalAlpha=fade;put(art.grey,0,0);
   }else{
    const mix=o.next>=0?o.blend:0;
-   if(mix<1){ctx.globalAlpha=1-mix;cell(o.cell);}
+   if(mix<1){
+    ctx.globalAlpha=1-mix;
+    if(t.lightLevel&&t.light.legendary&&quality>0&&!t.cast&&o.cell===0)drawCloak(ctx,t,S,art,clock);
+    else cell(o.cell);
+   }
    if(mix>0){ctx.globalAlpha=mix;cell(o.next);}
   }
+  if(t.lightLevel)drawHeroLight(ctx,t,o,S,clock,true,t.lightLevel,quality,hazeTile);
   const flash=t.hit?clamp(1-(clock-t.hit.at)/.13):0;
   if(flash>0&&!t.cast){ctx.globalAlpha=flash*(t.hit.flash??.4);put(art.white,0,0);}
   ctx.restore();
@@ -387,6 +396,8 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
   ctx.save();ctx.scale(1,.34);const s=ctx.createRadialGradient(0,0,0,0,0,w*1.15);s.addColorStop(0,'rgba(0,0,0,.62)');s.addColorStop(.6,'rgba(0,0,0,.34)');s.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=s;ctx.fillRect(-w*1.2,-w*1.2,w*2.4,w*2.4);ctx.restore();
   if(!t.dead){
    const acting=t.actingUntil>clock,aimed=t.aimedUntil>clock,colour=acting?'#ffd76e':aimed?(t.aimedKind==='ally'?'#79f0ae':'#ff545c'):t.side?'#ff7d92':'#63c8ff',pulse=acting||aimed?1+.07*Math.sin(clock*14):1;
+   // Only the idle legendary seal replaces its default ring. Keep target and action cues.
+   if(!acting&&!aimed&&t.lightLevel&&t.light.legendary&&quality>0){ctx.restore();return;}
    ctx.globalAlpha=acting||aimed?1:.5;ctx.strokeStyle=colour;ctx.lineWidth=acting||aimed?3:1.4;ctx.beginPath();ctx.ellipse(0,0,S*.4*pulse,S*.135*pulse,0,0,TAU);ctx.stroke();
    if(acting||aimed){ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.42;ctx.drawImage(glow(colour),-S*.6,-S*.2,S*1.2,S*.4);}
   }
@@ -486,6 +497,8 @@ export function createArenaStage({root,setTimer=setTimeout,clearTimer=clearTimeo
   aim(dt);dim+=((finale?.dim??dimTarget)-dim)*(1-Math.exp(-9*dt));
   const s=camera.shake?{x:Math.sin(clock*83)*camera.shake,y:Math.cos(clock*71)*camera.shake*.7}:{x:0,y:0},m=cameraMatrix(camera,{width,height},s),w=world();sun=GROUND_DETAIL[w.theme]?.light||null;
   const poses=separate([...actors.values()].map(t=>[t,pose(t)]),dt).sort((p,q)=>p[0].y-q[0].y||(p[0].cast?1:-1));
+  const illuminate=allowHeroLight();
+  for(const [actor] of poses)actor.lightLevel=heroLightLevel(actor,illuminate);
   const raised=t=>!t.dead&&(!!t.cast||(t.spotUntil>clock))||finale?.who===t;
   for(const ctx of [g,a]){ctx.setTransform(1,0,0,1,0,0);if(ctx===a)ctx.clearRect(0,0,air.width,air.height);ctx.setTransform(dpr*m.z,0,0,dpr*m.z,dpr*m.tx,dpr*m.ty);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';}
   drawWorld(g,w,m);drawEffects(g,'ground');
