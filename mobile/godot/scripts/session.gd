@@ -96,7 +96,8 @@ func load_wallet() -> void:
 		return
 	if not res.ok:
 		return
-	gold = int(res.data.get("gold", gold))
+	var g = res.data.get("gold")
+	gold = int(g) if g != null else gold
 	var d = res.data.get("diamonds")
 	diamonds = int(d) if d != null else -1
 	var m = res.data.get("magicDust")
