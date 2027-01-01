@@ -1,0 +1,123 @@
+name: Mobile app (Godot iOS + Android)
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - native-godot-app
+    paths:
+      - 'mobile/godot/**'
+      - '.github/workflows/mobile-app.yml'
+  pull_request:
+    paths:
+      - 'mobile/godot/**'
+      - '.github/workflows/mobile-app.yml'
+permissions:
+  contents: read
+concurrency:
+  group: mobile-app-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  GODOT_VERSION: '4.8'
+  GODOT_BASE: https://github.com/godotengine/godot/releases/download/4.8-stable
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Godot and export templates
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/godot" && cd "$RUNNER_TEMP/godot"
+          curl -fsSLO "$GODOT_BASE/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl -fsSLO "$GODOT_BASE/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          curl -fsSLO "$GODOT_BASE/SHA512-SUMS.txt"
+          grep -E " Godot_v${GODOT_VERSION}-stable_(linux.x86_64.zip|export_templates.tpz)$" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          echo "GODOT=$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+          templates="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$templates"
+          unzip -q "Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          mv templates/android_debug.apk templates/android_release.apk templates/version.txt "$templates/"
+      - name: Configure Android SDK and debug keystore
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-${GODOT_VERSION}.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/debug.keystore" -storepass android -alias androiddebugkey \
+            -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$RUNNER_TEMP/debug.keystore" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
+      - name: Import project
+        working-directory: mobile/godot
+        run: timeout 300 "$GODOT" --headless --import || true
+      - name: Export debug APK
+        working-directory: mobile/godot
+        run: |
+          set -euo pipefail
+          mkdir -p build/android
+          "$GODOT" --headless --export-debug "Android" build/android/hero-auction.apk
+          ls -la build/android
+          test -s build/android/hero-auction.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hero-auction-android-apk
+          path: mobile/godot/build/android/hero-auction.apk
+          retention-days: 14
+
+  ios:
+    name: iOS build (unsigned check)
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot and iOS export template
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/godot" && cd "$RUNNER_TEMP/godot"
+          curl -fsSLO "$GODOT_BASE/Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+          curl -fsSLO "$GODOT_BASE/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          curl -fsSLO "$GODOT_BASE/SHA512-SUMS.txt"
+          grep -E " Godot_v${GODOT_VERSION}-stable_(macos.universal.zip|export_templates.tpz)$" SHA512-SUMS.txt | shasum -a 512 -c -
+          unzip -q "Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+          echo "GODOT=$RUNNER_TEMP/godot/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+          templates="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$templates"
+          unzip -q "Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          mv templates/ios.zip templates/version.txt "$templates/"
+      - name: Import project
+        working-directory: mobile/godot
+        run: "$GODOT" --headless --import || true
+      - name: Export Xcode project
+        working-directory: mobile/godot
+        run: |
+          set -euo pipefail
+          # Signing needs the Apple Developer team. Until its secrets exist,
+          # export only the Xcode project and prove that it compiles.
+          sed -i '' 's/^application\/export_project_only=false/application\/export_project_only=true/' export_presets.cfg
+          sed -i '' "s/^application\/app_store_team_id=\"\"/application\/app_store_team_id=\"${APPLE_TEAM_ID:-ABCDE12345}\"/" export_presets.cfg
+          mkdir -p build/ios
+          "$GODOT" --headless --export-release "iOS" build/ios/HeroAuction.ipa
+          ls -la build/ios
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      - name: Compile for iPhone without signing
+        working-directory: mobile/godot/build/ios
+        run: |
+          set -euo pipefail
+          xcodebuild -project HeroAuction.xcodeproj -scheme HeroAuction -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -40
+          ls "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos"
