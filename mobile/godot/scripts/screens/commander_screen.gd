@@ -65,12 +65,14 @@ func setup(main_node, _params: Dictionary) -> void:
 
 	tree = Control.new()
 	tree.custom_minimum_size = Vector2(0, TREE_HEIGHT)
-	tree.draw.connect(_draw_tree)
-	tree.resized.connect(_place_tree)
 	col.add_child(tree)
 	_build_core()
 	for b in BRANCHES:
 		_build_branch(b)
+	# Adding the tree to a visible container can emit resized synchronously.
+	# Connect only when Core and every branch exist, then lay out once below.
+	tree.draw.connect(_draw_tree)
+	tree.resized.connect(_place_tree)
 
 	var cap := HBoxContainer.new()
 	cap.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -91,6 +93,7 @@ func setup(main_node, _params: Dictionary) -> void:
 	col.add_child(message)
 
 	_render()
+	_place_tree()
 	await _load()
 	main.snapshot("05-commander")
 

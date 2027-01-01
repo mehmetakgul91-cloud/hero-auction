@@ -18,6 +18,7 @@ const STATUS_NAMES := {
 var main
 var version := 0
 var first_snapshot := true
+var polling := false
 var tokens: Dictionary = {}   # hero id -> HeroToken
 var queue: Array = []
 var playing := false
@@ -206,11 +207,15 @@ func _load_background() -> void:
 
 
 func _poll() -> void:
-	if finished:
+	if finished or polling or casting:
 		return
+	polling = true
 	var res: Dictionary = await Api.get_json("/api/experimental/commander-live", {
 		"code": Session.room_code, "token": Session.room_token, "sinceVersion": version})
 	if not is_instance_valid(self):
+		return
+	polling = false
+	if finished:
 		return
 	if not res.ok:
 		if res.status == 409:
@@ -221,6 +226,9 @@ func _poll() -> void:
 
 
 func _apply(snap: Dictionary) -> void:
+	var incoming := int(snap.get("version", version))
+	if finished or incoming < version:
+		return
 	latest = snap
 	if commander_id == "" and snap.has("commanderId"):
 		commander_id = str(snap.commanderId)
@@ -233,8 +241,13 @@ func _apply(snap: Dictionary) -> void:
 		rival_cmd_label.text = str(Art.commander_info(rival_commander).name).split(" ")[0]
 	if tokens.is_empty():
 		_build_tokens(snap.get("teams", []))
-	var events: Array = snap.get("events", [])
-	version = max(version, int(snap.get("version", version)))
+	# A cast and a poll can cover the same versions. A single version may
+	# contain several impacts, so compare with the previous snapshot only.
+	var events: Array = []
+	for event in snap.get("events", []):
+		if int(event.get("version", incoming)) > version:
+			events.append(event)
+	version = incoming
 	if first_snapshot:
 		first_snapshot = false
 		if events.size() > 12:
@@ -242,12 +255,15 @@ func _apply(snap: Dictionary) -> void:
 			events = []
 			_sync_from(snap)
 			main.snapshot("05-arena")
-	for e in events:
-		queue.append(e)
-	_update_abilities(snap)
-	if snap.get("finished", false):
-		finished = true
+	queue.append_array(events)
+	finished = bool(snap.get("finished", false))
+	if finished:
 		poll_timer.stop()
+		# The server's choice clock is already running. Never spend it replaying
+		# a backlog on a slow device. _play_queue syncs authoritative HP at exit.
+		if queue.size() > 3:
+			queue.clear()
+	_update_abilities(snap)
 	if not playing:
 		_play_queue()
 
@@ -358,15 +374,15 @@ func _update_abilities(snap: Dictionary) -> void:
 
 
 func _cast(ability: String) -> void:
-	if casting:
+	if casting or finished:
 		return
 	casting = true
 	normal_button.disabled = true
 	ultimate_button.disabled = true
 	var res: Dictionary = await Api.post("/api/experimental/commander-live", {
 		"code": Session.room_code, "token": Session.room_token, "ability": ability,
-		"requestId": "app-" + Api.uuid()})
-	if not is_instance_valid(self):
+		"requestId": "app-" + Api.uuid(), "sinceVersion": version})
+	if not is_instance_valid(self) or finished:
 		return
 	casting = false
 	if res.ok:
@@ -498,8 +514,13 @@ func _finish() -> void:
 		var sm = res.data.get("seriesMatch")
 		if sm is Dictionary and SeriesRules.normalize(sm.get("length"), 1) > 1:
 			if str(sm.get("phase", "")) != "done":
-				# More battles to come: the between-battle choice is next.
-				main.go("series", {"round": int(sm.get("round", 1))})
+				# round may already refer to the NEXT battle if the choice expired.
+				var completed := int(sm.get("battles", sm.get("round", 1)))
+				var next := int(sm.get("round", 1))
+				if sm.get("phase") == "battle" and completed > 0 and next > completed:
+					main.go("prepare", {"title": "%d. savaş" % next})
+				else:
+					main.go("series", {"round": completed})
 				return
 			var seat := int(res.data.get("seat", 0))
 			series = await _series_summary(sm, seat)
