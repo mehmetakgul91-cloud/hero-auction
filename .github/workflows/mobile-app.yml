@@ -99,7 +99,8 @@ jobs:
           mv templates/ios.zip templates/version.txt "$templates/"
       - name: Import project
         working-directory: mobile/godot
-        run: "$GODOT" --headless --import || true
+        run: |
+          "$GODOT" --headless --import || true
       - name: Export Xcode project
         working-directory: mobile/godot
         run: |
