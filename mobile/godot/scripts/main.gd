@@ -33,6 +33,15 @@ const HOME_TAB := "play"
 ## Match screens and the phase name shown on the curtain.
 const MATCH_TITLES := {"auction": "Açık artırma", "prepare": "Takım hazırlığı", "arena": "Arena", "series": "Tur arası"}
 
+## Each screen's backdrop, like the website's themed pages. A dark veil over
+## it keeps text readable. Screens not listed draw their own background.
+const BACKDROPS := {
+	"heroes": "res://assets/ui/backdrops/lobby.webp",
+	"auction": "res://assets/ui/backdrops/ruins.webp",
+	"prepare": "res://assets/ui/backdrops/prep.webp",
+	"series": "res://assets/ui/backdrops/fjord.webp",
+}
+
 const SLIDE_TIME := 0.22
 const FADE_OUT_TIME := 0.10
 const FADE_IN_TIME := 0.14
@@ -135,7 +144,7 @@ func _ready() -> void:
 	curtain.add_child(vs_box)
 
 	toast_box = PanelContainer.new()
-	var tsb := Art.panel_style(Color("e9dfc4"), 14, Color("c9b78d"))
+	var tsb := Art.panel_style(Color("1c2b44"), 14, Color("c49c4e"))
 	toast_box.add_theme_stylebox_override("panel", tsb)
 	toast_label = Art.label("", 17, Art.INK, true)
 	toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -235,7 +244,7 @@ func _switch(screen: String, params: Dictionary) -> void:
 		page.process_mode = Node.PROCESS_MODE_INHERIT
 		pages.move_child(page, -1)
 	else:
-		page = _make_page(screen in TAB_SCREENS)
+		page = _make_page(screen in TAB_SCREENS, screen)
 		var node: Control = SCREENS[screen].new()
 		node.name = screen
 		node.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -461,7 +470,7 @@ func refresh_wallet() -> void:
 		top_bar.refresh()
 
 
-func _make_page(with_shell: bool) -> Control:
+func _make_page(with_shell: bool, screen: String) -> Control:
 	var page := Control.new()
 	page.set_anchors_preset(Control.PRESET_FULL_RECT)
 	page.set_meta("shell", with_shell)
@@ -473,6 +482,21 @@ func _make_page(with_shell: bool) -> Control:
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	page.add_child(bg)
+	if BACKDROPS.has(screen):
+		var art := TextureRect.new()
+		art.set_anchors_preset(Control.PRESET_FULL_RECT)
+		art.texture = load(BACKDROPS[screen])
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		page.add_child(art)
+		var veil := TextureRect.new()
+		veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+		veil.texture = _veil_texture()
+		veil.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		veil.stretch_mode = TextureRect.STRETCH_SCALE
+		veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		page.add_child(veil)
 	var margins := MarginContainer.new()
 	margins.name = "Margins"
 	margins.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -761,10 +785,25 @@ func _set_margins(m: MarginContainer, with_shell: bool) -> void:
 	m.add_theme_constant_override("margin_bottom", bottom)
 
 
+## Dark top-to-bottom veil over a backdrop, lighter in the middle.
+func _veil_texture() -> Texture2D:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	var ink := Color(0.043, 0.071, 0.125)
+	g.colors = PackedColorArray([Color(ink, 0.72), Color(ink, 0.5), Color(ink, 0.86)])
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill_from = Vector2(0.5, 0.0)
+	tex.fill_to = Vector2(0.5, 1.0)
+	tex.width = 4
+	tex.height = 256
+	return tex
+
+
 func _background_texture() -> Texture2D:
 	var g := Gradient.new()
-	g.set_color(0, Color("e3e8e7"))
-	g.set_color(1, Color("eeefeb"))
+	g.set_color(0, Color("162844"))
+	g.set_color(1, Color("0b1220"))
 	var tex := GradientTexture2D.new()
 	tex.gradient = g
 	tex.fill = GradientTexture2D.FILL_RADIAL

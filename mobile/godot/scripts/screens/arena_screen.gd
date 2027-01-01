@@ -134,7 +134,7 @@ func setup(main_node, _params: Dictionary) -> void:
 	cv.add_theme_constant_override("separation", 6)
 	cmd.add_child(cv)
 	var vs := PanelContainer.new()
-	var vsb := Art.panel_style(Color("efe9da"), 10, Color("d8ccb0"))
+	var vsb := Art.panel_style(Art.SURFACE, 10, Art.BORDER)
 	vsb.shadow_size = 0
 	vs.add_theme_stylebox_override("panel", vsb)
 	var vrow := HBoxContainer.new()
@@ -600,11 +600,11 @@ func _show_result(won: bool, draw: bool, rewards: Dictionary, series: Dictionary
 		reward_box.add_child(none)
 	var counters: Array = []
 	if gold > 0:
-		counters.append([_reward_chip(reward_box, Color("f3ead3"), Color("d7b97d"), Art.GOLD_INK), gold, "altın"])
+		counters.append([_reward_chip(reward_box, Art.GOLD_SOFT, Color("d7b97d"), Art.GOLD_INK), gold, "altın"])
 	if dust > 0:
-		counters.append([_reward_chip(reward_box, Color("ece4f6"), Color("b9a2dc"), Color("6b4a9e")), dust, "büyü tozu"])
+		counters.append([_reward_chip(reward_box, Color("261d38"), Color("8e72c0"), Color("c6a4f0")), dust, "büyü tozu"])
 	if diamonds > 0:
-		counters.append([_reward_chip(reward_box, Color("dcecf5"), Color("8fc0dc"), Color("2f6f93")), diamonds, "elmas"])
+		counters.append([_reward_chip(reward_box, Color("15304a"), Color("4f8fb8"), Color("a2e6ff")), diamonds, "elmas"])
 
 	var buttons := VBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 10)
