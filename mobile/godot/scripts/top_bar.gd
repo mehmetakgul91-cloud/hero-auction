@@ -15,6 +15,8 @@ var diamond_box: PanelContainer
 var diamond_label: Label
 var dust_box: PanelContainer
 var dust_label: Label
+var style: StyleBoxFlat
+var glass := false
 
 
 func _ready() -> void:
@@ -31,7 +33,9 @@ func _ready() -> void:
 	sb.content_margin_top = 6
 	sb.content_margin_bottom = 6
 	sb.anti_aliasing = true
+	style = sb
 	add_theme_stylebox_override("panel", sb)
+	set_glass(glass)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	add_child(row)
@@ -104,6 +108,15 @@ static func _number(value: int) -> String:
 		out = "." + digits.right(3) + out
 		digits = digits.left(digits.length() - 3)
 	return ("-" if value < 0 else "") + digits + out
+
+
+## See-through over the home screen's moving arena: a plain dark tint, no blur.
+func set_glass(on: bool) -> void:
+	glass = on
+	if style == null:
+		return
+	style.bg_color = Color(0.043, 0.071, 0.125, 0.62) if on else Color("0e1c30")
+	style.shadow_size = 0 if on else 10
 
 
 func _chip(glyph: String, color: Color) -> Dictionary:

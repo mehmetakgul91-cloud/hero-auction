@@ -15,7 +15,7 @@ extends Control
 
 const SCREENS := {
 	"login": preload("res://scripts/screens/login_screen.gd"),
-	"play": preload("res://scripts/screens/play_screen.gd"),
+	"play": preload("res://scripts/screens/home_screen.gd"),
 	"heroes": preload("res://scripts/screens/heroes_screen.gd"),
 	"auction": preload("res://scripts/screens/auction_screen.gd"),
 	"prepare": preload("res://scripts/screens/prepare_screen.gd"),
@@ -26,6 +26,8 @@ const SCREENS := {
 const TopBar := preload("res://scripts/top_bar.gd")
 const TabBar := preload("res://scripts/tab_bar.gd")
 const MatchStart := preload("res://scripts/match_start.gd")
+const PlayScreen := preload("res://scripts/screens/play_screen.gd")
+const HomeBackdrop := preload("res://scripts/home_backdrop.gd")
 ## Tabs that have a screen. They are kept alive after you leave them.
 const TAB_SCREENS := ["heroes", "play"]
 ## The tab the app opens on and returns to.
@@ -50,6 +52,9 @@ const CURTAIN_HOLD := 0.30
 const VS_HOLD := 0.9
 const CURTAIN_OUT := 0.26
 const CURTAIN_COLOR := Color("0e111c")
+const SHEET_TIME := 0.26
+## Share of the screen height the play panel takes.
+const SHEET_SHARE := 0.82
 
 signal dialog_closed(result: bool)
 
@@ -74,6 +79,11 @@ var show_vs := false
 ## ("2. savaş") as params.title.
 var curtain_title := ""
 var modal_root: Control
+var sheet_root: Control
+var sheet_dim: ColorRect
+var sheet_panel: PanelContainer
+var sheet_body: Control
+var sheet_open := false
 var dialog_open := false
 var toast_label: Label
 var toast_box: PanelContainer
@@ -116,6 +126,8 @@ func _ready() -> void:
 	tab_bar.tab_pressed.connect(_on_tab)
 	tab_bar.visible = false
 	add_child(tab_bar)
+
+	_build_sheet()
 
 	# Swallows taps while a screen is sliding or fading in.
 	blocker = Control.new()
@@ -207,6 +219,9 @@ func back() -> void:
 	if dialog_open:
 		_close_dialog(false)
 		return
+	if sheet_open:
+		close_play_sheet()
+		return
 	if switching or current == null:
 		return
 	if current.has_method("handle_back") and current.handle_back():
@@ -229,6 +244,8 @@ func is_match_screen() -> bool:
 func _switch(screen: String, params: Dictionary) -> void:
 	var from := current_name
 	var kind := _transition_kind(from, screen)
+	if sheet_open:
+		close_play_sheet(kind == "curtain")
 	# Entering a new match shows who plays whom while the auction loads.
 	show_vs = screen in ["auction", "prepare"] and (not MATCH_TITLES.has(from) or bool(params.get("fresh", false)))
 	curtain_title = str(params.get("title", MATCH_TITLES.get(screen, "")))
@@ -267,6 +284,9 @@ func _switch(screen: String, params: Dictionary) -> void:
 		current.on_shown(params)
 	if screen in TAB_SCREENS:
 		tab_bar.set_active(screen)
+		# On the home screen the arena runs behind see-through bars.
+		top_bar.set_glass(screen == HOME_TAB)
+		tab_bar.set_glass(screen == HOME_TAB)
 		top_bar.refresh()
 		if not (from in TAB_SCREENS):
 			refresh_wallet()
@@ -446,6 +466,13 @@ func _on_tab(id: String) -> void:
 	if not TabBar.is_open(id):
 		toast("Bu bölüm yakında açılacak.")
 		return
+	if id == HOME_TAB:
+		# Oyna opens the play panel over the home screen.
+		if current_name != HOME_TAB or switching:
+			await go(HOME_TAB)
+		if current_name == HOME_TAB:
+			open_play_sheet()
+		return
 	go(id)
 
 
@@ -482,6 +509,10 @@ func _make_page(with_shell: bool, screen: String) -> Control:
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	page.add_child(bg)
+	if screen == HOME_TAB:
+		var arena := HomeBackdrop.new()
+		arena.set_anchors_preset(Control.PRESET_FULL_RECT)
+		page.add_child(arena)
 	if BACKDROPS.has(screen):
 		var art := TextureRect.new()
 		art.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -506,7 +537,107 @@ func _make_page(with_shell: bool, screen: String) -> Control:
 	return page
 
 
+# ---------------------------------------------------------------- play panel
+
+## The play panel: a sheet that rises from the bottom over the home screen
+## with the bot match, online duel and private room, as on the website.
+func _build_sheet() -> void:
+	sheet_root = Control.new()
+	sheet_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sheet_root.visible = false
+	add_child(sheet_root)
+	sheet_dim = ColorRect.new()
+	sheet_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sheet_dim.color = Color(0.02, 0.04, 0.08, 0.55)
+	sheet_dim.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.is_pressed():
+			close_play_sheet())
+	sheet_root.add_child(sheet_dim)
+	sheet_panel = PanelContainer.new()
+	sheet_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("0f1a2c")
+	sb.border_color = Color("c49c4e")
+	sb.border_width_top = 2
+	sb.corner_radius_top_left = 22
+	sb.corner_radius_top_right = 22
+	sb.shadow_color = Color(0, 0, 0, 0.6)
+	sb.shadow_size = 18
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 12
+	sb.anti_aliasing = true
+	sheet_panel.add_theme_stylebox_override("panel", sb)
+	sheet_root.add_child(sheet_panel)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	sheet_panel.add_child(col)
+	var handle := ColorRect.new()
+	handle.color = Color("3c506e")
+	handle.custom_minimum_size = Vector2(44, 5)
+	handle.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(handle)
+	var head := HBoxContainer.new()
+	var title := Art.label("Oyna", 24, Art.INK, true)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	var close := Art.button("✕", false, 18)
+	close.custom_minimum_size = Vector2(46, 42)
+	close.pressed.connect(func(): close_play_sheet())
+	head.add_child(close)
+	col.add_child(head)
+	sheet_panel.set_meta("column", col)
+
+
+func _sheet_height() -> float:
+	return round(get_viewport_rect().size.y * SHEET_SHARE)
+
+
+func open_play_sheet() -> void:
+	if sheet_open or dialog_open:
+		return
+	sheet_open = true
+	# The panel's content is made the first time it opens, after sign-in.
+	var fresh := sheet_body == null
+	if fresh:
+		sheet_body = PlayScreen.new()
+		sheet_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		sheet_panel.get_meta("column").add_child(sheet_body)
+		sheet_body.setup(self, {})
+	var h := _sheet_height()
+	sheet_panel.offset_top = -h
+	sheet_panel.offset_bottom = 0
+	sheet_panel.position.y = get_viewport_rect().size.y
+	sheet_root.visible = true
+	sheet_dim.modulate.a = 0.0
+	if not fresh:
+		sheet_body.on_shown({})
+	var t := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(sheet_dim, "modulate:a", 1.0, SHEET_TIME)
+	t.tween_property(sheet_panel, "position:y", get_viewport_rect().size.y - h, SHEET_TIME)
+
+
+func close_play_sheet(instant := false) -> void:
+	if not sheet_open:
+		return
+	sheet_open = false
+	if instant:
+		sheet_root.visible = false
+		return
+	var t := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	t.tween_property(sheet_dim, "modulate:a", 0.0, SHEET_TIME * 0.8)
+	t.tween_property(sheet_panel, "position:y", get_viewport_rect().size.y, SHEET_TIME * 0.8)
+	t.chain().tween_callback(func():
+		if not sheet_open:
+			sheet_root.visible = false)
+
+
 func _drop_kept_pages(except: Control) -> void:
+	close_play_sheet(true)
+	if sheet_body != null:
+		sheet_body.queue_free()
+		sheet_body = null
 	for key in kept.keys():
 		var p: Control = kept[key]
 		if p != except and is_instance_valid(p):
@@ -549,7 +680,7 @@ func _input(event: InputEvent) -> void:
 	if touch == null or touch.index != 0:
 		return
 	if touch.pressed:
-		swipe_start = touch.position if current_name in TAB_SCREENS and not dialog_open else Vector2(-1, -1)
+		swipe_start = touch.position if current_name in TAB_SCREENS and not dialog_open and not sheet_open else Vector2(-1, -1)
 		return
 	if swipe_start.x < 0 or current_name not in TAB_SCREENS:
 		return
@@ -764,6 +895,9 @@ func _apply_safe_area() -> void:
 	top_bar.offset_top = top
 	top_bar.offset_bottom = top + TopBar.HEIGHT
 	tab_bar.set_bottom_inset(int(bottom))
+	if sheet_panel:
+		var ssb: StyleBoxFlat = sheet_panel.get_theme_stylebox("panel")
+		ssb.content_margin_bottom = 12 + int(bottom)
 	tab_bar.offset_top = -(TabBar.HEIGHT + bottom)
 	tab_bar.offset_bottom = 0
 	for page in pages.get_children():

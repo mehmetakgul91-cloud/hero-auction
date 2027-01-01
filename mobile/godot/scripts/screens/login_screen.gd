@@ -1,6 +1,8 @@
 extends VBoxContainer
 ## First screen, laid out like the website's landing: hero artwork banner with
 ## the title, then the dark "OYUNA KATIL" card with the gold guest button.
+## It moves: the artwork drifts slowly closer, the title and card come in one
+## after another and the gold button's glow breathes.
 
 var main
 var name_edit: LineEdit
@@ -33,6 +35,11 @@ func setup(main_node, _params: Dictionary) -> void:
 	art.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	art.custom_minimum_size = Vector2(0, 470)
 	stack.add_child(art)
+	# Slow drift toward the heroes and back, from the picture's centre.
+	art.resized.connect(func(): art.pivot_offset = art.size / 2.0)
+	var drift := art.create_tween().set_loops()
+	drift.tween_property(art, "scale", Vector2(1.08, 1.08), 14.0).set_trans(Tween.TRANS_SINE)
+	drift.tween_property(art, "scale", Vector2.ONE, 14.0).set_trans(Tween.TRANS_SINE)
 	var fade := TextureRect.new()
 	fade.texture = _fade_texture()
 	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -108,12 +115,37 @@ func setup(main_node, _params: Dictionary) -> void:
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(note)
 	col.add_child(card)
+	_intro([kicker, title, col.get_child(3), col.get_child(4), card])
+	_breathe(play_button)
 
 	main.snapshot("01-login")
 	if main.autoplay:
 		name_edit.text = "Deneme"
 		await get_tree().create_timer(0.5).timeout
 		_on_play()
+
+
+## The title and card fade in one after another; the title settles from a
+## little larger.
+func _intro(items: Array) -> void:
+	var delay := 0.15
+	for item in items:
+		var c: Control = item
+		c.modulate.a = 0.0
+		var t := c.create_tween().set_parallel(true)
+		t.tween_property(c, "modulate:a", 1.0, 0.5).set_delay(delay)
+		if c is Label and c.get_theme_font_size("font_size") >= 40:
+			c.resized.connect(func(): c.pivot_offset = c.size / 2.0)
+			c.scale = Vector2(1.12, 1.12)
+			t.tween_property(c, "scale", Vector2.ONE, 0.7).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		delay += 0.18
+
+
+## The gold button brightens and dims slowly so the eye finds it.
+func _breathe(b: Button) -> void:
+	var t := b.create_tween().set_loops()
+	t.tween_property(b, "self_modulate", Color(1.18, 1.14, 1.05), 1.1).set_trans(Tween.TRANS_SINE)
+	t.tween_property(b, "self_modulate", Color.WHITE, 1.1).set_trans(Tween.TRANS_SINE)
 
 
 func _fade_texture() -> Texture2D:

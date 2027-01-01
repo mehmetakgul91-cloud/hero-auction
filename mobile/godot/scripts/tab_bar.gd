@@ -27,6 +27,8 @@ var rings: Dictionary = {}
 var icons: Dictionary = {}
 var active := ""
 var bottom_inset := 0
+var glass := false
+var pulse_time := 0.0
 
 
 static func is_open(id: String) -> bool:
@@ -62,6 +64,7 @@ func _ready() -> void:
 	for t in TABS:
 		row.add_child(_tab(t))
 	set_bottom_inset(bottom_inset)
+	set_glass(glass)
 	if active != "":
 		set_active(active)
 
@@ -71,6 +74,28 @@ func set_bottom_inset(px: int) -> void:
 	bottom_inset = px
 	if style:
 		style.content_margin_bottom = 6 + px
+
+
+## See-through over the home screen's moving arena, with Oyna glowing.
+func set_glass(on: bool) -> void:
+	glass = on
+	if style == null:
+		return
+	style.bg_color = Color(0.031, 0.055, 0.094, 0.66) if on else Color("0c1626")
+	style.shadow_size = 0 if on else 12
+	set_process(on)
+	if not on and rings.has("play"):
+		rings["play"].shadow_size = 6
+
+
+func _process(delta: float) -> void:
+	# The Oyna ring's glow breathes on the home screen.
+	pulse_time += delta
+	var s := 0.5 + 0.5 * sin(pulse_time * TAU / 2.2)
+	var ring: StyleBoxFlat = rings.get("play")
+	if ring:
+		ring.shadow_size = int(6 + 12 * s)
+		ring.shadow_color = Color(0.973, 0.808, 0.467, 0.35 + 0.45 * s)
 
 
 func set_active(id: String) -> void:
