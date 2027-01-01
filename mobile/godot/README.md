@@ -18,6 +18,12 @@ Oyun kuralları ve savaş sunucuda çalışır; uygulama aynı `/api/*` uçları
 - Maç ekranlarında (açık artırma, hazırlık, arena) iki çubuk da gizlenir; bu ekranlara adın yazdığı koyu bir perdeyle girilir.
 - Geri: Android geri tuşu ve masaüstünde Esc. Önce açık pencereyi ya da kahraman kartını kapatır, sonra Oyna sekmesine döner. Maç sürerken "Bu cihazda odadan ayrılmak istiyor musun?" diye sorar; Oyna sekmesinde uygulamadan çıkmadan önce sorar.
 
+## Açık artırma ekranı
+- Üstte iki oyuncu yan yana: kredi, beş kahraman yeri, bağ satırı (örneğin "Buz 1/2", bağ çalışınca renkli ve yüzdeli) ve sırası gelen oyuncunun çerçevesi vurgulu.
+- Ortada teklifteki kahraman; altında kahramanın bağı, sende ve rakipte kaç tane olduğu ve alırsan ne olacağı ("Bağını tamamlar!" gibi, web sitesindeki cümlelerle).
+- Teklif düğmeleri ekranın altında sabit. Biri kahramanı alınca kısa bir not çıkar; kendin alınca telefon hafifçe titrer.
+- Bağ kuralları `scripts/team_bonds.gd` içinde, oyunun `public/team-bonds.js` dosyasından aynen aktarıldı. Savaştaki asıl bonusları sunucu uygular.
+
 ## Yerelde çalıştırma
 ```
 godot --path mobile/godot -- --server=http://127.0.0.1:8787
