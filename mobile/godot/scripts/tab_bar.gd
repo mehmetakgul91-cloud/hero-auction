@@ -8,7 +8,7 @@ signal tab_pressed(id: String)
 
 const TABS := [
 	{"id": "heroes", "label": "Kahramanlar", "icon": "res://assets/ui/lobby/lobby-heroes.webp", "open": true},
-	{"id": "commander", "label": "Komutan", "icon": "res://assets/commanders/attack.webp", "open": false},
+	{"id": "commander", "label": "Komutan", "icon": "res://assets/commanders/attack.webp", "open": true},
 	{"id": "play", "label": "Oyna", "icon": "res://assets/ui/lobby/home-play-arena.webp", "open": true},
 	{"id": "store", "label": "Mağaza", "icon": "res://assets/ui/lobby/lobby-store.webp", "open": false},
 	{"id": "friends", "label": "Arkadaşlar", "icon": "res://assets/ui/lobby/lobby-friends.webp", "open": false},
