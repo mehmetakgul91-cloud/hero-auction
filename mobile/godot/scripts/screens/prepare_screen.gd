@@ -22,7 +22,7 @@ var start_button: Button
 func setup(main_node, _params: Dictionary) -> void:
 	main = main_node
 	add_theme_constant_override("separation", 12)
-	var title := Art.label("SAVAŞA HAZIRLIK", 26, Art.GOLD, true)
+	var title := Art.label("TAKIM HAZIRLIĞI", 26, Art.INK, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(title)
 	var hint := Art.label("Kahramana dokunarak ön ya da arka safa al. Öndekiler darbeleri karşılar.", 15, Art.MUTED)
@@ -112,7 +112,8 @@ func _build_rows() -> void:
 		row.custom_minimum_size = Vector2(0, 84)
 		row.flat = true
 		var front := str(lanes[i]) == "front"
-		var sb := Art.panel_style(Color("2a2240") if front else Art.PANEL, 16, Art.RED.darkened(0.2) if front else Color(1, 1, 1, 0.06))
+		var sb := Art.panel_style(Art.RED_SOFT if front else Art.BLUE_SOFT, 16, Color("d2a9b1") if front else Color("9fb7c9"))
+		sb.shadow_size = 0
 		for s in ["normal", "hover", "pressed", "focus"]:
 			row.add_theme_stylebox_override(s, sb)
 		var h := HBoxContainer.new()
@@ -136,7 +137,7 @@ func _build_rows() -> void:
 		m.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		text.add_child(m)
 		h.add_child(text)
-		var lane := Art.label("ÖN SAF" if front else "ARKA SAF", 15, Art.RED if front else Art.BLUE, true)
+		var lane := Art.label("ÖN SAF" if front else "ARKA SAF", 14, Art.RED if front else Art.BLUE, true)
 		lane.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		lane.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		h.add_child(lane)
@@ -184,7 +185,7 @@ func _build_commanders() -> void:
 func _paint_commanders() -> void:
 	for id in commander_cards:
 		var selected: bool = id == commander
-		var sb := Art.panel_style(Art.PANEL_LIGHT if selected else Art.PANEL, 14, Art.GOLD if selected else Color(1, 1, 1, 0.08))
+		var sb := Art.panel_style(Color("f3ead3") if selected else Art.SURFACE, 14, Art.GOLD_INK if selected else Art.BORDER)
 		sb.set_border_width_all(3 if selected else 1)
 		sb.content_margin_left = 4
 		sb.content_margin_right = 4

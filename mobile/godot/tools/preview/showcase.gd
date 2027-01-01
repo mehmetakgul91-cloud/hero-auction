@@ -3,6 +3,8 @@ extends Node3D
 ## godot --path mobile/godot res://tools/preview/showcase.tscn -- --out=/tmp/shots
 
 var out := "user://"
+var folder := "res://assets/heroes"
+var close := false
 var models: Array = []
 
 
@@ -10,6 +12,10 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out = arg.trim_prefix("--out=")
+		elif arg.begins_with("--dir="):
+			folder = arg.trim_prefix("--dir=")
+		elif arg == "--close":
+			close = true
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
@@ -39,7 +45,7 @@ func _ready() -> void:
 	fm.albedo_color = Color("3a3f52")
 	floor.material_override = fm
 	add_child(floor)
-	var dir := DirAccess.open("res://assets/heroes")
+	var dir := DirAccess.open(folder)
 	var files: Array = []
 	for f in dir.get_files():
 		if f.ends_with(".glb"):
@@ -47,7 +53,7 @@ func _ready() -> void:
 	files.sort()
 	var spacing := 1.1
 	for i in files.size():
-		var scene: PackedScene = load("res://assets/heroes/" + files[i])
+		var scene: PackedScene = load(folder + "/" + files[i])
 		var hero: Node3D = scene.instantiate()
 		hero.position = Vector3((i - (files.size() - 1) / 2.0) * spacing, 0, 0)
 		add_child(hero)
@@ -57,6 +63,10 @@ func _ready() -> void:
 	cam.rotation_degrees = Vector3(-12, 0, 0)
 	cam.fov = 60
 	add_child(cam)
+	if close:
+		await _closeups(cam)
+		get_tree().quit()
+		return
 	await _play_all("Idle", 0.5)
 	await _shot("heroes-idle")
 	await _play_all("Attack", 0.32)
@@ -96,3 +106,23 @@ func _shot(tag: String) -> void:
 		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out.path_join(tag + ".png"))
 	print("[shot] ", tag)
+
+
+func _closeups(cam: Camera3D) -> void:
+	var hero: Node3D = models[0]
+	hero.position = Vector3.ZERO
+	await _play_all("Idle", 0.3)
+	cam.fov = 35
+	cam.position = Vector3(0.0, 1.05, 4.2)
+	cam.look_at(Vector3(0, 0.95, 0))
+	await _shot("close-full")
+	cam.position = Vector3(0.0, 1.72, 0.85)
+	cam.look_at(Vector3(0, 1.68, 0))
+	await _shot("close-face")
+	cam.position = Vector3(2.6, 1.3, 2.6)
+	cam.look_at(Vector3(0, 1.0, 0))
+	await _shot("close-side")
+	await _play_all("Attack", 0.4)
+	cam.position = Vector3(0.0, 1.2, 4.6)
+	cam.look_at(Vector3(0, 1.0, 0))
+	await _shot("close-attack")

@@ -62,7 +62,7 @@ func setup(hero: Dictionary, team_side: int) -> void:
 	shield_bar.position = Vector2(0, SIZE + 13)
 	shield_bar.size = Vector2(SIZE, 4)
 	add_child(shield_bar)
-	name_label = Art.label(hero_name, 11, Art.TEXT)
+	name_label = Art.label(hero_name, 11, Color("fbf6ea"))
 	name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	name_label.clip_text = true
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

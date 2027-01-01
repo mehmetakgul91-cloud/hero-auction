@@ -1,0 +1,14 @@
+{
+ "_note": "MakeHuman (MPFB, CC0) based heroes. Colours and kit follow each hero's portrait.",
+ "heroes": [
+  {"id": "original:01", "name": "Obsidyen Muhafız", "outfit": "plate", "metal": 0.85, "attack": "swing",
+   "body": {"gender": 1.0, "muscle": 0.9, "weight": 0.65, "height": 0.65, "age": 0.55},
+   "race": {"asian": 0.05, "caucasian": 0.9, "african": 0.05},
+   "skin": "#d9a07c", "hair": "short", "beard": "full",
+   "colors": {"main": "#6a7282", "second": "#2a3448", "trim": "#d8ac48", "dark": "#23252d", "tabard": "#1f3a78", "cape": "#1d3370",
+              "hair": "#a8401f", "beard": "#a8401f", "eyes": "#4a6b8a", "boots": "#3a2a1e", "glow": "#ffcf6a"},
+   "head": [],
+   "props": ["cape"],
+   "weapons": [{"kind": "hammer", "hand": "R"}, {"kind": "shield", "hand": "L"}]}
+ ]
+}

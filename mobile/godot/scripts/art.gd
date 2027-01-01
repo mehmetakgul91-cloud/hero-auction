@@ -1,21 +1,34 @@
 extends Node
 ## Hero catalogue, downloaded portraits and the app's shared look.
 
-const BG := Color("0e1120")
-const PANEL := Color("1a2140")
-const PANEL_LIGHT := Color("253061")
-const GOLD := Color("f4c65a")
-const TEXT := Color("eef1ff")
-const MUTED := Color("a9b4d8")
-const BLUE := Color("4f8cff")
-const RED := Color("ff5d6c")
-const GREEN := Color("4fd18b")
+# Colours follow the website's accepted light theme (public/theme.css).
+const BG := Color("eeefeb")
+const SURFACE := Color("f8f7f3")
+const PANEL := Color("f8f7f3")
+const PANEL_LIGHT := Color("e4e8e4")
+const SOFT := Color("e9ede9")
+const BORDER := Color("c8cfd2")
+const INK := Color("203047")
+const TEXT := Color("203047")
+const MUTED := Color("586676")
+const GOLD := Color("d7b97d")
+const GOLD_LIGHT := Color("e4cd9e")
+const GOLD_INK := Color("80642e")
+const SLATE := Color("263548")
+const ON_SLATE := Color("e9eee9")
+const BLUE := Color("2f73c9")
+const RED := Color("d2455a")
+const GREEN := Color("34735d")
+const BLUE_SOFT := Color("dce8f1")
+const RED_SOFT := Color("f3e0e4")
+const DANGER_BG := Color("ead8d5")
+const DANGER_INK := Color("803c36")
 
 const RARITY_COLORS := {
-	"legendary": Color("f4a93a"),
+	"legendary": Color("d9912a"),
 	"epic": Color("b36bff"),
-	"rare": Color("4f9dff"),
-	"advanced": Color("53c98a"),
+	"rare": Color("2f73c9"),
+	"advanced": Color("3f9b6e"),
 	"common": Color("9aa4bf"),
 }
 const RARITY_NAMES := {
@@ -53,6 +66,27 @@ func load_heroes() -> void:
 	for hero in res.data.get("heroes", []):
 		heroes_by_id[hero.id] = hero
 		heroes_by_name[hero.name] = hero
+	_prefetch_portraits()
+
+
+## Downloads every portrait once in the background, a few at a time, so cards
+## appear instantly during the auction. Later launches read them from disk.
+func _prefetch_portraits() -> void:
+	var paths: Array = []
+	for id in heroes_by_id:
+		var p := str(heroes_by_id[id].get("portrait", ""))
+		if p != "" and p != "<null>":
+			paths.append(p)
+	var lanes := 4
+	for lane in lanes:
+		_prefetch_lane(paths, lane, lanes)
+
+
+func _prefetch_lane(paths: Array, start: int, step: int) -> void:
+	var i := start
+	while i < paths.size():
+		await texture(paths[i])
+		i += step
 
 
 func hero_named(hero_name: String) -> Dictionary:
@@ -143,7 +177,7 @@ class Waiter:
 
 # ---------- Shared widgets ----------
 
-func panel_style(color: Color = PANEL, radius: int = 18, border: Color = Color(1, 1, 1, 0.06)) -> StyleBoxFlat:
+func panel_style(color: Color = PANEL, radius: int = 18, border: Color = BORDER) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = color
 	sb.set_corner_radius_all(radius)
@@ -153,8 +187,9 @@ func panel_style(color: Color = PANEL, radius: int = 18, border: Color = Color(1
 	sb.content_margin_right = 14
 	sb.content_margin_top = 12
 	sb.content_margin_bottom = 12
-	sb.shadow_color = Color(0, 0, 0, 0.35)
-	sb.shadow_size = 6
+	sb.shadow_color = Color(0.125, 0.188, 0.278, 0.07)
+	sb.shadow_size = 8
+	sb.shadow_offset = Vector2(0, 3)
 	sb.anti_aliasing = true
 	return sb
 
@@ -178,34 +213,82 @@ func label(text: String, size: int = 18, color: Color = TEXT, bold: bool = false
 	return l
 
 
-func button(text: String, primary: bool = false, size: int = 20) -> Button:
+## kind: "primary" (gold, like the site), "outline", "danger", "blue" or "slate".
+func button(text: String, primary = false, size: int = 19) -> Button:
+	var kind: String = primary if primary is String else ("primary" if primary else "outline")
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(0, 56)
+	b.custom_minimum_size = Vector2(0, 54)
 	b.add_theme_font_size_override("font_size", size)
 	b.add_theme_font_override("font", bold_font())
-	var base := GOLD if primary else PANEL_LIGHT
-	var fg := Color("1b1405") if primary else TEXT
+	var look: Array = {
+		"primary": [GOLD, Color("b89b61"), INK],
+		"outline": [PANEL_LIGHT, Color("aebbc2"), INK],
+		"danger": [DANGER_BG, Color("b17873"), DANGER_INK],
+		"blue": [BLUE_SOFT, Color("9fb7c9"), INK],
+		"slate": [SLATE, Color("3d4f66"), ON_SLATE],
+	}[kind]
+	var base: Color = look[0]
+	var fg: Color = look[2]
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var sb := panel_style(base, 16, Color(1, 1, 1, 0.12))
-		match state:
-			"hover":
-				sb.bg_color = base.lightened(0.08)
-			"pressed":
-				sb.bg_color = base.darkened(0.15)
-			"disabled":
-				sb.bg_color = base.darkened(0.45)
-			"focus":
-				sb.draw_center = false
-				sb.border_color = Color(1, 1, 1, 0.5)
-				sb.set_border_width_all(2)
+		var sb: StyleBox
+		if kind == "primary" and state in ["normal", "hover", "focus"]:
+			sb = _gold_box(state == "hover")
+		else:
+			var flat := panel_style(base, 14, look[1])
+			flat.shadow_size = 0
+			if state == "pressed":
+				flat.bg_color = base.darkened(0.08)
+			elif state == "disabled":
+				flat.bg_color = Color("d8ded8")
+				flat.border_color = Color("acb7b8")
+			sb = flat
 		b.add_theme_stylebox_override(state, sb)
-	b.add_theme_color_override("font_color", fg)
-	b.add_theme_color_override("font_hover_color", fg)
-	b.add_theme_color_override("font_pressed_color", fg)
-	b.add_theme_color_override("font_focus_color", fg)
-	b.add_theme_color_override("font_disabled_color", fg.darkened(0.35) if primary else MUTED.darkened(0.3))
+	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(key, fg)
+	b.add_theme_color_override("font_disabled_color", Color("536171"))
 	return b
+
+
+func _gold_box(hover: bool) -> StyleBox:
+	var wrap := StyleBoxFlat.new()
+	# Rounded gold pill in the site's gradient mid tone, with a darker edge.
+	wrap.bg_color = GOLD_LIGHT.lerp(GOLD, 0.5) if not hover else Color("d6b77c")
+	wrap.set_corner_radius_all(14)
+	wrap.border_color = Color("b89b61")
+	wrap.set_border_width_all(1)
+	wrap.border_width_top = 2
+	wrap.shadow_color = Color(0.545, 0.443, 0.2, 0.18)
+	wrap.shadow_size = 6
+	wrap.shadow_offset = Vector2(0, 3)
+	wrap.content_margin_left = 14
+	wrap.content_margin_right = 14
+	wrap.anti_aliasing = true
+	return wrap
+
+
+func badge(text: String, bg: Color = SLATE, fg: Color = ON_SLATE, size: int = 13) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 3
+	sb.content_margin_bottom = 3
+	p.add_theme_stylebox_override("panel", sb)
+	var l := label(text, size, fg, true)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.add_child(l)
+	return p
+
+
+func soft_box(color: Color, border: Color) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := panel_style(color, 12, border)
+	sb.shadow_size = 0
+	p.add_theme_stylebox_override("panel", sb)
+	return p
 
 
 var _bold: Font
@@ -230,9 +313,14 @@ func _build_theme() -> Theme:
 	t.default_font = f
 	t.default_font_size = 18
 	t.set_color("font_color", "Label", TEXT)
-	var line := panel_style(Color("10152a"), 14, Color(1, 1, 1, 0.18))
+	var line := panel_style(Color("f0f2ed"), 14, Color("aebbc2"))
+	line.shadow_size = 0
 	t.set_stylebox("normal", "LineEdit", line)
-	t.set_stylebox("focus", "LineEdit", panel_style(Color("10152a"), 14, GOLD))
+	var focus := panel_style(Color("f0f2ed"), 14, Color("28627f"))
+	focus.set_border_width_all(2)
+	focus.shadow_size = 0
+	t.set_stylebox("focus", "LineEdit", focus)
+	t.set_color("font_placeholder_color", "LineEdit", Color("647080"))
 	t.set_color("font_color", "LineEdit", TEXT)
 	t.set_font_size("font_size", "LineEdit", 20)
 	return t
@@ -243,7 +331,7 @@ func hp_bar(color: Color) -> ProgressBar:
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(0, 8)
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0, 0, 0, 0.55)
+	bg.bg_color = Color(0.125, 0.188, 0.278, 0.25)
 	bg.set_corner_radius_all(4)
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = color
@@ -261,9 +349,9 @@ func rarity_color(rarity: String) -> Color:
 func portrait(hero_name: String, size: float, rarity: String = "") -> Control:
 	var frame := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("0a0d18")
+	sb.bg_color = SOFT
 	sb.set_corner_radius_all(int(size * 0.16))
-	sb.border_color = rarity_color(rarity) if rarity != "" else Color(1, 1, 1, 0.15)
+	sb.border_color = rarity_color(rarity) if rarity != "" else BORDER
 	sb.set_border_width_all(2 if size < 90 else 3)
 	sb.anti_aliasing = true
 	frame.add_theme_stylebox_override("panel", sb)

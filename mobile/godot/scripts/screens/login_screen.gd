@@ -1,5 +1,6 @@
 extends VBoxContainer
-## First screen: pick a player name and play as a guest.
+## First screen, laid out like the website's landing: hero artwork banner with
+## the title, then the dark "OYUNA KATIL" card with the gold guest button.
 
 var main
 var name_edit: LineEdit
@@ -8,55 +9,124 @@ var play_button: Button
 
 func setup(main_node, _params: Dictionary) -> void:
 	main = main_node
-	add_theme_constant_override("separation", 18)
+	add_theme_constant_override("separation", 0)
+
+	var frame := PanelContainer.new()
+	var fsb := StyleBoxFlat.new()
+	fsb.bg_color = Color("0f1a2b")
+	fsb.set_corner_radius_all(22)
+	fsb.border_color = Color("2c3a52")
+	fsb.set_border_width_all(1)
+	fsb.anti_aliasing = true
+	frame.add_theme_stylebox_override("panel", fsb)
+	frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(frame)
+
+	var stack := Control.new()
+	stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	frame.add_child(stack)
+	var art := TextureRect.new()
+	art.texture = load("res://assets/ui/landing.jpg")
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	art.custom_minimum_size = Vector2(0, 470)
+	stack.add_child(art)
+	var fade := TextureRect.new()
+	fade.texture = _fade_texture()
+	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fade.stretch_mode = TextureRect.STRETCH_SCALE
+	stack.add_child(fade)
+
+	var col := VBoxContainer.new()
+	col.set_anchors_preset(Control.PRESET_FULL_RECT)
+	col.offset_left = 16
+	col.offset_right = -16
+	col.offset_top = 18
+	col.offset_bottom = -16
+	col.add_theme_constant_override("separation", 8)
+	stack.add_child(col)
+
+	var kicker := Art.label("●  KAHRAMAN AÇIK ARTIRMASI · STRATEJİ ARENASI", 12, Color("f1d39c"), true)
+	kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(kicker)
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 30)
-	add_child(spacer)
-	var title := Art.label("HERO AUCTION", 40, Art.GOLD, true)
+	col.add_child(spacer)
+	var title := Art.label("Hero Auction", 46, Color("fbf6ea"), true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(title)
-	var sub := Art.label("Kahramanları açık artırmada kazan, takımını kur, arenada savaş.", 17, Art.MUTED)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(sub)
+	title.add_theme_constant_override("outline_size", 10)
+	title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.45))
+	col.add_child(title)
+	for line in ["Kahramanlarını seç.", "Arenada savaş."]:
+		var sub := Art.label(line, 26, Color("f1d39c"), true)
+		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sub.add_theme_constant_override("outline_size", 8)
+		sub.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5))
+		col.add_child(sub)
+	var grow := Control.new()
+	grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(grow)
 
-	var art := HBoxContainer.new()
-	art.alignment = BoxContainer.ALIGNMENT_CENTER
-	art.add_theme_constant_override("separation", -26)
-	art.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	for i in Art.COMMANDERS.size():
-		var rect := TextureRect.new()
-		rect.texture = Art.commander_texture(Art.COMMANDERS[i].id)
-		rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		rect.custom_minimum_size = Vector2(150, 300)
-		rect.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		art.add_child(rect)
-	add_child(art)
-
-	var card := Art.panel()
+	var card := PanelContainer.new()
+	var csb := Art.panel_style(Color("162238"), 18, Color("d7b97d"))
+	csb.content_margin_left = 18
+	csb.content_margin_right = 18
+	csb.content_margin_top = 18
+	csb.content_margin_bottom = 18
+	csb.shadow_color = Color(0, 0, 0, 0.35)
+	card.add_theme_stylebox_override("panel", csb)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
 	card.add_child(box)
-	box.add_child(Art.label("Oyuncu adın", 17, Art.MUTED))
+	var head := Art.label("OYUNA KATIL", 28, Color("fbf6ea"), true)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(head)
+	var lead := Art.label("Bir oyuncu adı belirle ve arenaya katıl.", 15, Color("c9d3e2"))
+	lead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(lead)
+	box.add_child(Art.label("OYUNCU ADIN", 13, Color("e9eee9"), true))
 	name_edit = LineEdit.new()
-	name_edit.placeholder_text = "Örn. Kartal"
+	name_edit.placeholder_text = "Oyuncu adını yaz"
 	name_edit.max_length = 20
 	name_edit.custom_minimum_size = Vector2(0, 54)
-	name_edit.text = Session.user_name
+	name_edit.text = Session.user_name if Session.user_name != "" else "Oyuncu"
+	var esb := Art.panel_style(Color("0f1a2b"), 14, Color("4a5a75"))
+	esb.shadow_size = 0
+	name_edit.add_theme_stylebox_override("normal", esb)
+	var efocus: StyleBoxFlat = esb.duplicate()
+	efocus.border_color = Color("d7b97d")
+	name_edit.add_theme_stylebox_override("focus", efocus)
+	name_edit.add_theme_color_override("font_color", Color("fbf6ea"))
 	box.add_child(name_edit)
-	play_button = Art.button("Misafir olarak oyna", true)
+	play_button = Art.button("MİSAFİR OLARAK OYNA  →", true, 19)
 	play_button.pressed.connect(_on_play)
 	box.add_child(play_button)
-	var note := Art.label("Misafir hesabı bu cihazda saklanır.", 14, Art.MUTED)
+	var note := Art.label("Bilgisayar maçına giriş ücretsiz; galibiyette sabit ödül kazanırsın.", 13, Color("aab6c8"))
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(note)
-	add_child(card)
+	col.add_child(card)
 
 	main.snapshot("01-login")
 	if main.autoplay:
 		name_edit.text = "Deneme"
 		await get_tree().create_timer(0.5).timeout
 		_on_play()
+
+
+func _fade_texture() -> Texture2D:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.3, 0.55, 0.8])
+	g.colors = PackedColorArray([Color(0.06, 0.1, 0.17, 0.2), Color(0.06, 0.1, 0.17, 0.1), Color(0.06, 0.1, 0.17, 0.85), Color(0.06, 0.1, 0.17, 1)])
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill_from = Vector2(0, 0)
+	tex.fill_to = Vector2(0, 1)
+	tex.width = 4
+	tex.height = 256
+	return tex
 
 
 func _on_play() -> void:
@@ -73,4 +143,4 @@ func _on_play() -> void:
 	else:
 		main.toast(res.error)
 		play_button.disabled = false
-		play_button.text = "Misafir olarak oyna"
+		play_button.text = "MİSAFİR OLARAK OYNA  →"

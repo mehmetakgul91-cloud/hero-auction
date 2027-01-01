@@ -12,6 +12,7 @@ const SCREENS := {
 var content: MarginContainer
 var current: Control
 var toast_label: Label
+var toast_box: PanelContainer
 var autoplay := false
 var shot_dir := ""
 
@@ -32,12 +33,16 @@ func _ready() -> void:
 	content = MarginContainer.new()
 	content.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(content)
-	toast_label = Art.label("", 17, Art.TEXT)
+	toast_box = PanelContainer.new()
+	var tsb := Art.panel_style(Color("e9dfc4"), 14, Color("c9b78d"))
+	toast_box.add_theme_stylebox_override("panel", tsb)
+	toast_label = Art.label("", 17, Art.INK, true)
+	toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	toast_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	toast_label.position.y -= 120
-	toast_label.modulate.a = 0
-	add_child(toast_label)
+	toast_box.add_child(toast_label)
+	toast_box.modulate.a = 0
+	toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(toast_box)
 	get_viewport().size_changed.connect(_apply_safe_area)
 	_apply_safe_area()
 	Session.load_info()
@@ -64,12 +69,14 @@ func go(screen: String, params: Dictionary = {}) -> void:
 func toast(text: String) -> void:
 	print("[toast] ", text)
 	toast_label.text = text
-	toast_label.size = Vector2(get_viewport_rect().size.x - 40, 0)
-	toast_label.position = Vector2(20, get_viewport_rect().size.y - 150)
+	var w := get_viewport_rect().size.x
+	toast_box.custom_minimum_size = Vector2(w - 60, 0)
+	toast_box.size = Vector2(w - 60, 0)
+	toast_box.position = Vector2(30, get_viewport_rect().size.y - 170)
 	var tw := create_tween()
-	tw.tween_property(toast_label, "modulate:a", 1.0, 0.15)
-	tw.tween_interval(2.4)
-	tw.tween_property(toast_label, "modulate:a", 0.0, 0.4)
+	tw.tween_property(toast_box, "modulate:a", 1.0, 0.15)
+	tw.tween_interval(2.6)
+	tw.tween_property(toast_box, "modulate:a", 0.0, 0.4)
 
 
 ## Saves a screenshot for automated visual checks (desktop test runs only).
@@ -103,8 +110,8 @@ func _apply_safe_area() -> void:
 
 func _background_texture() -> Texture2D:
 	var g := Gradient.new()
-	g.set_color(0, Color("1c2450"))
-	g.set_color(1, Color("0b0d18"))
+	g.set_color(0, Color("e3e8e7"))
+	g.set_color(1, Color("eeefeb"))
 	var tex := GradientTexture2D.new()
 	tex.gradient = g
 	tex.fill = GradientTexture2D.FILL_RADIAL

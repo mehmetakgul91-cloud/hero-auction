@@ -23,7 +23,7 @@ var casting := false
 var commander_id := ""
 var shot_taken := false
 
-var stage: Control
+var stage: Panel
 var round_label: Label
 var hp_labels: Array[Label] = []
 var hp_bars: Array[ProgressBar] = []
@@ -58,27 +58,29 @@ func setup(main_node, _params: Dictionary) -> void:
 		hp_labels.append(hp)
 		score.add_child(box)
 		if side == 0:
-			round_label = Art.label("TUR 1", 18, Art.GOLD, true)
+			round_label = Art.label("TUR 1", 18, Art.INK, true)
 			round_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			round_label.custom_minimum_size = Vector2(80, 0)
 			score.add_child(round_label)
 	add_child(score)
 
-	stage = Control.new()
+	stage = Panel.new()
+	var stage_sb := Art.panel_style(Color("1b2433"), 18, Art.BORDER)
+	stage.add_theme_stylebox_override("panel", stage_sb)
 	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stage.clip_contents = true
 	background = TextureRect.new()
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	background.modulate = Color(0.55, 0.58, 0.7)
+	background.modulate = Color(0.85, 0.85, 0.88)
 	stage.add_child(background)
 	var lane_line := ColorRect.new()
 	lane_line.color = Color(1, 1, 1, 0.08)
 	lane_line.set_anchors_preset(Control.PRESET_HCENTER_WIDE)
 	lane_line.custom_minimum_size = Vector2(0, 2)
 	stage.add_child(lane_line)
-	banner = Art.label("", 30, Art.GOLD, true)
+	banner = Art.label("", 30, Color("fbf6ea"), true)
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner.set_anchors_preset(Control.PRESET_CENTER)
 	banner.modulate.a = 0
@@ -101,13 +103,13 @@ func setup(main_node, _params: Dictionary) -> void:
 	meters.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	meters.alignment = BoxContainer.ALIGNMENT_CENTER
 	meters.add_child(Art.label("Beceri enerjisi", 12, Art.MUTED))
-	energy_bar = Art.hp_bar(Art.GOLD)
+	energy_bar = Art.hp_bar(Color("c99a3e"))
 	meters.add_child(energy_bar)
 	meters.add_child(Art.label("Nihai", 12, Art.MUTED))
 	ultimate_bar = Art.hp_bar(Color("b36bff"))
 	meters.add_child(ultimate_bar)
 	row.add_child(meters)
-	normal_button = Art.button("Beceri", true, 17)
+	normal_button = Art.button("Normal", true, 17)
 	normal_button.custom_minimum_size = Vector2(92, 56)
 	normal_button.disabled = true
 	normal_button.pressed.connect(_cast.bind("normal"))
@@ -302,7 +304,7 @@ func _play_event(e: Dictionary) -> float:
 	var action := str(e.get("action", ""))
 	if action == "round-start":
 		round_label.text = "TUR %d" % int(e.get("round", 1))
-		_show_banner("TUR %d" % int(e.get("round", 1)), Art.TEXT)
+		_show_banner("TUR %d" % int(e.get("round", 1)), Color("fbf6ea"))
 		if int(e.get("round", 1)) == 2 and not shot_taken:
 			shot_taken = true
 			main.snapshot("05-arena")
@@ -408,13 +410,13 @@ func _show_result(won: bool, draw: bool, rewards: Dictionary) -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	result_layer.add_child(center)
-	var card := Art.panel(Color("18203f"))
+	var card := Art.panel()
 	card.custom_minimum_size = Vector2(420, 0)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
 	card.add_child(v)
 	var title := "BERABERE" if draw else ("ZAFER!" if won else "YENİLGİ")
-	var t := Art.label(title, 40, Art.GOLD if won else (Art.MUTED if draw else Art.RED), true)
+	var t := Art.label(title, 40, Art.GOLD_INK if won else (Art.MUTED if draw else Art.RED), true)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
 	var gold := int(rewards.get("gold", 0))
