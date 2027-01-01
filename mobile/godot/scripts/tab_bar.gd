@@ -2,7 +2,7 @@ extends PanelContainer
 ## Bottom tab bar on the main screens. The five tabs are the website's main
 ## menu tiles, and each icon is a round crop of that tile's artwork. Oyna sits
 ## in the middle, larger and raised. Tabs whose screen is not written yet are
-## dimmed with a "Yakında" badge.
+## dimmed with a "Yakında" badge (none at the moment).
 
 signal tab_pressed(id: String)
 
@@ -10,8 +10,8 @@ const TABS := [
 	{"id": "heroes", "label": "Kahramanlar", "icon": "res://assets/ui/lobby/lobby-heroes.webp", "open": true},
 	{"id": "commander", "label": "Komutan", "icon": "res://assets/commanders/attack.webp", "open": true},
 	{"id": "play", "label": "Oyna", "icon": "res://assets/ui/lobby/home-play-arena.webp", "open": true},
-	{"id": "store", "label": "Mağaza", "icon": "res://assets/ui/lobby/lobby-store.webp", "open": false},
-	{"id": "friends", "label": "Arkadaşlar", "icon": "res://assets/ui/lobby/lobby-friends.webp", "open": false},
+	{"id": "store", "label": "Mağaza", "icon": "res://assets/ui/lobby/lobby-store.webp", "open": true},
+	{"id": "friends", "label": "Arkadaşlar", "icon": "res://assets/ui/lobby/lobby-friends.webp", "open": true},
 ]
 const HEIGHT := 76
 const ICON := 40.0
