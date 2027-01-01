@@ -521,12 +521,13 @@ func _unhandled_input(event: InputEvent) -> void:
 ## A sideways swipe on a tab screen moves to the next open tab.
 func _input(event: InputEvent) -> void:
 	var touch := event as InputEventScreenTouch
-	if touch == null:
+	# Only the first finger counts, so a second finger can't move the start.
+	if touch == null or touch.index != 0:
 		return
 	if touch.pressed:
 		swipe_start = touch.position if current_name in TAB_SCREENS and not dialog_open else Vector2(-1, -1)
 		return
-	if swipe_start.x < 0:
+	if swipe_start.x < 0 or current_name not in TAB_SCREENS:
 		return
 	var moved: Vector2 = touch.position - swipe_start
 	swipe_start = Vector2(-1, -1)
