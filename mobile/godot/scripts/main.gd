@@ -18,6 +18,8 @@ const SCREENS := {
 	"play": preload("res://scripts/screens/home_screen.gd"),
 	"heroes": preload("res://scripts/screens/heroes_screen.gd"),
 	"commander": preload("res://scripts/screens/commander_screen.gd"),
+	"store": preload("res://scripts/screens/store_screen.gd"),
+	"friends": preload("res://scripts/screens/friends_screen.gd"),
 	"auction": preload("res://scripts/screens/auction_screen.gd"),
 	"prepare": preload("res://scripts/screens/prepare_screen.gd"),
 	"arena": preload("res://scripts/screens/arena_screen.gd"),
@@ -30,7 +32,7 @@ const MatchStart := preload("res://scripts/match_start.gd")
 const PlayScreen := preload("res://scripts/screens/play_screen.gd")
 const HomeBackdrop := preload("res://scripts/home_backdrop.gd")
 ## Tabs that have a screen. They are kept alive after you leave them.
-const TAB_SCREENS := ["heroes", "commander", "play"]
+const TAB_SCREENS := ["heroes", "commander", "play", "store", "friends"]
 ## The tab the app opens on and returns to.
 const HOME_TAB := "play"
 ## Match screens and the phase name shown on the curtain.
