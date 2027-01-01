@@ -34,6 +34,12 @@ Oyun kuralları ve savaş sunucuda çalışır; uygulama aynı `/api/*` uçları
 - Üstte takımda çalışan bağlar bonuslarıyla listelenir ("Kor 2 · Takım saldırısı +%8"). Seçili komutan kendi bağını ×1,25 güçlendirir; o bağ kalın çerçeveyle ve komutanlı değeriyle görünür ("… +%10 (komutanla)").
 - Her kahraman kartında bağının adı yazar. Takımda çalışan bir bağı güçlendiren komutanın kartında "+Kor bağı" gibi bir not çıkar.
 
+## Seri
+- Oyna'da bilgisayar maçı ve özel oda için 1, 3, 5 ya da 7 turluk seri seçilir; varsayılan 3, web ile aynı. Çevrimiçi düello her zaman 3 tur, böylece web oyuncularıyla eşleşir. Bilgisayar kartındaki ödül satırı seçilen seriye göre hesaplanır.
+- Seri bitmediyse savaştan sonra "Tur arası" ekranı açılır: seri skoru, sayaç, az önceki savaşın sonucu. Değiştir ile adaylardan biri takıma alınır (her satırda bağlara etkisi yazar), Güçlendir ile bir kahramana yıldız verilir (Can, Saldırı, Savunma önce → sonra). Süre biterse sunucu en güçlü uygun kahramana yıldız verir.
+- İki seçim de gelince sonraki savaşın hazırlığına "2. savaş" perdesiyle geçilir. Seri bitince sonuç ekranı seriyi, skoru, takımın son halini ve seri ödülünü gösterir.
+- Kurallar public/series-rules.js ve public/series-choice.js ile aynıdır (scripts/series_rules.gd, scripts/team_bonds.gd); teklifleri, süreyi ve sonucu sunucu belirler.
+
 ## Yerelde çalıştırma
 ```
 godot --path mobile/godot -- --server=http://127.0.0.1:8787

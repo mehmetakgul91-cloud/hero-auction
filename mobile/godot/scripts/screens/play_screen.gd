@@ -1,8 +1,10 @@
 extends VBoxContainer
-## "Oyna" panel like the website: bot match with difficulty and reward, online
-## duel and private room. Series longer than one battle come in a later version.
+## "Oyna" panel like the website: bot match with difficulty, series length and
+## reward, online duel (always three battles) and private room with its own
+## series length.
 
 const MatchStart := preload("res://scripts/match_start.gd")
+const SeriesRules := preload("res://scripts/series_rules.gd")
 const DIFFICULTIES := [
 	{"id": "easy", "name": "Kolay", "level": 15},
 	{"id": "medium", "name": "Orta", "level": 25},
@@ -16,6 +18,10 @@ var reward_label: Label
 var busy := false
 var requesting := false
 var code_edit: LineEdit
+var bot_length := SeriesRules.DEFAULT_LENGTH
+var room_length := SeriesRules.DEFAULT_LENGTH
+var bot_length_buttons: Dictionary = {}
+var room_length_buttons: Dictionary = {}
 var all_buttons: Array[Button] = []
 
 
@@ -44,18 +50,21 @@ func setup(main_node, _params: Dictionary) -> void:
 		difficulty_buttons[d.id] = b
 		all_buttons.append(b)
 	bot.add_child(row)
+	bot.add_child(_length_row(bot_length_buttons, _select_bot_length))
 	reward_label = Art.label("", 14, Art.MUTED)
 	reward_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	reward_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	bot.add_child(reward_label)
 	var go := Art.button("HEMEN OYNA  →", true, 19)
 	go.pressed.connect(func(): _start_bot(selected))
 	bot.add_child(go)
 	all_buttons.append(go)
+	_select_bot_length(bot_length)
 	_select("easy")
 
 	# Çevrimiçi düello
 	var duel := _mode_card(col, "res://assets/ui/lobby/play-duel.webp", "ÇEVRİMİÇİ", "Çevrimiçi düello")
-	duel.add_child(Art.label("Giriş kişi başı 50 altın · tek savaş", 14, Art.MUTED))
+	duel.add_child(Art.label("Giriş kişi başı 50 altın · %d turluk seri" % SeriesRules.DUEL_LENGTH, 14, Art.MUTED))
 	var find := Art.button("RAKİP BUL  →", "blue", 18)
 	find.pressed.connect(_find_match)
 	duel.add_child(find)
@@ -64,6 +73,8 @@ func setup(main_node, _params: Dictionary) -> void:
 	# Özel oda
 	var room := _mode_card(col, "res://assets/ui/lobby/play-room.webp", "ARKADAŞINLA", "Özel oda")
 	room.add_child(Art.label("Oda oluştur, kodu arkadaşına ver ya da onun odasına katıl.", 14, Art.MUTED))
+	room.add_child(_length_row(room_length_buttons, _select_room_length))
+	_select_room_length(room_length)
 	var create := Art.button("ODA OLUŞTUR", false, 17)
 	create.pressed.connect(_create_room)
 	room.add_child(create)
@@ -120,20 +131,65 @@ func _mode_card(parent: Control, art_path: String, kicker: String, title: String
 	return v
 
 
-func _select(id: String) -> void:
-	selected = id
-	for key in difficulty_buttons:
-		var b: Button = difficulty_buttons[key]
-		var on: bool = key == id
+## "1 tur · 3 tur · 5 tur · 7 tur", as the website's series choice.
+func _length_row(buttons: Dictionary, on_pick: Callable) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	for n in SeriesRules.LENGTHS:
+		var b := Art.button("%d tur" % n, false, 14)
+		b.custom_minimum_size = Vector2(0, 42)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(on_pick.bind(n))
+		row.add_child(b)
+		buttons[n] = b
+		all_buttons.append(b)
+	return row
+
+
+func _mark(buttons: Dictionary, chosen) -> void:
+	for key in buttons:
+		var b: Button = buttons[key]
+		var on: bool = key == chosen
 		var sb := Art.panel_style(Color("d9e4df") if on else Art.PANEL_LIGHT, 14, Color("508675") if on else Color("aebbc2"))
 		sb.shadow_size = 0
 		if on:
 			sb.set_border_width_all(2)
 		for state in ["normal", "hover", "pressed", "focus"]:
 			b.add_theme_stylebox_override(state, sb)
+
+
+func _select(id: String) -> void:
+	selected = id
+	_mark(difficulty_buttons, id)
+	_show_reward()
+
+
+func _select_bot_length(n: int) -> void:
+	bot_length = n
+	_mark(bot_length_buttons, n)
+	if reward_label != null:
+		_show_reward()
+
+
+func _select_room_length(n: int) -> void:
+	room_length = n
+	_mark(room_length_buttons, n)
+
+
+## The winner's gold for the chosen difficulty and series, as the website
+## adds it up: the one-battle reward plus the series bonus.
+func _show_reward() -> void:
 	var economy: Dictionary = Session.bot_economy.get("difficulties", {})
-	var gold := int(economy.get(id, {}).get("gold", 0))
-	reward_label.text = "Galibiyet ödülü: %d altın · Giriş ücretsiz · Lig puanı değişmez" % gold if gold > 0 else "Giriş ücretsiz · Lig puanı değişmez"
+	var gold := int(economy.get(selected, {}).get("gold", 0))
+	if gold <= 0:
+		reward_label.text = "Giriş ücretsiz · Lig puanı değişmez"
+		return
+	if bot_length > 1 and SeriesRules.GOLD_FACTOR.has(selected):
+		gold += SeriesRules.bonus_gold(bot_length, selected)
+	var dust := int(economy.get(selected, {}).get("magicDust", 0))
+	var prize := "%d altın" % gold + (" + %d büyü tozu" % dust if dust > 0 else "")
+	var what := "Seri galibiyeti" if bot_length > 1 else "Galibiyet ödülü"
+	reward_label.text = "%s: %s%s · Giriş ücretsiz · Lig puanı değişmez" % [what, prize, SeriesRules.chance_text(bot_length)]
 
 
 func _set_busy(value: bool) -> void:
@@ -143,7 +199,7 @@ func _set_busy(value: bool) -> void:
 
 
 func _start_bot(difficulty: String) -> void:
-	await _start(func(): return await MatchStart.bot(difficulty))
+	await _start(func(): return await MatchStart.bot(difficulty, bot_length))
 
 
 func _find_match() -> void:
@@ -151,7 +207,7 @@ func _find_match() -> void:
 
 
 func _create_room() -> void:
-	await _start(func(): return await MatchStart.create_room())
+	await _start(func(): return await MatchStart.create_room(room_length))
 
 
 func _join_room() -> void:

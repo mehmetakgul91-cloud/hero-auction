@@ -4,25 +4,26 @@ extends RefCounted
 ## the same way. Each call returns {"ok", "screen", "error"}; on success the
 ## room is stored in Session and "screen" is where the match continues.
 
+const SeriesRules := preload("res://scripts/series_rules.gd")
 const DIFFICULTY_NAMES := {"easy": "Kolay", "medium": "Orta", "hard": "Zor"}
 
 
-static func bot(difficulty: String) -> Dictionary:
+static func bot(difficulty: String, length: int = 3) -> Dictionary:
 	if Session.bot_economy.is_empty():
 		await Session.load_info()
 	var res: Dictionary = await Api.post("/api/bot", {
 		"authToken": Session.auth_token, "requestId": Api.uuid(), "difficulty": difficulty,
-		"botTermsVersion": str(Session.bot_economy.get("version", "")), "seriesLength": 1, "name": Session.user_name})
-	return await _enter(res, {"kind": "bot", "difficulty": difficulty})
+		"botTermsVersion": str(Session.bot_economy.get("version", "")), "seriesLength": SeriesRules.normalize(length), "name": Session.user_name})
+	return await _enter(res, {"kind": "bot", "difficulty": difficulty, "length": SeriesRules.normalize(length)})
 
 
 static func duel() -> Dictionary:
-	var res: Dictionary = await Api.post("/api/match", {"authToken": Session.auth_token, "name": Session.user_name, "seriesLength": 1})
+	var res: Dictionary = await Api.post("/api/match", {"authToken": Session.auth_token, "name": Session.user_name, "seriesLength": SeriesRules.DUEL_LENGTH})
 	return await _enter(res, {"kind": "duel"})
 
 
-static func create_room() -> Dictionary:
-	var res: Dictionary = await Api.post("/api/create", {"authToken": Session.auth_token, "name": Session.user_name, "seriesLength": 1})
+static func create_room(length: int = 3) -> Dictionary:
+	var res: Dictionary = await Api.post("/api/create", {"authToken": Session.auth_token, "name": Session.user_name, "seriesLength": SeriesRules.normalize(length)})
 	return await _enter(res, {"kind": "room"})
 
 
@@ -36,7 +37,7 @@ static func join_room(code: String) -> Dictionary:
 static func again(mode: Dictionary) -> Dictionary:
 	match str(mode.get("kind", "")):
 		"bot":
-			return await bot(str(mode.get("difficulty", "easy")))
+			return await bot(str(mode.get("difficulty", "easy")), SeriesRules.normalize(mode.get("length"), 1))
 		"duel":
 			return await duel()
 	return {"ok": false, "screen": "", "error": "Bu maç tekrar başlatılamıyor."}
@@ -50,21 +51,24 @@ static func can_repeat(mode: Dictionary) -> bool:
 static func mode_of(room: Dictionary) -> Dictionary:
 	match str(room.get("mode", "")):
 		"bot":
-			return {"kind": "bot", "difficulty": str(room.get("difficulty", "medium"))}
+			return {"kind": "bot", "difficulty": str(room.get("difficulty", "medium")),
+				"length": SeriesRules.normalize(room.get("seriesLength"), 1)}
 		"friend":
 			return {"kind": "room"}
 	return {"kind": "duel"}
 
 
-## One line for the VS screen, e.g. "Bilgisayar · Kolay".
+## One line for the VS screen, e.g. "Bilgisayar · Kolay · 3 tur".
 static func mode_label(room: Dictionary) -> String:
+	var text := "Çevrimiçi düello"
 	match str(room.get("mode", "")):
 		"bot":
 			var d := str(room.get("difficulty", ""))
-			return "Bilgisayar · %s" % DIFFICULTY_NAMES.get(d, d)
+			text = "Bilgisayar · %s" % DIFFICULTY_NAMES.get(d, d)
 		"friend":
-			return "Özel oda · %s" % str(room.get("code", ""))
-	return "Çevrimiçi düello"
+			text = "Özel oda · %s" % str(room.get("code", ""))
+	var length := SeriesRules.normalize(room.get("seriesLength"), 1)
+	return text + (" · %d tur" % length if length > 1 else "")
 
 
 static func _enter(res: Dictionary, mode: Dictionary) -> Dictionary:
