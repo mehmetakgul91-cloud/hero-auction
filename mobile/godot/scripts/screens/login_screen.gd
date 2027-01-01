@@ -139,7 +139,7 @@ func _on_play() -> void:
 	if not is_instance_valid(self):
 		return
 	if res.ok:
-		main.go("home")
+		main.go("play")
 	else:
 		main.toast(res.error)
 		play_button.disabled = false

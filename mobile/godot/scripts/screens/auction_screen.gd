@@ -192,7 +192,7 @@ func _poll() -> void:
 	elif res.status == 401 or res.status == 403 or res.status == 404:
 		leaving = true
 		main.toast(res.error)
-		main.go("home")
+		main.go("play")
 
 
 func _apply(next: Dictionary) -> void:

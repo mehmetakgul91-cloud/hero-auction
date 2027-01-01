@@ -2,20 +2,19 @@ extends Control
 ## Root of the app: background, safe-area margins and screen switching.
 ##
 ## Navigation rules (see the UI template in the project docs):
-## - Menu screens have a depth. Going deeper slides the new screen in from
-##   the right, going back slides it out to the right, same depth fades.
-## - Menu screens in KEEP_ALIVE are built once and kept when you leave them,
-##   so their scroll position and selections stay.
-## - Match screens (auction, prepare, arena) are entered through a dark
-##   curtain that names the next phase. They are never kept.
-## - The back button (Android back, Esc on desktop, a swipe from the left
-##   edge) closes a dialog first, then asks the screen, then goes back one
-##   step. In a match it asks before leaving the room; on the first screen it
-##   asks before closing the app.
+## - The main screens are tabs in a bottom bar, with Oyna in the middle and
+##   a top bar for the player, currencies and the menu. Switching tabs slides
+##   the screens sideways in bar order; a sideways swipe does the same.
+## - Tab screens are built once and kept, so their scroll position and
+##   selections stay.
+## - Match screens (auction, prepare, arena) hide both bars and are entered
+##   through a dark curtain that names the next phase. They are never kept.
+## - The back button (Android back, Esc on desktop) closes a dialog first,
+##   then asks the screen, then returns to Oyna. In a match it asks before
+##   leaving the room; on Oyna it asks before closing the app.
 
 const SCREENS := {
 	"login": preload("res://scripts/screens/login_screen.gd"),
-	"home": preload("res://scripts/screens/home_screen.gd"),
 	"play": preload("res://scripts/screens/play_screen.gd"),
 	"heroes": preload("res://scripts/screens/heroes_screen.gd"),
 	"auction": preload("res://scripts/screens/auction_screen.gd"),
@@ -23,10 +22,12 @@ const SCREENS := {
 	"arena": preload("res://scripts/screens/arena_screen.gd"),
 }
 
-## Depth of each menu screen. A deeper screen is pushed from the right.
-const MENU_DEPTH := {"login": 0, "home": 1, "play": 2, "heroes": 2}
-## Menu screens that are kept alive after you leave them.
-const KEEP_ALIVE := ["home", "play", "heroes"]
+const TopBar := preload("res://scripts/top_bar.gd")
+const TabBar := preload("res://scripts/tab_bar.gd")
+## Tabs that have a screen. They are kept alive after you leave them.
+const TAB_SCREENS := ["heroes", "play"]
+## The tab the app opens on and returns to.
+const HOME_TAB := "play"
 ## Match screens and the phase name shown on the curtain.
 const MATCH_TITLES := {"auction": "Açık artırma", "prepare": "Takım hazırlığı", "arena": "Arena"}
 
@@ -44,12 +45,14 @@ var pages: Control
 var current: Control
 var current_page: Control
 var current_name := ""
-var history: Array[String] = []
 var kept: Dictionary = {}
 var switching := false
 var switch_target := ""
 var pending: Array = []
 
+var top_bar: PanelContainer
+var tab_bar: PanelContainer
+var shell_shown := false
 var blocker: Control
 var curtain: ColorRect
 var curtain_label: Label
@@ -60,7 +63,7 @@ var toast_box: PanelContainer
 
 var safe_margins := {"left": 14, "right": 14, "top": 12, "bottom": 12}
 var page_texture: Texture2D
-var edge_touch_start := Vector2(-1, -1)
+var swipe_start := Vector2(-1, -1)
 var autoplay := false
 var shot_dir := ""
 
@@ -85,6 +88,17 @@ func _ready() -> void:
 	pages.set_anchors_preset(Control.PRESET_FULL_RECT)
 	pages.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(pages)
+
+	top_bar = TopBar.new()
+	top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top_bar.menu_pressed.connect(open_menu)
+	top_bar.visible = false
+	add_child(top_bar)
+	tab_bar = TabBar.new()
+	tab_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	tab_bar.tab_pressed.connect(_on_tab)
+	tab_bar.visible = false
+	add_child(tab_bar)
 
 	# Swallows taps while a screen is sliding or fading in.
 	blocker = Control.new()
@@ -132,7 +146,7 @@ func _ready() -> void:
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("--start="):
 				start = a.substr(8)
-		go(start if start != "" and SCREENS.has(start) else "home")
+		go(start if start != "" and SCREENS.has(start) else HOME_TAB)
 	else:
 		go("login")
 
@@ -165,7 +179,7 @@ func go(screen: String, params: Dictionary = {}) -> void:
 		go(next[0], next[1])
 
 
-## One step back: dialog, then the screen itself, then the back stack.
+## One step back: dialog, then the screen itself, then Oyna, then leaving.
 func back() -> void:
 	if dialog_open:
 		_close_dialog(false)
@@ -177,8 +191,8 @@ func back() -> void:
 	if MATCH_TITLES.has(current_name):
 		_confirm_leave_match()
 		return
-	if history.size() > 1:
-		go(history[history.size() - 2])
+	if current_name in TAB_SCREENS and current_name != HOME_TAB:
+		go(HOME_TAB)
 		return
 	var quit: bool = await confirm("Oyundan çıkılsın mı?", "", "Çık", "Vazgeç")
 	if quit:
@@ -192,7 +206,6 @@ func is_match_screen() -> bool:
 func _switch(screen: String, params: Dictionary) -> void:
 	var from := current_name
 	var kind := _transition_kind(from, screen)
-	_update_history(screen)
 	var old_page := current_page
 	if old_page:
 		# Stops the old screen's timers and polling while it animates out.
@@ -205,7 +218,7 @@ func _switch(screen: String, params: Dictionary) -> void:
 		page.process_mode = Node.PROCESS_MODE_INHERIT
 		pages.move_child(page, -1)
 	else:
-		page = _make_page()
+		page = _make_page(screen in TAB_SCREENS)
 		var node: Control = SCREENS[screen].new()
 		node.name = screen
 		node.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -213,7 +226,7 @@ func _switch(screen: String, params: Dictionary) -> void:
 		page.get_node("Margins").add_child(node)
 		pages.add_child(page)
 		fresh = true
-		if screen in KEEP_ALIVE:
+		if screen in TAB_SCREENS:
 			kept[screen] = page
 	page.visible = kind != "curtain"
 	page.position = Vector2.ZERO
@@ -226,6 +239,10 @@ func _switch(screen: String, params: Dictionary) -> void:
 		current.setup(self, params)
 	elif current.has_method("on_shown"):
 		current.on_shown(params)
+	if screen in TAB_SCREENS:
+		tab_bar.set_active(screen)
+		if not (from in TAB_SCREENS):
+			refresh_wallet()
 	print("[screen] ", screen)
 
 	blocker.visible = true
@@ -248,33 +265,18 @@ func _transition_kind(from: String, to: String) -> String:
 		return "appear"
 	if MATCH_TITLES.has(to) or MATCH_TITLES.has(from):
 		return "curtain"
-	var df: int = MENU_DEPTH.get(from, 1)
-	var dt: int = MENU_DEPTH.get(to, 1)
-	if from == "login" or to == "login" or dt == df:
-		return "fade"
-	return "push" if dt > df else "pop"
-
-
-func _update_history(screen: String) -> void:
-	if MATCH_TITLES.has(screen):
-		return
-	if screen == "login":
-		history = ["login"]
-		return
-	var i := history.find(screen)
-	if i >= 0:
-		history.resize(i + 1)
-	elif screen == "home":
-		history = ["home"]
-	else:
-		history.append(screen)
+	if from in TAB_SCREENS and to in TAB_SCREENS:
+		return "slide"
+	return "fade"
 
 
 func _animate(kind: String, old_page: Control, page: Control, screen: String) -> void:
 	var w := pages.size.x
+	var with_shell: bool = screen in TAB_SCREENS
 	match kind:
 		"appear":
 			page.modulate.a = 0.0
+			_show_shell(with_shell, FADE_IN_TIME)
 			var t_appear := create_tween()
 			t_appear.tween_property(page, "modulate:a", 1.0, FADE_IN_TIME)
 			await t_appear.finished
@@ -283,29 +285,19 @@ func _animate(kind: String, old_page: Control, page: Control, screen: String) ->
 			var t_fade := create_tween()
 			if old_page:
 				t_fade.tween_property(old_page, "modulate:a", 0.0, FADE_OUT_TIME)
+			t_fade.tween_callback(func(): _show_shell(with_shell, FADE_IN_TIME))
 			t_fade.tween_property(page, "modulate:a", 1.0, FADE_IN_TIME)
 			await t_fade.finished
-		"push":
-			page.position.x = w
-			var t_push := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			t_push.tween_property(page, "position:x", 0.0, SLIDE_TIME)
+		"slide":
+			# Tabs slide in bar order: a tab to the right comes in from the right.
+			var ids := TabBar.order()
+			var dir := 1.0 if ids.find(screen) > ids.find(current_tab_before(old_page)) else -1.0
+			page.position.x = w * dir
+			var t_slide := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			t_slide.tween_property(page, "position:x", 0.0, SLIDE_TIME)
 			if old_page:
-				t_push.tween_property(old_page, "position:x", -w * 0.3, SLIDE_TIME)
-				t_push.tween_property(old_page, "modulate:a", 0.4, SLIDE_TIME)
-			await t_push.finished
-		"pop":
-			# The screen underneath comes back from the left while the old one
-			# slides out to the right, on top of it.
-			if old_page:
-				pages.move_child(old_page, -1)
-			page.position.x = -w * 0.3
-			page.modulate.a = 0.4
-			var t_pop := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			t_pop.tween_property(page, "position:x", 0.0, SLIDE_TIME)
-			t_pop.tween_property(page, "modulate:a", 1.0, SLIDE_TIME)
-			if old_page:
-				t_pop.tween_property(old_page, "position:x", w, SLIDE_TIME)
-			await t_pop.finished
+				t_slide.tween_property(old_page, "position:x", -w * dir, SLIDE_TIME)
+			await t_slide.finished
 		"curtain":
 			curtain_label.text = MATCH_TITLES.get(screen, "")
 			curtain_label.modulate.a = 0.0
@@ -317,6 +309,7 @@ func _animate(kind: String, old_page: Control, page: Control, screen: String) ->
 			if old_page:
 				old_page.visible = false
 			page.visible = true
+			_show_shell(with_shell, 0.0)
 			if curtain_label.text != "":
 				var t_label := create_tween()
 				t_label.tween_property(curtain_label, "modulate:a", 1.0, 0.12)
@@ -330,9 +323,64 @@ func _animate(kind: String, old_page: Control, page: Control, screen: String) ->
 	page.modulate = Color.WHITE
 
 
-func _make_page() -> Control:
+## The tab a page belongs to, read from the kept pages.
+func current_tab_before(old_page: Control) -> String:
+	for key in kept:
+		if kept[key] == old_page:
+			return key
+	return HOME_TAB
+
+
+## Shows or hides the top and bottom bars, fading over `time` seconds.
+func _show_shell(wanted: bool, time: float) -> void:
+	if wanted == shell_shown:
+		return
+	shell_shown = wanted
+	for bar in [top_bar, tab_bar]:
+		if wanted:
+			bar.visible = true
+			bar.modulate.a = 0.0 if time > 0.0 else 1.0
+		if time > 0.0:
+			var t := create_tween()
+			t.tween_property(bar, "modulate:a", 1.0 if wanted else 0.0, time)
+			if not wanted:
+				t.tween_callback(func(): bar.visible = false)
+		elif not wanted:
+			bar.visible = false
+
+
+func _on_tab(id: String) -> void:
+	if not TabBar.is_open(id):
+		toast("Bu bölüm yakında açılacak.")
+		return
+	go(id)
+
+
+## The next open tab to the left (-1) or right (+1) of the current one.
+func _neighbour_tab(step: int) -> String:
+	var ids := TabBar.order()
+	var i := ids.find(current_name) + step
+	while i >= 0 and i < ids.size():
+		if TabBar.is_open(ids[i]) and ids[i] in TAB_SCREENS:
+			return ids[i]
+		i += step
+	return ""
+
+
+## Refreshes gold, diamonds and magic dust in the top bar.
+func refresh_wallet() -> void:
+	await Session.check()
+	await Session.load_wallet()
+	if Session.bot_economy.is_empty():
+		await Session.load_info()
+	if is_instance_valid(top_bar):
+		top_bar.refresh()
+
+
+func _make_page(with_shell: bool) -> Control:
 	var page := Control.new()
 	page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	page.set_meta("shell", with_shell)
 	# Each page draws its own background so a sliding page hides the one under it.
 	var bg := TextureRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -345,7 +393,7 @@ func _make_page() -> Control:
 	margins.name = "Margins"
 	margins.set_anchors_preset(Control.PRESET_FULL_RECT)
 	margins.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_set_margins(margins)
+	_set_margins(margins, with_shell)
 	page.add_child(margins)
 	return page
 
@@ -370,7 +418,7 @@ func _confirm_leave_match() -> void:
 		toast(res.error)
 		return
 	Session.set_room("", "", {})
-	go("home")
+	go(HOME_TAB)
 
 
 # -------------------------------------------------------------- back inputs
@@ -386,31 +434,93 @@ func _unhandled_input(event: InputEvent) -> void:
 		back()
 
 
-## A swipe from the left edge goes back on menu screens, as on iPhone.
+## A sideways swipe on a tab screen moves to the next open tab.
 func _input(event: InputEvent) -> void:
 	var touch := event as InputEventScreenTouch
 	if touch == null:
 		return
 	if touch.pressed:
-		edge_touch_start = touch.position if touch.position.x <= 24.0 else Vector2(-1, -1)
+		swipe_start = touch.position if current_name in TAB_SCREENS else Vector2(-1, -1)
 		return
-	if edge_touch_start.x < 0:
+	if swipe_start.x < 0:
 		return
-	var moved: Vector2 = touch.position - edge_touch_start
-	edge_touch_start = Vector2(-1, -1)
-	if moved.x > 90.0 and absf(moved.y) < 70.0 and not is_match_screen() and history.size() > 1 and not dialog_open:
-		back()
+	var moved: Vector2 = touch.position - swipe_start
+	swipe_start = Vector2(-1, -1)
+	if switching or dialog_open or absf(moved.x) < 120.0 or absf(moved.y) > 60.0:
+		return
+	var target := _neighbour_tab(-1 if moved.x > 0 else 1)
+	if target != "":
+		go(target)
 
 
 # ----------------------------------------------------------------- dialogs
 
-## Asks a yes/no question in a small window. Tapping outside counts as no.
-func confirm(title: String, body: String, ok_text: String, cancel_text: String) -> bool:
-	if dialog_open:
-		_close_dialog(false)
+## Opens the menu from the top bar as a sheet at the bottom of the screen.
+func open_menu() -> void:
+	if dialog_open or switching:
+		return
 	dialog_open = true
 	modal_root.visible = true
+	var dim := _modal_dim()
+	var sheet := PanelContainer.new()
+	var sb := Art.panel_style(Art.PANEL, 20)
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
+	sb.content_margin_top = 16
+	sb.content_margin_bottom = 16 + int(safe_margins["bottom"])
+	sheet.add_theme_stylebox_override("panel", sb)
+	sheet.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	sheet.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	modal_root.add_child(sheet)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	sheet.add_child(v)
+	var who := Art.label(Session.user_name, 20, Art.INK, true)
+	who.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(who)
+	var guide := Art.button("Oyun rehberi", false, 17)
+	guide.pressed.connect(func():
+		_close_dialog(false)
+		OS.shell_open(Api.base_url + "/oyun-rehberi.html"))
+	v.add_child(guide)
+	var support := Art.button("Destek: destek@heroauction.com.tr", false, 16)
+	support.pressed.connect(func():
+		_close_dialog(false)
+		OS.shell_open("mailto:destek@heroauction.com.tr"))
+	v.add_child(support)
+	var out := Art.button("Çıkış yap", "danger", 17)
+	out.pressed.connect(_confirm_sign_out)
+	v.add_child(out)
+	var close := Art.button("Kapat", false, 16)
+	close.pressed.connect(func(): _close_dialog(false))
+	v.add_child(close)
 
+	dim.modulate.a = 0.0
+	sheet.modulate.a = 0.0
+	await get_tree().process_frame
+	if not is_instance_valid(sheet):
+		return
+	var rest_y := sheet.position.y
+	sheet.position.y = rest_y + 80.0
+	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(dim, "modulate:a", 1.0, 0.18)
+	tw.tween_property(sheet, "modulate:a", 1.0, 0.18)
+	tw.tween_property(sheet, "position:y", rest_y, 0.22)
+
+
+func _confirm_sign_out() -> void:
+	_close_dialog(false)
+	# A guest account lives only in this app's saved login, so it cannot be opened again.
+	var warning := "Misafir hesabından çıkarsan bu hesaba ve altınına bir daha giremezsin." if Session.provider == "guest" else ""
+	var sure: bool = await confirm("Çıkış yapılsın mı?", warning, "Çıkış yap", "Vazgeç")
+	if not sure:
+		return
+	Session.sign_out()
+	go("login")
+
+
+## Dark layer under a dialog or sheet. Tapping it counts as no.
+func _modal_dim() -> ColorRect:
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.5)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -420,6 +530,16 @@ func confirm(title: String, body: String, ok_text: String, cancel_text: String) 
 		if click and click.pressed:
 			_close_dialog(false))
 	modal_root.add_child(dim)
+	return dim
+
+
+## Asks a yes/no question in a small window. Tapping outside counts as no.
+func confirm(title: String, body: String, ok_text: String, cancel_text: String) -> bool:
+	if dialog_open:
+		_close_dialog(false)
+	dialog_open = true
+	modal_root.visible = true
+	var dim := _modal_dim()
 
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -529,17 +649,31 @@ func _apply_safe_area() -> void:
 	safe_margins = {"left": 14, "right": 14, "top": int(top), "bottom": int(bottom)}
 	if pages == null:
 		return
+	# Bars sit inside the safe area; the tab bar's panel reaches the bottom edge.
+	top_bar.offset_left = 10
+	top_bar.offset_right = -10
+	top_bar.offset_top = top
+	top_bar.offset_bottom = top + TopBar.HEIGHT
+	tab_bar.set_bottom_inset(int(bottom))
+	tab_bar.offset_top = -(TabBar.HEIGHT + bottom)
+	tab_bar.offset_bottom = 0
 	for page in pages.get_children():
 		var m := page.get_node_or_null("Margins")
 		if m:
-			_set_margins(m)
+			_set_margins(m, bool(page.get_meta("shell", false)))
 
 
-func _set_margins(m: MarginContainer) -> void:
+## Screen margins: the safe area, plus room for the bars on tab screens.
+func _set_margins(m: MarginContainer, with_shell: bool) -> void:
+	var top := int(safe_margins["top"])
+	var bottom := int(safe_margins["bottom"])
+	if with_shell:
+		top += TopBar.HEIGHT + 8
+		bottom += TabBar.HEIGHT + 8
 	m.add_theme_constant_override("margin_left", int(safe_margins["left"]))
 	m.add_theme_constant_override("margin_right", int(safe_margins["right"]))
-	m.add_theme_constant_override("margin_top", int(safe_margins["top"]))
-	m.add_theme_constant_override("margin_bottom", int(safe_margins["bottom"]))
+	m.add_theme_constant_override("margin_top", top)
+	m.add_theme_constant_override("margin_bottom", bottom)
 
 
 func _background_texture() -> Texture2D:

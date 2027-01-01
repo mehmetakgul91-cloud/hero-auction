@@ -7,6 +7,9 @@ var auth_token := ""
 var user_name := ""
 var provider := ""
 var gold := 0
+## Diamonds and magic dust, or -1 while the server has not reported them.
+var diamonds := -1
+var magic_dust := -1
 var bot_economy: Dictionary = {}
 
 # Current room (auction and battle share the same room code and seat token).
@@ -40,6 +43,8 @@ func sign_out() -> void:
 	auth_token = ""
 	user_name = ""
 	provider = ""
+	diamonds = -1
+	magic_dust = -1
 	room_code = ""
 	room_token = ""
 	save()
@@ -70,6 +75,21 @@ func check() -> bool:
 	if res.status == 401:
 		sign_out()
 	return false
+
+
+## Refreshes gold, diamonds and magic dust. A currency the server has turned
+## off comes back as null and stays hidden (-1).
+func load_wallet() -> void:
+	if not signed_in():
+		return
+	var res: Dictionary = await Api.post("/api/wallet", {"authToken": auth_token})
+	if not res.ok:
+		return
+	gold = int(res.data.get("gold", gold))
+	var d = res.data.get("diamonds")
+	diamonds = int(d) if d != null else -1
+	var m = res.data.get("magicDust")
+	magic_dust = int(m) if m != null else -1
 
 
 func load_info() -> void:
