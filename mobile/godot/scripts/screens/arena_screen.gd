@@ -49,6 +49,8 @@ var commander_pic: TextureRect
 var poll_timer: Timer
 var background: TextureRect
 var result_layer: Control
+## True while Tekrar oyna is starting the next match; Back waits for it.
+var replaying := false
 
 
 func setup(main_node, _params: Dictionary) -> void:
@@ -496,6 +498,9 @@ func _finish() -> void:
 ## Back button: once the result is showing the match is over, so it goes
 ## straight to Oyna like "Yeni maç". During the battle main.gd asks first.
 func handle_back() -> bool:
+	if replaying:
+		# The new match is being started; leaving now would strand it.
+		return true
 	if is_instance_valid(result_layer):
 		main.go("play")
 		return true
@@ -609,11 +614,13 @@ func _reward_chip(parent: Control, bg: Color, border: Color, ink: Color) -> Labe
 
 ## Starts the same kind of match again straight from the result.
 func _play_again(again: Button, home: Button) -> void:
+	replaying = true
 	again.disabled = true
 	home.disabled = true
 	var result: Dictionary = await MatchStart.again(Session.last_mode)
 	if not is_instance_valid(self):
 		return
+	replaying = false
 	if result.ok:
 		main.go(result.screen, {"fresh": true})
 		return
