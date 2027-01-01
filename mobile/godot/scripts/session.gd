@@ -90,7 +90,13 @@ func load_wallet() -> void:
 		return
 	var token := auth_token
 	var res: Dictionary = await Api.post("/api/wallet", {"authToken": token})
-	if not res.ok or token != auth_token:
+	if token != auth_token:
+		return
+	if res.status == 401:
+		# Same as check(): the server no longer accepts this sign-in.
+		sign_out()
+		return
+	if not res.ok:
 		return
 	gold = int(res.data.get("gold", gold))
 	var d = res.data.get("diamonds")
