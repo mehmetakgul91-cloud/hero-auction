@@ -1,35 +1,40 @@
 extends Node
 ## Hero catalogue, downloaded portraits and the app's shared look.
 
-# Colours follow the website's accepted light theme (public/theme.css).
-const BG := Color("eeefeb")
-const SURFACE := Color("f8f7f3")
-const PANEL := Color("f8f7f3")
-const PANEL_LIGHT := Color("e4e8e4")
-const SOFT := Color("e9ede9")
-const BORDER := Color("c8cfd2")
-const INK := Color("203047")
-const TEXT := Color("203047")
-const MUTED := Color("586676")
+# Colours follow the website's dark lobby panels (lobby-chrome.css, storefront.css,
+# kahramanlar.css): navy panels, light text and the site's gold.
+const BG := Color("0b1220")
+const SURFACE := Color("132036")
+const PANEL := Color("152238")
+const PANEL_LIGHT := Color("1c2b44")
+const SOFT := Color("18263b")
+const BORDER := Color("3c506e")
+const INK := Color("edf2fa")
+const TEXT := Color("edf2fa")
+const MUTED := Color("9cb0c8")
 const GOLD := Color("d7b97d")
 const GOLD_LIGHT := Color("e4cd9e")
-const GOLD_INK := Color("80642e")
-const SLATE := Color("263548")
-const ON_SLATE := Color("e9eee9")
-const BLUE := Color("2f73c9")
-const RED := Color("d2455a")
-const GREEN := Color("34735d")
-const BLUE_SOFT := Color("dce8f1")
-const RED_SOFT := Color("f3e0e4")
-const DANGER_BG := Color("ead8d5")
-const DANGER_INK := Color("803c36")
+const GOLD_INK := Color("ebcc89")
+const ON_GOLD := Color("203047")
+const SLATE := Color("0b1628")
+const ON_SLATE := Color("d7e3f1")
+const BLUE := Color("7edfff")
+const RED := Color("ff8f8a")
+const GREEN := Color("5bd68f")
+const BLUE_SOFT := Color("15304a")
+const RED_SOFT := Color("3a1a24")
+const DANGER_BG := Color("3a1a22")
+const DANGER_INK := Color("ffb3ad")
+const SELECTED_BG := Color("2a2214")
+const GOLD_SOFT := Color("2b2415")
+const TEAL := Color("8bd9ed")
 
 const RARITY_COLORS := {
-	"legendary": Color("d9912a"),
-	"epic": Color("b36bff"),
-	"rare": Color("2f73c9"),
-	"advanced": Color("3f9b6e"),
-	"common": Color("9aa4bf"),
+	"legendary": Color("e0ad4a"),
+	"epic": Color("c98cff"),
+	"rare": Color("b486f0"),
+	"advanced": Color("6aaee8"),
+	"common": Color("a3adb8"),
 }
 const RARITY_NAMES := {
 	"legendary": "Efsanevi", "epic": "Destansı", "rare": "Nadir", "advanced": "Gelişmiş", "common": "Sıradan",
@@ -187,7 +192,7 @@ func panel_style(color: Color = PANEL, radius: int = 18, border: Color = BORDER)
 	sb.content_margin_right = 14
 	sb.content_margin_top = 12
 	sb.content_margin_bottom = 12
-	sb.shadow_color = Color(0.125, 0.188, 0.278, 0.07)
+	sb.shadow_color = Color(0, 0, 0, 0.35)
 	sb.shadow_size = 8
 	sb.shadow_offset = Vector2(0, 3)
 	sb.anti_aliasing = true
@@ -222,11 +227,11 @@ func button(text: String, primary = false, size: int = 19) -> Button:
 	b.add_theme_font_size_override("font_size", size)
 	b.add_theme_font_override("font", bold_font())
 	var look: Array = {
-		"primary": [GOLD, Color("b89b61"), INK],
-		"outline": [PANEL_LIGHT, Color("aebbc2"), INK],
-		"danger": [DANGER_BG, Color("b17873"), DANGER_INK],
-		"blue": [BLUE_SOFT, Color("9fb7c9"), INK],
-		"slate": [SLATE, Color("3d4f66"), ON_SLATE],
+		"primary": [GOLD, Color("b89b61"), ON_GOLD],
+		"outline": [PANEL_LIGHT, Color("4a6282"), INK],
+		"danger": [DANGER_BG, Color("8a4a52"), DANGER_INK],
+		"blue": [BLUE_SOFT, Color("3f7fa8"), INK],
+		"slate": [SLATE, Color("2f4763"), ON_SLATE],
 	}[kind]
 	var base: Color = look[0]
 	var fg: Color = look[2]
@@ -240,13 +245,13 @@ func button(text: String, primary = false, size: int = 19) -> Button:
 			if state == "pressed":
 				flat.bg_color = base.darkened(0.08)
 			elif state == "disabled":
-				flat.bg_color = Color("d8ded8")
-				flat.border_color = Color("acb7b8")
+				flat.bg_color = Color("18222f")
+				flat.border_color = Color("2c3a4c")
 			sb = flat
 		b.add_theme_stylebox_override(state, sb)
 	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(key, fg)
-	b.add_theme_color_override("font_disabled_color", Color("536171"))
+	b.add_theme_color_override("font_disabled_color", Color("6b7a8c"))
 	return b
 
 
@@ -258,8 +263,8 @@ func _gold_box(hover: bool) -> StyleBox:
 	wrap.border_color = Color("b89b61")
 	wrap.set_border_width_all(1)
 	wrap.border_width_top = 2
-	wrap.shadow_color = Color(0.545, 0.443, 0.2, 0.18)
-	wrap.shadow_size = 6
+	wrap.shadow_color = Color(0.97, 0.81, 0.47, 0.28)
+	wrap.shadow_size = 10
 	wrap.shadow_offset = Vector2(0, 3)
 	wrap.content_margin_left = 14
 	wrap.content_margin_right = 14
@@ -313,14 +318,14 @@ func _build_theme() -> Theme:
 	t.default_font = f
 	t.default_font_size = 18
 	t.set_color("font_color", "Label", TEXT)
-	var line := panel_style(Color("f0f2ed"), 14, Color("aebbc2"))
+	var line := panel_style(Color("0d1829"), 14, Color("3c506e"))
 	line.shadow_size = 0
 	t.set_stylebox("normal", "LineEdit", line)
-	var focus := panel_style(Color("f0f2ed"), 14, Color("28627f"))
+	var focus := panel_style(Color("0d1829"), 14, GOLD)
 	focus.set_border_width_all(2)
 	focus.shadow_size = 0
 	t.set_stylebox("focus", "LineEdit", focus)
-	t.set_color("font_placeholder_color", "LineEdit", Color("647080"))
+	t.set_color("font_placeholder_color", "LineEdit", Color("7c8ea6"))
 	t.set_color("font_color", "LineEdit", TEXT)
 	t.set_font_size("font_size", "LineEdit", 20)
 	return t
@@ -478,7 +483,7 @@ func account_bar(gold_text: String) -> Dictionary:
 	who.add_child(label("HERO AUCTION", 12, GOLD_INK, true))
 	who.add_child(label(Session.user_name, 20, INK, true))
 	row.add_child(who)
-	var wallet := soft_box(Color("f3ead3"), Color("d7b97d"))
+	var wallet := soft_box(GOLD_SOFT, Color("d7b97d"))
 	wallet.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var gold := label(gold_text, 16, GOLD_INK, true)
 	wallet.add_child(gold)

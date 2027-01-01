@@ -141,8 +141,8 @@ func _build_rows() -> void:
 		total += int(hero.get("power", 0))
 	team_power_label.text = "Takım gücü  %d" % total
 	team_count_label.text = "Takımdaki kahraman  %d / 5" % team.size()
-	_lane_box("ÖN SAF · DÜŞMANA YAKIN", "front", Color("d8cdb9"), Color("bfae90"))
-	_lane_box("ARKA SAF · DÜŞMANDAN UZAK", "back", Color("bcd3da"), Color("8fb1bd"))
+	_lane_box("ÖN SAF · DÜŞMANA YAKIN", "front", Color("2a2016"), Color("8a6a3e"))
+	_lane_box("ARKA SAF · DÜŞMANDAN UZAK", "back", Color("132a36"), Color("3f7f96"))
 	_render_bonds()
 
 
@@ -314,7 +314,7 @@ func _build_commanders() -> void:
 func _paint_commanders() -> void:
 	for id in commander_cards:
 		var selected: bool = id == commander
-		var sb := Art.panel_style(Color("f3ead3") if selected else Art.SURFACE, 14, Art.GOLD_INK if selected else Art.BORDER)
+		var sb := Art.panel_style(Art.SELECTED_BG if selected else Art.SURFACE, 14, Art.GOLD_INK if selected else Art.BORDER)
 		sb.set_border_width_all(3 if selected else 1)
 		sb.content_margin_left = 4
 		sb.content_margin_right = 4

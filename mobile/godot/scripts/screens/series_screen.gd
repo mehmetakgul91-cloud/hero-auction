@@ -364,7 +364,7 @@ func _render_timer() -> void:
 
 
 func _paint_tab(b: Button, on: bool, locked: bool) -> void:
-	var sb := Art.panel_style(Color("f3ead3") if on else Art.SURFACE, 14, Art.GOLD_INK if on else Art.BORDER)
+	var sb := Art.panel_style(Art.SELECTED_BG if on else Art.SURFACE, 14, Art.GOLD_INK if on else Art.BORDER)
 	sb.set_border_width_all(3 if on else 1)
 	sb.shadow_size = 0
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
@@ -519,7 +519,7 @@ func _heading(text: String) -> Label:
 func _hero_row(hero: Dictionary, stars: int, detail: String, selected: bool) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(0, 78)
-	var sb := Art.panel_style(Color("f3ead3") if selected else Art.SURFACE, 14, Art.GOLD_INK if selected else Art.BORDER)
+	var sb := Art.panel_style(Art.SELECTED_BG if selected else Art.SURFACE, 14, Art.GOLD_INK if selected else Art.BORDER)
 	sb.set_border_width_all(3 if selected else 1)
 	sb.shadow_size = 0
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:

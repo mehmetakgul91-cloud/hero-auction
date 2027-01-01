@@ -150,7 +150,7 @@ func _mark(buttons: Dictionary, chosen) -> void:
 	for key in buttons:
 		var b: Button = buttons[key]
 		var on: bool = key == chosen
-		var sb := Art.panel_style(Color("d9e4df") if on else Art.PANEL_LIGHT, 14, Color("508675") if on else Color("aebbc2"))
+		var sb := Art.panel_style(Art.SELECTED_BG if on else Art.PANEL_LIGHT, 14, Art.GOLD if on else Art.BORDER)
 		sb.shadow_size = 0
 		if on:
 			sb.set_border_width_all(2)

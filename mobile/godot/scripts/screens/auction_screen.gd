@@ -95,7 +95,7 @@ func setup(main_node, _params: Dictionary) -> void:
 	add_child(holder)
 
 	# Short news line over the hero when someone wins a card.
-	banner = Art.soft_box(Color("f3ead3"), Color("d7b97d"))
+	banner = Art.soft_box(Art.GOLD_SOFT, Color("d7b97d"))
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	banner_label = Art.label("", 16, Art.GOLD_INK, true)
 	banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
