@@ -790,7 +790,7 @@ class Ornament extends Control:
 	func _draw() -> void:
 		var c := Vector2(size.x / 2.0, size.y / 2.0)
 		var gold := Color("d8be86")
-		for side in [-1.0, 1.0]:
+		for side: float in [-1.0, 1.0]:
 			for k in 14:
 				var a := 1.0 - k / 14.0
 				var x0 := c.x + side * (10.0 + k * 5.0)
