@@ -1,5 +1,5 @@
 import {showSpecialBanner,createArenaFinale} from './arena-motion.js?v=round-stage-20261231';
-import {createArenaStage} from './arena-stage.js?v=packed-lane-20261231';
+import {createArenaStage} from './arena-stage.js?v=packed-lane-20261231-tiers-1';
 import {createArenaSfx} from './arena-sfx.js?v=skirmish-20270101';
 import {abilityName,abilityEffects} from './hero-ability-text.js';
 import {campaignResultCopy,campaignNextStageId,startCampaignNext} from '/commander-campaign-ui.js?v=campaign-entry-20261224';
@@ -521,7 +521,8 @@ window.addEventListener('heroarena:commander-entrance',({detail})=>{
 for(const gesture of ['pointerup','keydown'])window.addEventListener(gesture,()=>arenaSfx.unlock(),{passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)arenaSfx.silence();else arenaSfx.unlock();});
 window.addEventListener('pagehide',()=>{arenaSfx.silence();arenaFinale.clear();});
-const arenaStage=createArenaStage({root:$('battle-arena')});
+const lightPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
+const arenaStage=createArenaStage({root:$('battle-arena'),allowHeroLight:()=>$('motion').checked&&!lightPreference.matches&&!document.body.classList.contains('arena-catching-up')});
 // Read-only view for browser tests: canvas damage numbers are not DOM nodes.
 window.heroArenaStage=Object.freeze({get active(){return arenaStage.active;},inspect:()=>arenaStage.inspect()});
 const arenaFinale=createArenaFinale({arena:$('battle-arena')});
